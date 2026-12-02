@@ -1,0 +1,12 @@
+[Unit]
+Description=Hymer Cockpit – most ESP32 -> WebSocket
+After=network.target
+
+[Service]
+User=pi
+ExecStart=/usr/bin/python3 /home/pi/cockpit/pi_bridge.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

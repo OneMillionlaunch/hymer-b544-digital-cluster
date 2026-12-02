@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="sl"><head><meta charset="utf-8"><title>TOVIS kalibracija</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+function draw(){
+  const W=innerWidth,H=innerHeight;c.width=W;c.height=H;
+  x.fillStyle='#000';x.fillRect(0,0,W,H);
+  // vodoravne črte vsakih 20 px, oznake vsakih 100 px
+  for(let y=0;y<H;y+=20){
+    const big=y%100===0;
+    x.fillStyle=big?'#ff8c1e':'#333';x.fillRect(0,y,W,big?2:1);
+    if(big){x.font='bold 22px Arial';x.fillStyle='#ff8c1e';
+      for(let px=10;px<W;px+=400)x.fillText('y='+y,px,y+24);}
+  }
+  // navpične črte vsakih 100 px
+  for(let px=0;px<W;px+=100){
+    x.fillStyle=px%500===0?'#3ddc5a':'#225';x.fillRect(px,0,px%500===0?2:1,H);
+    if(px%500===0){x.font='bold 22px Arial';x.fillStyle='#3ddc5a';x.fillText('x='+px,px+6,H/2);}
+  }
+  // kvadrat 100×100 za preverjanje razmerja stranic
+  x.strokeStyle='#fff';x.lineWidth=3;x.strokeRect(50,50,100,100);
+  x.beginPath();x.arc(100,100,50,0,Math.PI*2);x.stroke();
+  x.font='bold 26px Arial';x.fillStyle='#fff';
+  x.fillText('okno: '+W+' x '+H+'  (F11 = celozaslonsko)',200,140);
+}
+addEventListener('resize',draw);draw();
+</script></body></html>

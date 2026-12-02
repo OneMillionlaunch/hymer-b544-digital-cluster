@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Veglia meritve</title>
+<style>
+/* VOICE: delavniški obrazec, hiter za izpolnjevanje s telefonom ob merjenju
+   IDEA: merilni list iz servisa – vrstica za vsak pin
+   PICTURE: obrazec sam, velike tipke za izbiro
+   COLOUR and TYPE: zelena tiskanine #1c6b63, jantar za izbrano, sistemska pisava
+   LAYOUT: en stolpec, trije razdelki, spodaj gumb Kopiraj */
+:root{color-scheme:light dark;--bg:light-dark(#f3f6f5,#0e1514);--card:light-dark(#fff,#16201f);--ink:light-dark(#10201e,#e4eeec);--mut:light-dark(#5b6d6a,#8ea3a0);--line:light-dark(#d5e0de,#24322f);--pcb:#1c6b63;--acc:#e8a020}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--pcb);color:#fff;padding:18px max(4vw,14px) 16px}
+h1{margin:0;font-size:24px;line-height:1.1}
+header p{margin:6px 0 0;opacity:.85;font-size:14px}
+main{max-width:720px;margin:0 auto;padding:14px max(3vw,10px) 120px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+h2{margin:0 0 4px;font-size:18px}
+.hint{margin:0 0 10px;color:var(--mut);font-size:14px}
+.row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.pin{font-weight:700;font-size:15px}
+.col{font-size:12.5px;color:var(--mut);font-weight:400;display:block}
+.f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+select,input[type=text]{font:16px system-ui,sans-serif;width:100%;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:64px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px system-ui,sans-serif;cursor:pointer}
+.seg button.on{background:var(--acc);border-color:var(--acc);color:#1a1205}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.lab{display:grid;gap:3px;font-size:12.5px;color:var(--mut)}
+.done{color:var(--pcb);font-weight:700}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px max(3vw,10px) calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
+.bar button{min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:700 15px system-ui,sans-serif;cursor:pointer}
+.bar .pri{background:var(--pcb);border-color:var(--pcb);color:#fff;flex:1;max-width:340px}
+#prog{font-size:13px;color:#fff;opacity:.9;margin-top:6px}
+#out{width:100%;min-height:160px;font:13px ui-monospace,monospace;margin-top:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px}
+#toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:480px){.f{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Veglia A223 – merilni list</h1>
+  <p>Multimeter na piskanje. Vse se sproti shrani v tem brskalniku. Na koncu pritisni Kopiraj in prilepi v klepet.</p>
+  <div id="prog"></div>
+</header>
+<main>
+  <section>
+    <h2>1. Kateri skupni vodnik je +15?</h2>
+    <p class="hint">Ena sonda na K3/5 (siva), druga na spodnjo nožico merilnika goriva.</p>
+    <div id="s1"></div>
+  </section>
+  <section>
+    <h2>2. Kam gre vsak pin konektorja</h2>
+    <p class="hint">Sonda na pin, z drugo se dotikaj obročkov žarnic in nožic A2/A3. Popravi barvo, če ni prava.</p>
+    <div id="s2"></div>
+  </section>
+  <section>
+    <h2>3. Kam gresta oba kontakta lučke</h2>
+    <p class="hint">Vsaka lučka ima 2 kontakta. Za vsakega izberi, kam pisne – npr. zavore: kontakt 1 = A3 + B3, kontakt 2 = K2/5.</p>
+    <div id="s3"></div>
+  </section>
+  <section>
+    <h2>Opombe</h2>
+    <input type="text" id="note" placeholder="karkoli še opaziš">
+    <textarea id="out" readonly aria-label="Rezultat za kopiranje" hidden></textarea>
+  </section>
+</main>
+<div class="bar"><button id="clr">Počisti</button><button class="pri" id="copy">Kopiraj rezultat</button></div>
+<div id="toast" role="status"></div>
+<script>
+{
+const LAMPS=['1 Nivo vode','2 Grelne svečke','3 Masa','4 Gorivo – merilnik','5 Neuporabljeno','6 Prazno','7 Neznan simbol','8 Zavore','9 Rezerva goriva','10 Masa','11 Temperatura vode','12 Masa','13 Motorno olje','14 Masa','15 Akumulator / alternator','16 Masa','17 Utripalke','18 Smerniki','19 Meglenke','20 Dolge luči','21 Pozicijske luči'];
+const TARGETS=['— izberi —','A2 (skupni)','A3 (skupni)','A1 (tipalo goriva)','B1 (tipalo temp.)',...LAMPS,'osvetlitev armature','hitrost / obrati','ni povezave','drugo (v opombo)'];
+const PINS=[['K1/4','bela/rumena'],['K1/5','rjava/siva'],['K2/2','sv. modra'],['K2/4','oranžna'],['K2/5','bela-črna'],['K2/6','rdeča'],['K3/2','modra'],['K3/3','oranžna'],['K4/1',''],['K4/2',''],['K4/3',''],['K4/4',''],['K4/5',''],['K4/6','']];
+const L3=['1 Nivo vode','2 Grelne svečke','7 Neznan simbol','8 Zavore','9 Rezerva goriva','11 Temperatura vode (lučka)','13 Motorno olje','15 Akumulator','17 Utripalke','18 Smerniki','19 Meglenke','20 Dolge luči','21 Pozicijske luči','Osvetlitev armature'];
+let S={};try{S=JSON.parse(localStorage.getItem('veglia')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('veglia',JSON.stringify(S))}catch(e){};prog()};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const seg=(key,opts)=>`<div class="seg" data-k="${key}">${opts.map(o=>`<button type="button" data-v="${esc(o)}" class="${S[key]===o?'on':''}">${esc(o)}</button>`).join('')}</div>`;
+document.getElementById('s1').innerHTML=
+ `<div class="row"><div class="pin">K3/5↔A2</div>${seg('A2',['pisne','ne pisne'])}</div>`+
+ `<div class="row"><div class="pin">K3/5↔A3</div>${seg('A3',['pisne','ne pisne'])}</div>`;
+document.getElementById('s2').innerHTML=PINS.map(([p,c])=>`<div class="row"><div class="pin">${p}</div><div class="f">
+ <input type="text" data-c="${p}" value="${esc(S['c'+p]??c)}" placeholder="barva" aria-label="Barva ${p}">
+ <select data-p="${p}" aria-label="Kam gre ${p}">${TARGETS.map(t=>`<option ${S['p'+p]===t?'selected':''}>${esc(t)}</option>`).join('')}</select></div></div>`).join('');
+const KP=[];[[1,5],[2,6],[3,6],[4,6]].forEach(([k,n])=>{for(let i=1;i<=n;i++)KP.push(`K${k}/${i}`)});
+const O3=['— izberi —','A2','A3','B2','B3','A2 + B2','A3 + B3','K3/5 (+15)',...KP,'skupna masa (ohišje)','ni povezave','drugo (v opombo)'];
+const opt=(k)=>O3.map(o=>`<option ${S[k]===o?'selected':''}>${esc(o)}</option>`).join('');
+document.getElementById('s3').innerHTML=L3.map(l=>`<div class="row"><div class="pin" style="grid-column:1/-1">${esc(l)}</div><div class="f" style="grid-column:1/-1">
+ <label class="lab">Kontakt 1<select data-l="a|${esc(l)}">${opt('La|'+l)}</select></label>
+ <label class="lab">Kontakt 2<select data-l="b|${esc(l)}">${opt('Lb|'+l)}</select></label></div></div>`).join('');
+document.getElementById('note').value=S.note||'';
+document.addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;const k=b.parentElement.dataset.k;
+ S[k]=S[k]===b.dataset.v?undefined:b.dataset.v;for(const x of b.parentElement.children)x.classList.toggle('on',x.dataset.v===S[k]);save()});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.p){S['p'+t.dataset.p]=t.value;save()}if(t.dataset.l){S['L'+t.dataset.l]=t.value===O3[0]?undefined:t.value;save()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.c!==undefined){S['c'+t.dataset.c]=t.value;save()}if(t.id==='note'){S.note=t.value;save()}});
+function prog(){const tot=2+PINS.length+L3.length;let n=0;if(S.A2)n++;if(S.A3)n++;
+ PINS.forEach(([p])=>{if(S['p'+p]&&S['p'+p]!==TARGETS[0])n++});L3.forEach(l=>{if(S['La|'+l]&&S['Lb|'+l])n++});
+ document.getElementById('prog').textContent=`Izpolnjeno ${n} / ${tot}`}
+function text(){const r=['VEGLIA MERITVE','K3/5↔A2: '+(S.A2||'?'),'K3/5↔A3: '+(S.A3||'?'),'','PINI:'];
+ PINS.forEach(([p,c])=>r.push(`${p} ${(S['c'+p]??c)||'?'} = ${S['p'+p]&&S['p'+p]!==TARGETS[0]?S['p'+p]:'?'}`));
+ r.push('','ŽARNICE → skupni:');L3.forEach(l=>r.push(`${l}: ${S['La|'+l]||'?'}  +  ${S['Lb|'+l]||'?'}`));if(S.note)r.push('','Opomba: '+S.note);return r.join('\n')}
+const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800)};
+document.getElementById('copy').addEventListener('click',async()=>{const t=text();const o=document.getElementById('out');o.value=t;o.hidden=false;
+ try{await navigator.clipboard.writeText(t);toast('Kopirano – prilepi v klepet')}catch(e){o.select();toast('Označi besedilo spodaj in ga kopiraj')}});
+document.getElementById('clr').addEventListener('click',()=>{const b=document.getElementById('clr');
+ if(b.dataset.c){S={};save();location.reload()}else{b.dataset.c=1;b.textContent='Res počisti?';setTimeout(()=>{delete b.dataset.c;b.textContent='Počisti'},3000)}});
+prog();
+}
+</script>
+</body>
+</html>
