@@ -134,7 +134,7 @@ let liveOn=false,liveOk=false,scrMesh=null;
 function liveWin(){try{const w=liveIf.contentWindow;return w&&w.setTheme?w:null}catch(e){return null}}
 function attachLive(){let m=null;P.find(q=>q.id==='zaslon')?.g.traverse(o=>{if(o.userData.screen)m=o});if(!m)return;
  if(scrMesh&&scrMesh!==m&&scrMesh.userData.mat)scrMesh.material=scrMesh.userData.mat;
- scrMesh=m;if(!m.userData.mat)m.userData.mat=m.material;m.add(liveObj);liveObj.visible=true;m.material=liveOn?HOLE:m.userData.mat;}
+ scrMesh=m;if(!m.userData.mat)m.userData.mat=m.material;if(liveObj.parent!==m)m.add(liveObj);liveObj.visible=true;m.material=liveOn?HOLE:m.userData.mat;}
 function setLive(on){liveOn=on&&liveOk;attachLive();document.getElementById('liveS')?.classList.toggle('pri',liveOn);if(liveOn)document.querySelectorAll('#scr button[data-s]').forEach(b=>b.classList.remove('pri'));}
 const LIVE_ACT=[w=>{w.v3close();w.setNav(false);w.setMode('');w.setTheme(0)},w=>{w.v3close();w.setNav(false);w.setMode('');w.setTheme(3)},
  w=>{w.v3close();w.setMode('');w.setNav(true)},w=>{w.v3open('cam')},w=>{w.v3open('park')},w=>{w.v3open('cool')},w=>{w.v3open('service')}];
