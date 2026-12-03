@@ -75,6 +75,7 @@ h2{font:700 19px/1.2 'Space Grotesk',sans-serif;margin:20px 0 4px}
     <p class="sub">Pick a function – the screen in the model changes. All controlled from the phone app, no buttons on the dash.</p>
     <div class="btns" id="scr"></div>
     <p class="sub" id="scrcap"></p>
+    <p class="sub" id="liveNote"></p>
     <div class="btns"><button id="look">Look at the screen</button></div>
     <h2>Parts</h2>
     <ul id="parts"></ul>
@@ -91,16 +92,18 @@ h2{font:700 19px/1.2 'Space Grotesk',sans-serif;margin:20px 0 4px}
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {CSS2DRenderer,CSS2DObject} from 'three/addons/renderers/CSS2DRenderer.js';
+import {CSS3DRenderer,CSS3DObject} from 'three/addons/renderers/CSS3DRenderer.js';
 {
 const view=document.getElementById('view');
 document.getElementById('load').remove();
 const dark=matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light'||document.documentElement.dataset.theme==='dark';
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(dark?0x0b1016:0xe9edf2);
+view.style.background=dark?'#0b1016':'#e9edf2';
 const cam=new THREE.PerspectiveCamera(35,1,1,5000);
-const ren=new THREE.WebGLRenderer({antialias:true});
+const c3=new CSS3DRenderer();c3.domElement.style.cssText='position:absolute;inset:0;pointer-events:none';view.appendChild(c3.domElement);
+const ren=new THREE.WebGLRenderer({antialias:true,alpha:true});ren.setClearColor(0x000000,0);
 ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.shadowMap.enabled=true;
-view.appendChild(ren.domElement);
+ren.domElement.style.position='relative';view.appendChild(ren.domElement);
 const lr=new CSS2DRenderer();lr.domElement.style.cssText='position:absolute;inset:0;pointer-events:none';view.appendChild(lr.domElement);
 const ctr=new OrbitControls(cam,ren.domElement);ctr.enableDamping=true;
 scene.add(new THREE.HemisphereLight(0xffffff,0x334455,1.1));
@@ -120,7 +123,30 @@ const scrC=document.createElement('canvas');scrC.width=1600;scrC.height=600;cons
 let scrI=0;
 function screenTex(){const t=new THREE.CanvasTexture(scrC);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;}
 function setScreen(i){scrI=(i+SCRM.length)%SCRM.length;const [m,t,d]=SCRM[scrI];const im=new Image();im.onload=()=>{scrX.drawImage(im,0,0,1600,600);tex.needsUpdate=true};im.src=SCR[m];
- document.querySelectorAll('#scr button').forEach((b,j)=>b.classList.toggle('pri',j===scrI));const c=document.getElementById('scrcap');if(c)c.textContent=t+' – '+d;}
+ document.querySelectorAll('#scr button[data-s]').forEach((b,j)=>b.classList.toggle('pri',j===scrI));const c=document.getElementById('scrcap');if(c)c.textContent=t+' – '+d;}
+/* ---------- LIVE: the real cluster software running on the 3D screen ---------- */
+const LIVE_URL='../../dashboard/index.html?lang=en&side=0&nosmer';
+const liveDiv=document.createElement('div');liveDiv.style.cssText='width:1920px;height:720px;background:#000;pointer-events:none';
+const liveIf=document.createElement('iframe');liveIf.title='Live cluster';liveIf.style.cssText='width:1920px;height:720px;border:0;pointer-events:none';liveIf.tabIndex=-1;liveDiv.appendChild(liveIf);
+const liveObj=new CSS3DObject(liveDiv);liveObj.scale.setScalar(292/1920);liveObj.position.z=.05;
+const HOLE=new THREE.MeshBasicMaterial({color:0x000000,opacity:0,transparent:false,blending:THREE.NoBlending,side:THREE.FrontSide});
+let liveOn=false,liveOk=false,scrMesh=null;
+function liveWin(){try{const w=liveIf.contentWindow;return w&&w.setTheme?w:null}catch(e){return null}}
+function attachLive(){let m=null;P.find(q=>q.id==='zaslon')?.g.traverse(o=>{if(o.userData.screen)m=o});if(!m)return;
+ if(scrMesh&&scrMesh!==m&&scrMesh.userData.mat)scrMesh.material=scrMesh.userData.mat;
+ scrMesh=m;if(!m.userData.mat)m.userData.mat=m.material;m.add(liveObj);liveObj.visible=liveOn;m.material=liveOn?HOLE:m.userData.mat;}
+function setLive(on){liveOn=on&&liveOk;attachLive();document.getElementById('liveS')?.classList.toggle('pri',liveOn);if(liveOn)document.querySelectorAll('#scr button[data-s]').forEach(b=>b.classList.remove('pri'));}
+const LIVE_ACT=[w=>{w.v3close();w.setNav(false);w.setMode('');w.setTheme(0)},w=>{w.v3close();w.setNav(false);w.setMode('');w.setTheme(3)},
+ w=>{w.v3close();w.setMode('');w.setNav(true)},w=>{w.v3open('cam')},w=>{w.v3open('park')},w=>{w.v3open('cool')},w=>{w.v3open('service')}];
+liveIf.addEventListener('load',()=>{const w=liveWin();if(!w)return;liveOk=true;
+ try{const st=w.document.createElement('style');st.textContent='#v3bar,#v4picker,#hint,#toast{display:none!important}';w.document.head.appendChild(st)}catch(e){}
+ document.getElementById('liveS').disabled=false;document.getElementById('liveNote').textContent='LIVE = the real cluster software running in demo mode on the 3D screen. The buttons below switch what it shows.';
+ setLive(true);setScreenLive(0);});
+liveIf.src=LIVE_URL;
+function setScreenLive(i){const w=liveWin();if(!w)return;try{LIVE_ACT[i](w)}catch(e){}
+ const [m,t,d]=SCRM[i];const c=document.getElementById('scrcap');if(c)c.textContent='LIVE · '+t+' – '+d;
+ document.querySelectorAll('#scr button[data-s]').forEach((b,j)=>b.classList.toggle('pri',j===i));}
+
 /* ---------- deli ---------- */
 const P=[];
 function part(id,name,desc,color,build,pos,ex,lpos){const g=new THREE.Group();build(g);g.position.copy(pos);g.userData={id,base:pos.clone(),ex};scene.add(g);
@@ -368,7 +394,7 @@ monB.addEventListener('click',()=>{MV=MV==='ali'?'cds':'ali';const v=VAR[MV];
  const w=WL[21];[w.name,w.from,w.to]=v.w;w.a=MV==='cds'?BK_IN(0):BK_OUT(1);
  const wl=wol.children[21];wl.querySelector('b').textContent=w.name;wl.querySelector('span').textContent=w.from+' → '+w.to;
  monB.textContent=v.btn;monB.classList.toggle('pri',MV==='cds');
- if(WG.visible)ghost(true);if(sel)select(sel),select(sel);setEx(k)});
+ attachLive();if(WG.visible)ghost(true);if(sel)select(sel),select(sel);setEx(k)});
 ul.innerHTML=P.map(p=>`<li data-id="${p.id}"><input type="checkbox" checked aria-label="Show ${p.name}"><div><b><i class="sw" style="background:${p.color}"></i>${p.name}</b><span>${p.desc}</span></div></li>`).join('');
 let sel=null;
 function select(id){sel=sel===id?null:id;for(const li of ul.children)li.classList.toggle('on',li.dataset.id===sel);
@@ -376,15 +402,17 @@ function select(id){sel=sel===id?null:id;for(const li of ul.children)li.classLis
 ul.addEventListener('click',e=>{const li=e.target.closest('li');if(!li)return;
  if(e.target.matches('input')){const p=P.find(q=>q.id===li.dataset.id);p.g.visible=e.target.checked;pl.visible=byId('senzor').visible;return}
  select(li.dataset.id)});
-document.getElementById('scr').innerHTML=SCRM.map(([m,t],i)=>`<button data-s="${i}">${t}</button>`).join('');
-document.getElementById('scr').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setScreen(+b.dataset.s)});
+document.getElementById('scr').innerHTML='<button id="liveS" disabled>● LIVE</button>'+SCRM.map(([m,t],i)=>`<button data-s="${i}">${t}</button>`).join('');
+document.getElementById('scr').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='liveS'){setLive(!liveOn);if(!liveOn)setScreen(scrI);else setScreenLive(0);return}
+ const i=+b.dataset.s;if(liveOn){scrI=i;setScreenLive(i)}else setScreen(i)});
 document.getElementById('look').addEventListener('click',()=>{target=null;setEx(0);if(labOn)document.getElementById('lab').click();cam.position.set(0,60,430);ctr.target.set(0,5,0);ctr.update()});
-setScreen(0);
+setScreen(0);attachLive();
 const ray=new THREE.Raycaster(),mp=new THREE.Vector2();let down=null;
 ren.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
 ren.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const r=ren.domElement.getBoundingClientRect();
  mp.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mp,cam);
- const hit=ray.intersectObjects(P.filter(p=>p.g.visible).map(p=>p.g),true)[0];if(hit&&hit.object.userData.screen){setScreen(scrI+1);return}if(hit)select(hit.object.userData.pid)});
+ const hit=ray.intersectObjects(P.filter(p=>p.g.visible).map(p=>p.g),true)[0];if(hit&&hit.object.userData.screen){if(liveOn){scrI=(scrI+1)%SCRM.length;setScreenLive(scrI)}else setScreen(scrI+1);return}if(hit)select(hit.object.userData.pid)});
 const ex=document.getElementById('ex'),exv=document.getElementById('exv');
 let k=0,target=null;
 function setEx(v){k=v;ex.value=Math.round(v*100);exv.textContent=Math.round(v*100)+' %';const e=v<.5?2*v*v:1-(-2*v+2)**2/2;
@@ -396,12 +424,12 @@ labB.addEventListener('click',()=>{labOn=!labOn;P.forEach(p=>p.lo.visible=labOn)
 function home(){cam.position.set(-430,250,520);ctr.target.set(0,0,-20);ctr.update()}
 document.getElementById('reset').addEventListener('click',home);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-function size(){const w=view.clientWidth,h=view.clientHeight;ren.setSize(w,h);lr.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+function size(){const w=view.clientWidth,h=view.clientHeight;ren.setSize(w,h);lr.setSize(w,h);c3.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
 const ro=new ResizeObserver(size);ro.observe(view);
 home();size();setEx(0);
 if(!reduce){target=0.65}
 ren.setAnimationLoop(()=>{if(target!==null){const s=reduce?1:0.018;const n=k+Math.sign(target-k)*Math.min(s,Math.abs(target-k));setEx(n);if(n===target)target=null}
- ctr.update();ren.render(scene,cam);lr.render(scene,cam)});
+ ctr.update();ren.render(scene,cam);c3.render(scene,cam);lr.render(scene,cam)});
 }
 </script>
 <div id="liveBox" hidden style="position:fixed;inset:0;z-index:50;background:#05080bf2;display:grid;place-items:center;padding:14px">
