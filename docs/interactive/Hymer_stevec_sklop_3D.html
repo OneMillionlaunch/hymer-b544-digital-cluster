@@ -50,6 +50,7 @@ h2{font:700 19px/1.2 'Space Grotesk',sans-serif;margin:20px 0 4px}
 #hint{position:absolute;left:14px;bottom:12px;font-size:12.5px;color:var(--mut);background:var(--panel);padding:6px 10px;border-radius:8px}
 #load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut)}
 @media(max-width:820px){#app{grid-template-columns:1fr;grid-template-rows:58vh minmax(0,1fr)}aside{border-left:0;border-top:1px solid var(--line)}}
+#view:not(.wiring) .wn{display:none!important}
 </style>
 </head>
 <body>
@@ -353,7 +354,7 @@ const GHOST=['ohisje','blenda','zaslon','distancnik','motor'];
 function ghost(on){for(const id of GHOST)byId(id).traverse(o=>{if(o.isMesh){const m=o.material;if(m.userData.op===undefined){m.userData.op=m.opacity;m.userData.tr=m.transparent}
  m.transparent=on?true:m.userData.tr;m.opacity=on?.12:m.userData.op;m.depthWrite=!on;m.needsUpdate=true}})}
 const wB=document.getElementById('wire'),wbox=document.getElementById('wbox');
-wB.addEventListener('click',()=>{WG.visible=!WG.visible;WL.forEach(w=>w.lo.visible=WG.visible&&(wsel<0||w.i===wsel));wbox.hidden=!WG.visible;ghost(WG.visible);wB.textContent=WG.visible?'Vezava: vklop':'Vezava: izklop';wB.classList.toggle('pri',WG.visible);
+wB.addEventListener('click',()=>{WG.visible=!WG.visible;view.classList.toggle('wiring',WG.visible);WL.forEach(w=>w.lo.visible=WG.visible&&(wsel<0||w.i===wsel));wbox.hidden=!WG.visible;ghost(WG.visible);wB.textContent=WG.visible?'Vezava: vklop':'Vezava: izklop';wB.classList.toggle('pri',WG.visible);
  if(WG.visible){target=null;setEx(0);cam.position.set(-120,330,-330);ctr.target.set(0,0,-45);ctr.update()}upd()});
 const ul=document.getElementById('parts');
 function rebuild(id,fn,name,desc){const p=P.find(q=>q.id===id),g=p.g;
