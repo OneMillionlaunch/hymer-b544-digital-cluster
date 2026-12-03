@@ -326,7 +326,7 @@ const WG=new THREE.Group();scene.add(WG);WG.visible=false;
 const WL=WIRES.map(([name,from,to,a,b,col],i)=>{const mat=new THREE.MeshStandardMaterial({color:col,roughness:.5,transparent:true,opacity:1});
  const mesh=new THREE.Mesh(new THREE.BufferGeometry(),mat);WG.add(mesh);
  const el=document.createElement('div');el.className='wn';el.textContent=i+1;el.style.borderColor='#'+col.toString(16).padStart(6,'0');
- const lo=new CSS2DObject(el);WG.add(lo);return {i,name,from,to,a,b,col,mesh,lo,mat}});
+ const lo=new CSS2DObject(el);lo.visible=false;WG.add(lo);return {i,name,from,to,a,b,col,mesh,lo,mat}});
 const wpt=(e)=>e.v.clone().applyMatrix4(byId(e.p).matrixWorld);
 const wdir=(e)=>e.d.clone().transformDirection(byId(e.p).matrixWorld);
 function upd(){if(!WG.visible)return;for(const w of WL){const A=wpt(w.a),B=wpt(w.b);
@@ -345,7 +345,7 @@ const wol=document.getElementById('wires');
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
 wol.innerHTML=WL.map(w=>`<li data-w="${w.i}"><i class="n" style="border-color:${hex(w.col)};background:${w.col===0x111111||w.col===0x202020?'#ddd':'#fff'}">${w.i+1}</i><div><b>${w.name}</b><span>${w.from} → ${w.to}</span></div></li>`).join('');
 function wselect(i){wsel=wsel===i?-1:i;for(const li of wol.children)li.classList.toggle('on',+li.dataset.w===wsel);
- for(const w of WL){w.mat.opacity=wsel<0||w.i===wsel?1:.12;w.lo.element.classList.toggle('on',w.i===wsel);w.lo.visible=wsel<0||w.i===wsel}upd();
+ for(const w of WL){w.mat.opacity=wsel<0||w.i===wsel?1:.12;w.lo.element.classList.toggle('on',w.i===wsel);w.lo.visible=WG.visible&&(wsel<0||w.i===wsel)}upd();
  if(wsel>=0)wol.children[wsel].scrollIntoView({block:'nearest'})}
 wol.addEventListener('click',e=>{const li=e.target.closest('li');if(li)wselect(+li.dataset.w)});
 WL.forEach(w=>w.lo.element.addEventListener('click',()=>wselect(w.i)));
@@ -353,7 +353,7 @@ const GHOST=['ohisje','blenda','zaslon','distancnik','motor'];
 function ghost(on){for(const id of GHOST)byId(id).traverse(o=>{if(o.isMesh){const m=o.material;if(m.userData.op===undefined){m.userData.op=m.opacity;m.userData.tr=m.transparent}
  m.transparent=on?true:m.userData.tr;m.opacity=on?.12:m.userData.op;m.depthWrite=!on;m.needsUpdate=true}})}
 const wB=document.getElementById('wire'),wbox=document.getElementById('wbox');
-wB.addEventListener('click',()=>{WG.visible=!WG.visible;wbox.hidden=!WG.visible;ghost(WG.visible);wB.textContent=WG.visible?'Vezava: vklop':'Vezava: izklop';wB.classList.toggle('pri',WG.visible);
+wB.addEventListener('click',()=>{WG.visible=!WG.visible;WL.forEach(w=>w.lo.visible=WG.visible&&(wsel<0||w.i===wsel));wbox.hidden=!WG.visible;ghost(WG.visible);wB.textContent=WG.visible?'Vezava: vklop':'Vezava: izklop';wB.classList.toggle('pri',WG.visible);
  if(WG.visible){target=null;setEx(0);cam.position.set(-120,330,-330);ctr.target.set(0,0,-45);ctr.update()}upd()});
 const ul=document.getElementById('parts');
 function rebuild(id,fn,name,desc){const p=P.find(q=>q.id===id),g=p.g;
