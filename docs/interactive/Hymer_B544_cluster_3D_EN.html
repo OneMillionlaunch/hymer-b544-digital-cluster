@@ -376,7 +376,7 @@ ul.addEventListener('click',e=>{const li=e.target.closest('li');if(!li)return;
  select(li.dataset.id)});
 document.getElementById('scr').innerHTML=SCRM.map(([m,t],i)=>`<button data-s="${i}">${t}</button>`).join('');
 document.getElementById('scr').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setScreen(+b.dataset.s)});
-document.getElementById('look').addEventListener('click',()=>{target=null;setEx(0);cam.position.set(0,60,430);ctr.target.set(0,5,0);ctr.update()});
+document.getElementById('look').addEventListener('click',()=>{target=null;setEx(0);if(labOn)document.getElementById('lab').click();cam.position.set(0,60,430);ctr.target.set(0,5,0);ctr.update()});
 setScreen(0);
 const ray=new THREE.Raycaster(),mp=new THREE.Vector2();let down=null;
 ren.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
