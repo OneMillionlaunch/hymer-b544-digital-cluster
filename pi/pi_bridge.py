@@ -4,6 +4,8 @@
 * ESP32 je priklopljen ŽIČNO (USB kabel = serijska povezava, 115200 baud).
   Vsaka vrstica je en JSON paket, npr.:  {"speed":62.5,"rpm":2.3,"engine":true}
 * Most pakete preveri in jih prek WebSocket (ws://localhost:8765) pošlje števcu.
+* Ukaze s števca (samo ventilatorja: {"cmd":"fan","n":1|2,"mode":"auto"|"on"|"off"}) preveri
+  in jih pošlje ESP32 – vse ostalo zavrže.
 * Doda podatke o Pi-ju: temperatura procesorja (piTemp) in stanje kontakta (ign).
 * Ob odvzemu kontakta (vhod GPIO) počaka 30 s in Pi varno ugasne.
 * Če ESP32 izgine, se most sam znova poveže; če se most sesuje, ga systemd zažene znova.
@@ -20,6 +22,7 @@ SHUTDOWN_DELAY = 30      # s brez kontakta, preden se Pi ugasne
 MAX_LINE = 4096
 
 clients = set()
+ser_out = None          # odprta serijska povezava za ukaze proti ESP32
 last_from_esp = 0.0
 
 
@@ -52,17 +55,36 @@ async def broadcast(obj):
         clients.discard(ws)
 
 
+def valid_cmd(obj):
+    """Dovoljen je samo ukaz za ventilator – nič drugega ne gre do ESP32."""
+    return (isinstance(obj, dict) and set(obj) == {"cmd", "n", "mode"} and obj["cmd"] == "fan"
+            and obj["n"] in (1, 2) and obj["mode"] in ("auto", "on", "off"))
+
+
 async def ws_handler(ws, *_):
     clients.add(ws)
     try:
-        await ws.wait_closed()
+        async for msg in ws:
+            if not isinstance(msg, str) or len(msg) > 200:
+                continue
+            try:
+                obj = json.loads(msg)
+            except ValueError:
+                continue
+            if valid_cmd(obj) and ser_out is not None:
+                line = (json.dumps(obj, separators=(",", ":")) + "\n").encode()
+                try:
+                    await asyncio.to_thread(ser_out.write, line)
+                    print("Ukaz ESP32:", line.decode().strip(), flush=True)
+                except Exception as e:
+                    print("Ukaza ni bilo mogoče poslati:", e, flush=True)
     finally:
         clients.discard(ws)
 
 
 async def serial_loop():
     """Bere JSON vrstice z ESP32; ob izpadu kabla se znova poveže."""
-    global last_from_esp
+    global last_from_esp, ser_out
     import serial
     while True:
         ports = sorted(p for g in SERIAL_GLOB for p in glob.glob(g))
@@ -72,6 +94,7 @@ async def serial_loop():
         try:
             with serial.Serial(ports[0], BAUD, timeout=0.2) as ser:
                 print("ESP32 povezan na", ports[0], flush=True)
+                ser_out = ser
                 buf = b""
                 while True:
                     chunk = await asyncio.to_thread(ser.read, 512)
@@ -94,6 +117,7 @@ async def serial_loop():
                             last_from_esp = time.time()
                             await broadcast(obj)
         except Exception as e:
+            ser_out = None
             print("Povezava z ESP32 prekinjena:", e, flush=True)
             await asyncio.sleep(2)
 
