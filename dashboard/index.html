@@ -1408,7 +1408,7 @@ function frame(now){
 
 /* ---------- teme, načini, postavitev, tipke ---------- */
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(_){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}}};
-const THEMES=[['original','Original 1991'],['gotham','Gotham'],['knight','Knight'],['vfd','Retro VFD'],['retro','Retro 80s'],['premium','Hymer Premium'],['turbo','Turbo Diesel'],['minimal','Minimal Digital'],['center','Osrednji merilnik'],['arcs','Odprti loki'],['race','Dirkalna'],['bars','Pasovna'],['amber','Jantarna']]; $('v4picker').innerHTML=THEMES.map((t,i)=>`<option value="${i}">${t[1]}</option>`).join(''); $('v4picker').addEventListener('change',e=>{themeI=+e.target.value;setTheme(themeI);e.target.blur()});
+const THEMES=[['original','Original 1991'],['gotham','Gotham'],['knight','Knight'],['vfd','Retro VFD'],['retro','Retro 80s'],['premium','Hymer Premium'],['turbo','Turbo Diesel'],['minimal','Minimal Digital'],['center','Osrednji merilnik'],['arcs','Odprti loki'],['race','Dirkalna'],['bars','Pasovna']]; $('v4picker').innerHTML=THEMES.map((t,i)=>`<option value="${i}">${t[1]}</option>`).join(''); $('v4picker').addEventListener('change',e=>{themeI=+e.target.value;setTheme(themeI);e.target.blur()});
 let themeI=Math.max(0,THEMES.findIndex(t=>t[0]===ls.get('theme')));
 function setTheme(i){THEMES.forEach(t=>stage.classList.remove('th-'+t[0]));stage.classList.add('th-'+THEMES[i][0]);ls.set('theme',THEMES[i][0]);$('v4picker').value=String(i);mapGeom();}
 function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity=0,1800);}
