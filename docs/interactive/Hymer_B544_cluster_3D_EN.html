@@ -50,6 +50,7 @@ h2{font:700 19px/1.2 'Space Grotesk',sans-serif;margin:20px 0 4px}
 #hint{position:absolute;left:14px;bottom:12px;font-size:12.5px;color:var(--mut);background:var(--panel);padding:6px 10px;border-radius:8px}
 #load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut)}
 @media(max-width:820px){#app{grid-template-columns:1fr;grid-template-rows:58vh minmax(0,1fr)}aside{border-left:0;border-top:1px solid var(--line)}}
+#liveBox[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -69,6 +70,7 @@ h2{font:700 19px/1.2 'Space Grotesk',sans-serif;margin:20px 0 4px}
         <button id="monB">Screen: AliExpress</button>
       </div>
     </div>
+    <div class="btns"><button class="pri" id="live" style="font-size:16px;padding:10px 16px">▶ Live demo – see it working</button></div>
     <h2>What the screen shows</h2>
     <p class="sub">Pick a function – the screen in the model changes. All controlled from the phone app, no buttons on the dash.</p>
     <div class="btns" id="scr"></div>
@@ -401,6 +403,21 @@ if(!reduce){target=0.65}
 ren.setAnimationLoop(()=>{if(target!==null){const s=reduce?1:0.018;const n=k+Math.sign(target-k)*Math.min(s,Math.abs(target-k));setEx(n);if(n===target)target=null}
  ctr.update();ren.render(scene,cam);lr.render(scene,cam)});
 }
+</script>
+<div id="liveBox" hidden style="position:fixed;inset:0;z-index:50;background:#05080bf2;display:grid;place-items:center;padding:14px">
+ <div style="width:min(1500px,96vw)">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;color:#e8eef4;font:600 15px Inter,sans-serif">
+   <span>Live demo – the real cluster software running with simulated data</span>
+   <button id="liveX" style="font-size:15px">✕ Close</button></div>
+  <div style="position:relative;width:100%;aspect-ratio:1920/720;border:3px solid #2a2a2e;border-radius:14px;overflow:hidden;background:#000">
+   <iframe id="liveF" title="Hymer cluster live demo" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="fullscreen"></iframe></div>
+  <p style="color:#8b99a8;font:13px/1.5 Inter,sans-serif;margin:10px 0 0">Use the buttons on top of the screen (DRIVE · NAV · 360° · CAMP · COOLING · SERVICE · THEME). On a keyboard: N navigation, K next theme, H cooling, R reverse camera, P camp mode, L night, A start-up animation. In the van all of this is controlled from the phone app.</p>
+ </div></div>
+<script>
+(()=>{const box=document.getElementById('liveBox'),f=document.getElementById('liveF');
+ document.getElementById('live').addEventListener('click',()=>{if(!f.src)f.src="https://onemillionlaunch.github.io/hymer-b544-digital-cluster/dashboard/index.html?lang=en&side=0&nosmer";box.hidden=false;setTimeout(()=>f.focus(),300)});
+ document.getElementById('liveX').addEventListener('click',()=>{box.hidden=true});
+ addEventListener('keydown',e=>{if(e.key==='Escape')box.hidden=true});})();
 </script>
 </body>
 </html>
