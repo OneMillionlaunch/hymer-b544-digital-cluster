@@ -22,6 +22,7 @@ The install is fully reversible: the original cluster stays intact and can be pl
 
 * **ESP32** reads every signal and sends one JSON line per update (115200 baud) over USB.
 * **Raspberry Pi 5** runs the dashboard (a single HTML page in Chromium kiosk mode) and a small Python bridge that validates the data.
+* **Language:** the dashboard is in Slovenian by default. Open it with `?lang=en` or press **E** to switch to English (the choice is remembered).
 * **No wiring in the engine bay.** All warning lights and gauges are taken from the original cluster connectors behind the dash.
 
 ### Reversible install: dummy bulbs
