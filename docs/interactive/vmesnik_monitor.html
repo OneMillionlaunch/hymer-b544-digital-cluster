@@ -162,7 +162,7 @@ fr(HW,(HH-HOLE_H)/2,0,(HH+HOLE_H)/4);fr(HW,(HH-HOLE_H)/2,0,-(HH+HOLE_H)/4);
 fr((HW-HOLE_W)/2,HOLE_H,-(HW+HOLE_W)/4,0);fr((HW-HOLE_W)/2,HOLE_H,(HW+HOLE_W)/4,0);
 // senčnik
 const vis=box(HW,3,62,M.hood,0,HH/2-1.5,4+31,hood);vis.rotation.x=-.12;vis.position.y=HH/2+2;
-const cheek=new THREE.Shape();cheek.moveTo(0,0);cheek.lineTo(62,10);cheek.lineTo(0,HH*.55);cheek.lineTo(0,0);
+const cheek=new THREE.Shape();cheek.moveTo(0,0);cheek.lineTo(60,HH*.55-8);cheek.lineTo(0,HH*.55);cheek.lineTo(0,0);
 for(const sx of[-1,1]){const m=new THREE.Mesh(new THREE.ExtrudeGeometry(cheek,{depth:3,bevelEnabled:false}),M.hood);m.rotation.y=-Math.PI/2;m.position.set(sx*(HW/2)-(sx>0?3:0)+ (sx>0?3:0),HH/2-HH*.55+4,4);hood.add(m)}
 box(HW,6,14,M.hood,0,-HH/2+3,4+7,hood);
 // ušesa z vijaki (zunaj širine blende)
@@ -238,7 +238,7 @@ function buildMonitor(){
   box(15,6,11,M.hdmi,40+30,-10-18,-MT-22,mon);
   box(24,0.4,16,new THREE.MeshStandardMaterial({color:0xc58b2a}),-10,-MH/2+12,-MT-8,mon);
   label('<b>Monitor HSD123KPW1-A30</b> 302,6 × 123,6',mon,0,MH/2+10,0);
-  label('krmilnik HDMI',mon,40,-40,-MT-16);
+  label('krmilnik HDMI → v belo ohišje',mon,95,-45,-MT-16);
 }
 
 function buildHousing(){
@@ -247,7 +247,7 @@ function buildHousing(){
   for(const x of TAB_X)for(const sg of[1,-1]) hook(M.hous,hous,x,sg*CH/2,-(WIN_Z0+1.5),sg);
   // odprtina za krmilnik
   box(90,58,0.4,new THREE.MeshBasicMaterial({color:0x777777}),40,-10,0.2,hous);
-  label('<b>Belo ohišje</b> – original, prazno',hous,0,-CH/2-12,-CD/2);
+  label('<b>Belo ohišje</b> – original, prazno',hous,CW/2-40,CH/2+12,-CD);
 }
 
 // ---------- postavitev + razstavljanje ----------
@@ -288,7 +288,7 @@ $('ex').oninput=e=>{ex=+e.target.value;layout()};
 let cut=false;$('cut').onclick=()=>{cut=!cut;$('cut').classList.toggle('on',cut);clipList.forEach(m=>{m.clippingPlanes=cut?[clip]:[];m.side=THREE.DoubleSide;m.needsUpdate=true});if(cut)setCam('side')};
 let gh=false;$('ghost').onclick=()=>{gh=!gh;$('ghost').classList.toggle('on',gh);M.hood.transparent=gh;M.hood.opacity=gh?.25:1;M.hood.depthWrite=!gh;M.hood.needsUpdate=true};
 $('lab').onclick=()=>{view.classList.toggle('labels');$('lab').classList.toggle('on')};
-const CAMS={iso:[330,190,330],front:[0,10,620],side:[620,40,-30],top:[0,620,-20]};
+const CAMS={iso:[330,190,330],front:[0,10,800],side:[1100,30,-60],top:[0,1000,-60]};
 function setCam(k){const p=CAMS[k];cam.position.set(...p);ctl.target.set(0,0,-60);ctl.update()}
 document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>setCam(b.dataset.cam));
 
