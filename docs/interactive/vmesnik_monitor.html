@@ -42,8 +42,8 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 
     <h2>Varianta</h2>
     <div class="row">
-      <button id="vA" class="on">A · jezički ostanejo</button>
-      <button id="vB">B · jezički odrezani</button>
+      <button id="vB" class="on">Brez razmaka (jezički blende odrezani)</button>
+      <button id="vA">S tunelom (blenda cela)</button>
     </div>
     <div class="note" id="vNote"></div>
 
@@ -103,7 +103,7 @@ const AW=292.03, AH=109.52;                       // aktivna površina
 const TAB_X=[20,100,190,270].map(v=>v-CW/2);      // jezički/zaskočke od levega roba
 const TAB_L=30, TAB_W=16, TAB_T=2;
 const WIN_Z0=18, WIN_Z1=28;                       // okence na jezičku (od korena)
-const BEZ=2, REAR=3;
+let BEZ=2; const REAR=3;
 
 const clip=new THREE.Plane(new THREE.Vector3(-1,0,0),0);
 const clipList=[];
@@ -182,21 +182,23 @@ label('Vijak v armaturo – <b>prost</b>',hood,HW/2+8,HH/2+8,-20);
 const spc=new THREE.Group();S.add(spc);
 const mon=new THREE.Group();S.add(mon);
 const hous=new THREE.Group();S.add(hous);
-let variant='A', D=0, TUN=0;
+let variant='B', D=0, TUN=0;
 
 function clear(g){while(g.children.length){const c=g.children.pop();c.geometry&&c.geometry.dispose()}}
 
 function buildSpacer(){
   clear(spc);
-  TUN = variant==='A' ? 32 : 0;          // dolžina "tunela" pod jezički blende
+  TUN = variant==='A' ? 32 : 0;
+  BEZ = variant==='A' ? 2 : 0;          // dolžina "tunela" pod jezički blende
   D = TUN + BEZ + MT + REAR;              // skupna globina vmesnika
   const OY=MH/2+0.4, RAIL=3.5;            // tirnica nad/pod monitorjem
   // sprednji rob (bezel) na z=-TUN
   const z0=-TUN;
   const lipIn=HOLE_H/2;                   // rob pokrije do odprtine blende
   const bh=OY+RAIL-lipIn;
+  if(BEZ>0){
   for(const sg of[1,-1]) box(HW-0.5,bh,BEZ,M.spc,0,sg*(lipIn+bh/2),z0-BEZ/2,spc);
-  for(const sx of[1,-1]) box(4.5,2*lipIn,BEZ,M.spc,sx*(MW/2-2.25),0,z0-BEZ/2,spc);
+  for(const sx of[1,-1]) box(4.5,2*lipIn,BEZ,M.spc,sx*(MW/2-2.25),0,z0-BEZ/2,spc);}
   // tirnice nad/pod monitorjem
   for(const sg of[1,-1]) box(HW-0.5,RAIL,MT+REAR,M.spc,0,sg*(OY+RAIL/2),z0-BEZ-(MT+REAR)/2,spc);
   // zadnja letev, ki drži monitor (zgoraj/spodaj + sredina)
@@ -217,10 +219,17 @@ function buildSpacer(){
       hook(M.spc,spc,x,sg*(CH/2),-(WIN_Z0+1.5),sg);
     }
   }else{
-    // varianta B: 4 vijaki M3 skozi okvir blende
-    for(const x of[-110,110])for(const sg of[1,-1]){
-      const s=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,14,12),M.steel);s.rotation.x=Math.PI/2;s.position.set(x,sg*(HOLE_H/2+6),-3);spc.add(s);
-      box(9,9,6,M.spc,x,sg*(HOLE_H/2+6),-BEZ-3,spc);
+    // varianta B: brez razmaka – jezički vmesnika gredo NAPREJ po zunanji strani blende (zgoraj/spodaj) in so privijačeni
+    const yT=HH/2+3.5, yB=-HH/2-1;   // zgornja stran senčnika / spodnja stran blende
+    for(const x of TAB_X){
+      box(TAB_W,2,24,M.spc,x,yT+1,12,spc);              // zgoraj naprej
+      box(TAB_W,yT-(OY+RAIL)+2,3,M.spc,x,(yT+OY+RAIL)/2,-1.5,spc);
+      box(TAB_W,2,24,M.spc,x,yB-1,12,spc);              // spodaj naprej
+      box(TAB_W,-(yB)-(OY+RAIL)+2,3,M.spc,x,(yB-(OY+RAIL))/2,-1.5,spc);
+      for(const [yy,sg] of [[yT+2,1],[yB-2,-1]]){
+        const s=new THREE.Mesh(new THREE.CylinderGeometry(1.4,1.4,9,12),M.steel);s.position.set(x,yy-sg*2.5,16);spc.add(s);
+        const h=new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.6,1.4,12),M.steel);h.position.set(x,yy+sg*1.2,16);spc.add(h);
+      }
     }
   }
   // spoj polovic
@@ -273,11 +282,11 @@ function dims(){
     row('Vmesnik sega čez vijaka?','ne','ok')+
     row('Globina vmesnika',`${D.toFixed(0)} mm`)+
     row('Belo ohišje gre nazaj za',`${D.toFixed(0)} mm`, D>30?'bad':'ok')+
-    row('Zaslon za okvirjem blende',`${(TUN+BEZ).toFixed(0)} mm`)+
+    row('Razmak blenda → monitor',`${(TUN+BEZ).toFixed(0)} mm`,TUN+BEZ>0?'bad':'ok')+row('Razmak monitor → belo ohišje','0 mm','ok')+
     row('Vidno skozi odprtino (V)','≈ 101 od 109,5 mm');
   document.getElementById('vNote').innerHTML = variant==='A'
     ? 'Blenda ostane cela. Njeni jezički se zataknejo na zaskočke vmesnika (kot prej na belo ohišje), zadaj pa ima vmesnik enake jezičke za belo ohišje. Ker jezički blende (≈30 mm) segajo nazaj, mora zaslon sedeti za njimi, zato je vmesnik globok ≈45 mm in je zaslon ugreznjen kot v tunelu.'
-    : 'Jezičke blende odrežeš, vmesnik pa privijačiš na okvir blende s 4 vijaki M3. Vmesnik je tanek (≈15 mm), zaslon je tik za blendo, ohišje gre manj nazaj. Slabost: originalna blenda je predelana.';
+    : '<b>Brez razmaka:</b> blenda → monitor → belo ohišje se tesno dotikajo. Monitor pritisne direktno na zadnji okvir blende, vmesnik je le okvir okoli monitorja (≈13 mm). Jezičke blende je treba odrezati, ker stojijo točno tam, kjer je monitor. Namesto njih gredo jezički vmesnika naprej po zunanji strani blende (4 zgoraj, 4 spodaj) in se privijačijo s kratkimi samoreznimi vijaki 2,2 mm. Zadaj ima vmesnik enake jezičke kot prej blenda – belo ohišje se zaskoči kot original.';
 }
 
 // ---------- UI ----------
