@@ -297,7 +297,7 @@ $('ex').oninput=e=>{ex=+e.target.value;layout()};
 let cut=false;$('cut').onclick=()=>{cut=!cut;$('cut').classList.toggle('on',cut);clipList.forEach(m=>{m.clippingPlanes=cut?[clip]:[];m.side=THREE.DoubleSide;m.needsUpdate=true});if(cut)setCam('side')};
 let gh=false;$('ghost').onclick=()=>{gh=!gh;$('ghost').classList.toggle('on',gh);M.hood.transparent=gh;M.hood.opacity=gh?.25:1;M.hood.depthWrite=!gh;M.hood.needsUpdate=true};
 $('lab').onclick=()=>{view.classList.toggle('labels');$('lab').classList.toggle('on')};
-const CAMS={iso:[330,190,330],front:[0,10,800],side:[1100,30,-60],top:[0,1000,-60]};
+const CAMS={iso:[330,190,330],front:[0,10,800],side:[700,30,-40],top:[0,1000,-60]};
 function setCam(k){const p=CAMS[k];cam.position.set(...p);ctl.target.set(0,0,-60);ctl.update()}
 document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>setCam(b.dataset.cam));
 
