@@ -344,6 +344,12 @@ svg{position:absolute;left:0;top:0}
 #side.aw #scClock{display:none}#side.aw #scWA{display:flex!important}
 #side.bn #scComp{display:none}#side.bn #scRoute{display:flex!important}
 #side.bw #scComp,#side.bw #scRoute{display:none!important}#side.bw #scWB{display:flex!important}
+#scMap{display:none;flex:1;position:relative;padding:0!important}#stage #side.mapfull>.sc:not(#scMap){display:none!important}#stage #side.mapfull #scMap{display:flex!important}
+#sdMap{position:absolute;inset:0;width:100%;height:100%}
+#sdMapTop{position:absolute;left:8px;right:8px;top:8px;display:flex;align-items:center;gap:8px;background:color-mix(in srgb,var(--bg) 82%,transparent);border-radius:9px;padding:5px 8px}
+#sdMapArr svg{width:30px;height:30px;display:block}#sdMapDist{font-size:22px;color:var(--label);font-weight:700}
+#sdMapBot{position:absolute;left:8px;right:8px;bottom:8px;display:flex;justify-content:space-between;gap:6px;background:color-mix(in srgb,var(--bg) 82%,transparent);border-radius:9px;padding:5px 8px;font-size:13px;color:var(--text)}
+#sdMapSt{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#sdMapEta{color:var(--accent);font-weight:700;white-space:nowrap}
 #side .sw{justify-content:flex-start;align-items:stretch;padding:8px 11px}
 .swT{font-size:11px;letter-spacing:2px;color:var(--text);text-align:left;margin-bottom:3px;display:flex;justify-content:space-between}
 .swR{display:flex;justify-content:space-between;align-items:baseline;gap:6px;padding:3px 0;border-bottom:1px solid color-mix(in srgb,var(--frame) 30%,transparent);font-size:15px}
@@ -727,7 +733,7 @@ body.mouse #hint{opacity:1}
   <div id="pip"><div id="pipV"><svg viewBox="0 0 200 120" width="100%" height="100%"><defs><linearGradient id="pipG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4a5a"/><stop offset=".45" stop-color="#1b2128"/><stop offset="1" stop-color="#2b2f33"/></linearGradient></defs><rect width="200" height="120" fill="url(#pipG)"/><path d="M0 120 L80 52 L120 52 L200 120Z" fill="#33373b"/><path d="M100 120 L100 104 M100 92 L100 80 M100 70 L100 62" stroke="#ddd" stroke-width="3"/><path d="M40 120 L84 60" stroke="#ff9a2a" stroke-width="2.5" opacity=".8"/></svg></div><div id="pipT">DESNA KAMERA</div></div>
   <div id="side"><div class="sc sw" id="scWA"></div><div class="sc" id="scClock"><div id="sdT">00:00</div><div id="sdD"></div><div id="sdOut"></div><div id="sdIce">❄ Možna poledica</div></div>
     <div class="sc" id="scComp"><svg viewBox="-60 -60 120 120" width="118" height="118"><g id="sdRose"><circle r="52" fill="none" stroke="var(--minor)" stroke-width="1.5"/></g><path d="M0 -58 L-7 -44 L7 -44Z" fill="var(--accent)"/></svg><div id="sdH">S 0°</div><div id="sdAlt"></div></div>
-    <div class="sc" id="scRoute"><div class="sdTitle">NA POTI</div><div id="sdList"></div></div><div class="sc sw" id="scWB"></div></div>
+    <div class="sc" id="scRoute"><div class="sdTitle">NA POTI</div><div id="sdList"></div></div><div class="sc sw" id="scWB"></div><div class="sc" id="scMap"><canvas id="sdMap" width="440" height="760"></canvas><div id="sdMapTop"><span id="sdMapArr"></span><b id="sdMapDist"></b></div><div id="sdMapBot"><span id="sdMapSt"></span><span id="sdMapEta"></span></div></div></div>
   <div id="whereC" class="navui"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 22s7-7.2 7-12.5A7 7 0 0 0 5 9.5C5 14.8 12 22 12 22z" fill="#ff8a1e"/><circle cx="12" cy="9.5" r="2.6" fill="#111"/></svg><b id="wcSt"></b><span id="wcPl"></span></div>
   <div id="fuelW" class="navui"><span>⛽</span><span id="fuelT"></span></div>
   <div id="sentryI">● VAROVANJE</div>
@@ -1682,7 +1688,7 @@ async function pairWait(){try{const j=await (await fetch(SMER+'/cluster/pair/wai
   if(j.key){CKEY=j.key;ls.set('ckey',CKEY);pairShow();toast('Telefon povezan s števcem');histAdd('Povezan telefon (Smer)');statePush();}}catch(e){}}
 let cmdN=+(ls.get('cmdN')||0);
 function cockpitState(){const pg=stage.classList.contains('nav')?'nav':stage.classList.contains('park')?'park':stage.classList.contains('cam')?'cam':V.page||'drive';
-  return{theme:THEMES[themeI][0],page:pg,sentry:!!V.sentry,voice:!!V.voice,auto:!!V.auto,night:stage.classList.contains('night'),ver:APPV,speed:Math.round(D.speed),demo,moving:moving(),side:{a:sideA,b:sideB,list:SIDE_W.map(w=>w[0])},radio:{on:radioOn,i:radioI,list:RADIO.map(r=>r.n)}};}
+  return{theme:THEMES[themeI][0],page:pg,sentry:!!V.sentry,voice:!!V.voice,auto:!!V.auto,night:stage.classList.contains('night'),ver:APPV,speed:Math.round(D.speed),demo,moving:moving(),lang:window.HYMER_LANG||'sl',side:{a:sideA,b:sideB,list:SIDE_W.map(w=>w[0])},radio:{on:radioOn,i:radioI,list:RADIO.map(r=>r.n)}};}
 async function statePush(){if(qs.has('nosmer')||!CKEY)return;try{await ckPost('/cluster/state',cockpitState())}catch(e){}}
 const MOVING_OK={page:['drive','nav'],night:1,voice:1,sentry:1,side:1,radio:1};
 let lastRej='';
@@ -1697,6 +1703,7 @@ function remoteDo(c){const a=c.arg;
     case 'night':stage.classList.toggle('night',!!a);break;
     case 'boot':bootReq();break;
     case 'sentrytest':sentryEvent('preizkus – zaznano gibanje');break;
+    case 'lang':if(a==='sl'||a==='en'){try{localStorage.setItem('lang',a)}catch(_){}if(a!==window.HYMER_LANG){const u=new URL(location.href);u.searchParams.delete('lang');setTimeout(()=>location.href=u.toString(),300);}}break;
     case 'service':if(servDone(String(a)))toast('Servis zabeležen: '+SERV.find(x=>x[0]===a)[1]);break;
     case 'side':{const m=/^([ab]):([a-z]+)$/.exec(String(a||''));if(m&&sideSet(m[1],m[2]))toast((m[1]==='a'?'Zgoraj: ':'Spodaj: ')+SIDE_W.find(w=>w[0]===m[2])[1]);break;}
     case 'radio':if(a==='play')radioPlay(true);else if(a==='stop')radioPlay(false);else if(a==='next')radioNext();else if(Number.isInteger(a)&&a>=0&&a<RADIO.length){radioI=a;ls.set('radioI',String(a));radioPlay(true);}break;}
@@ -1821,6 +1828,7 @@ function swHTML(id,big){
   }return '';}
 let swT=0;
 function sideRender(force){const sd=$('side');if(!sd)return;
+  sd.classList.toggle('mapfull',sideA==='nav'||sideB==='nav');
   sd.classList.toggle('aw',sideA!=='ura');
   const navOn=stage.classList.contains('nav');
   sd.classList.toggle('bn',sideB==='nav'||(sideB==='kompas'&&navOn));
@@ -1828,7 +1836,25 @@ function sideRender(force){const sd=$('side');if(!sd)return;
   if(sideA!=='ura')$('scWA').innerHTML=swHTML(sideA,false);
   if(sideB!=='kompas'&&sideB!=='nav')$('scWB').innerHTML=swHTML(sideB,true);}
 function sideWTick(dt){const sp=fresh('speed')&&S.speed!=null?S.speed:0;if(sp>2){tripKm+=sp*dt/3600;tripS+=dt;}
-  if(!stage.classList.contains('side'))return;swT+=dt;if(swT<.5)return;swT=0;sideRender();}
+  if(!stage.classList.contains('side'))return;if(sideA==='nav'||sideB==='nav')sideMapDraw();swT+=dt;if(swT<.5)return;swT=0;sideRender();}
+// zemljevid v desnem pasu (čez obe okenci): pot, smer vožnje navzgor, naslednji manever
+function sideMapDraw(){const cvs=$('sdMap');if(!cvs)return;const r=cvs.getBoundingClientRect();if(!r.width)return;
+  const W=cvs.width,H=cvs.height,g=cvs.getContext('2d'),C=n=>getComputedStyle(stage).getPropertyValue(n).trim()||'#888';
+  g.setTransform(1,0,0,1,0,0);g.fillStyle=C('--bg');g.fillRect(0,0,W,H);
+  let pts=null,car=null,head=0,done=0;
+  if(RN.route&&RN.pos){const [la0,lo0]=RN.pos,k=Math.cos(la0*Math.PI/180)*111320;pts=RN.route.coords.map(p=>[(p[1]-lo0)*k,-(p[0]-la0)*110540]);car=[0,0];head=RN.hdg*Math.PI/180;
+    done=RN.route.cum.findIndex(c=>c>RN.rs);if(done<0)done=pts.length;}
+  else if(demo||stage.classList.contains('nav')){let i=0;while(i<WP.length-2&&cum[i+1]<=sRoute)i++;const [ax,ay]=WP[i],[bx,by]=WP[i+1],t=(sRoute-cum[i])/(cum[i+1]-cum[i]);
+    car=[ax+(bx-ax)*t,ay+(by-ay)*t];pts=WP.map(p=>[p[0]-car[0],p[1]-car[1]]);car=[0,0];head=hd+Math.PI/2;done=i+1;pts.splice(done,0,[0,0]);done++;}
+  if(!pts){g.fillStyle=C('--text');g.font='26px sans-serif';g.textAlign='center';g.fillText('Ni poti',W/2,H/2);$('sdMapDist').textContent='—';$('sdMapSt').textContent='Navigacija ni vklopljena';$('sdMapEta').textContent='';$('sdMapArr').innerHTML='';return;}
+  const sc=Math.min(W,H)/900;g.translate(W/2,H*0.68);g.rotate(-head);g.scale(sc,sc);
+  g.strokeStyle=C('--minor');g.globalAlpha=.25;g.lineWidth=1/sc;for(let x=-3000;x<=3000;x+=250){g.beginPath();g.moveTo(x,-3000);g.lineTo(x,3000);g.moveTo(-3000,x);g.lineTo(3000,x);g.stroke();}g.globalAlpha=1;
+  const line=(a,b,col,w)=>{if(b-a<2)return;g.beginPath();g.moveTo(pts[a][0],pts[a][1]);for(let j=a+1;j<b;j++)g.lineTo(pts[j][0],pts[j][1]);g.strokeStyle=col;g.lineWidth=w/sc;g.lineJoin=g.lineCap='round';g.stroke();};
+  line(0,Math.min(done+1,pts.length),C('--minor'),10);line(Math.max(0,done-1),pts.length,C('--accent'),12);
+  const e=pts[pts.length-1];g.fillStyle='#fff';g.beginPath();g.arc(e[0],e[1],14/sc,0,7);g.fill();
+  g.setTransform(1,0,0,1,0,0);g.translate(W/2,H*0.68);g.beginPath();g.moveTo(0,-26);g.lineTo(18,18);g.lineTo(0,8);g.lineTo(-18,18);g.closePath();g.fillStyle='#ff8a1e';g.fill();g.strokeStyle='#fff';g.lineWidth=3;g.stroke();
+  const ta=$('tArrow'),td=$('tDist'),ts=$('tStreet'),te=$('etaT');
+  $('sdMapArr').innerHTML=ta?ta.innerHTML:'';$('sdMapDist').textContent=td?td.textContent:'';$('sdMapSt').textContent=ts?ts.textContent:'';$('sdMapEta').textContent=te?te.textContent:'';}
 let layTick=()=>{};
 {
 /* ================= POSTAVITVE (V10.2): Osrednji merilnik, Odprti loki, Dirkalna, Pasovna =================
