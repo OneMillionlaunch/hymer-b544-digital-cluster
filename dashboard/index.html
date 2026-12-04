@@ -928,7 +928,8 @@ function moving(){return demo?D.speed>2:(!fresh('speed')||S.speed>2);}
 function parkedFor(){return stillSince?(Date.now()-stillSince)/1000:0;}
 const LOCK_OK=new Set(['cool','drive','nav','night','info','voice','sentry','fullscreen']);
 // blokada velja samo za prave podatke – v demu je hitrost le simulacija
-function locked(action){if(demo||!moving()||LOCK_OK.has(action))return false;toast('Med vožnjo ni na voljo');return true;}
+let everRx=false; // ali je ESP32 sploh kdaj poslal podatke (na mizi brez ESP32 ni zaklepa)
+function locked(action){if(demo||!everRx||!moving()||LOCK_OK.has(action))return false;toast('Med vožnjo ni na voljo');return true;}
 function bootReq(){if(bootT0)return;if(locked('boot'))return;boot();}
 function boot(){const b=$('boot'),v=$('bootV');b.classList.remove('done');bootT0=performance.now();
   try{v.currentTime=0;const pr=v.play();if(pr)pr.catch(()=>{});}catch(e){}
@@ -964,7 +965,7 @@ window.cluster={set(o){try{
       if(k==='gps'){if(!('lat' in nv)||!('lon' in nv)){reject(k,'manjka lat/lon');continue}nv.t=now;S.gps=nv;}else{S[k]=Object.assign({},S[k],nv);}}
     else {reject(k,'neznan podatek');continue}
     received[k]=now;any=true;}
-  if(any){lastPacket=now;demo=false;}return any;
+  if(any){lastPacket=now;everRx=true;demo=false;}return any;
 }catch(e){reject('paket','napaka '+e.message);return false}}};
 if(qs.get('ws')){let delay=1000;function connect(){try{const address=qs.get('ws');const ws=new WebSocket(/^wss?:\/\//.test(address)?address:(location.protocol==='https:'?'wss://':'ws://')+address);ws.onopen=()=>{delay=1000;wsState='ONLINE';window.hymerWS=ws};ws.onmessage=e=>{if(typeof e.data!=='string'||e.data.length>65536){reject('paket','prevelik');return}let o;try{o=JSON.parse(e.data)}catch(_){reject('paket','ni JSON');return}cluster.set(o)};ws.onerror=()=>ws.close();ws.onclose=()=>{wsState='OFFLINE';setTimeout(connect,delay);delay=Math.min(delay*2,15000)};}catch(_){setTimeout(connect,5000)}}connect();}
 
