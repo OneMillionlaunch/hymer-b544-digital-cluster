@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1720">
+<title>Smer – na poti</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{--ink:#0f1720;--panel:#16212d;--line:#263444;--text:#eef3f7;--mute:#8fa2b4;--signal:#2fd2a2;color-scheme:dark}
+html,body{height:100%;margin:0;background:var(--ink);color:var(--text);font-family:Inter,system-ui,sans-serif}
+#map{position:fixed;inset:0}
+.leaflet-control-attribution{font-size:9px!important}
+.card{position:fixed;left:0;right:0;bottom:0;z-index:1000;background:var(--panel);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 16px) max(16px,env(safe-area-inset-left));box-shadow:0 -10px 30px rgba(0,0,0,.4)}
+.who{color:var(--mute);font-size:14px}
+.eta{font-family:"Barlow Semi Condensed",system-ui,sans-serif;font-weight:700;font-size:44px;line-height:1.05;color:var(--signal);font-variant-numeric:tabular-nums}
+.row{display:flex;gap:16px;flex-wrap:wrap;font-family:"Barlow Semi Condensed",system-ui,sans-serif;font-size:20px;font-weight:600;color:var(--mute);font-variant-numeric:tabular-nums}
+.upd{color:var(--mute);font-size:12px;margin-top:8px}
+.done .eta{color:var(--text)}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="card" id="card"><div class="who" id="who">Nalagam …</div><div class="eta" id="eta">–</div><div class="row" id="row"></div><div class="upd" id="upd"></div></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const id=location.pathname.split("/").pop();
+const $=i=>document.getElementById(i);
+const map=L.map("map",{zoomControl:false}).setView([45.55,13.73],12);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri, © OpenStreetMap"}).addTo(map);
+let car=null,line=null,pin=null,first=true,last=null;
+const clock=t=>{const d=new Date(t);return d.getHours()+":"+String(d.getMinutes()).padStart(2,"0")};
+const km=m=>m>=1000?(m/1000).toFixed(1).replace(".",",")+" km":Math.round(m/10)*10+" m";
+function icon(h){return L.divIcon({className:"",iconSize:[38,38],iconAnchor:[19,19],html:`<svg viewBox="0 0 38 38" width="38" height="38" style="transform:rotate(${h||0}deg)"><circle cx="19" cy="19" r="17" fill="#2fd2a2" fill-opacity=".2"/><path d="M19 6 10 30l9-4.5 9 4.5z" fill="#2fd2a2" stroke="#0f1720" stroke-width="1.6"/></svg>`})}
+async function load(){
+  try{
+    const r=await fetch("/share/"+id,{cache:"no-store"});
+    if(r.status===404){$("who").textContent="Povezava je potekla";$("eta").textContent="Deljenje ni več aktivno";$("row").textContent="";$("upd").textContent="";return false}
+    const s=await r.json();last=s;
+    const name=s.name||"Voznik";
+    if(s.route&&s.route.length){if(line)map.removeLayer(line);line=L.polyline(s.route,{color:"#3aa0ff",weight:6}).addTo(map)}
+    if(s.destLat&&!pin)pin=L.circleMarker([s.destLat,s.destLon],{radius:9,color:"#fff",weight:3,fillColor:"#ff5d5d",fillOpacity:1}).addTo(map);
+    if(s.lat){if(!car)car=L.marker([s.lat,s.lon],{icon:icon(s.heading)}).addTo(map);else{car.setLatLng([s.lat,s.lon]);car.setIcon(icon(s.heading))}}
+    if(first&&s.lat){first=false;line?map.fitBounds(line.getBounds().extend([s.lat,s.lon]),{padding:[40,40],paddingBottomRight:[40,200]}):map.setView([s.lat,s.lon],14)}
+    if(s.done){document.body.classList.add("done");$("who").textContent=name+(s.dest?" · "+s.dest:"");$("eta").textContent=s.arrived?"Prispel ob "+clock(s.u):"Deljenje končano";$("row").textContent="";$("upd").textContent="";return false}
+    $("who").textContent=name+" je na poti"+(s.dest?" · "+s.dest:"");
+    $("eta").textContent="Prihod ob "+clock(s.eta);
+    const min=Math.max(0,Math.round((s.eta-Date.now())/60000));
+    $("row").textContent=`še ${min} min · ${km(s.remain)}${s.speed>3?" · "+s.speed+" km/h":""}`;
+    return true;
+  }catch(e){$("upd").textContent="Ni povezave, poskušam znova …";return true}
+}
+function age(){if(!last||last.done)return;const s=Math.round((Date.now()-last.u)/1000);$("upd").textContent="Posodobljeno pred "+(s<60?s+" s":Math.round(s/60)+" min")}
+(async function loop(){const go=await load();age();if(go)setTimeout(loop,15000)})();
+setInterval(age,5000);
+</script>
+</body>
+</html>

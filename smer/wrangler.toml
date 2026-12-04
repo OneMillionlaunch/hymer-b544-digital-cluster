@@ -1,0 +1,13 @@
+name = "smer"
+main = "worker.js"
+compatibility_date = "2026-11-10"
+
+# KV for reports, routes, the app pages and the cluster link.
+# Create it with:  npx wrangler kv namespace create REPORTS   and paste the id below.
+[[kv_namespaces]]
+binding = "REPORTS"
+id = "PASTE_YOUR_KV_ID_HERE"
+
+# Background jobs (reminders, speed-camera and road-camera lists)
+[triggers]
+crons = ["* * * * *"]
