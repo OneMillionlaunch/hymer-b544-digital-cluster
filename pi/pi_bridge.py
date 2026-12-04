@@ -110,7 +110,7 @@ def lan_ip():
 
 def remote_info():
     ip = lan_ip()
-    return {"pin": remote_pin(), "url": "%s:%d" % (ip, REMOTE_HTTP),
+    return {"pin": remote_pin(), "url": "" if ip.startswith("127.") else "%s:%d" % (ip, REMOTE_HTTP),
             "host": "%s.local:%d" % (socket.gethostname(), REMOTE_HTTP)}
 
 

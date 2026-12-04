@@ -54,6 +54,7 @@ select{width:100%;background:var(--card);color:var(--tx);border:1px solid var(--
   <input id="pin" inputmode="numeric" maxlength="8" autocomplete="off">
   <div id="pinErr"></div>
   <button class="b" id="pinGo" style="width:100%" data-t="Connect">Connect</button>
+  <div class="note" id="modeNote"></div>
 </div>
 
 <main id="app">
@@ -101,6 +102,7 @@ select{width:100%;background:var(--card);color:var(--tx);border:1px solid var(--
   <div class="note" data-t="servNote">The service is logged at the current odometer reading. The cluster then shows how many km are left to the next one.</div>
 
   <h2></h2>
+  <button class="b" id="reconnect" style="width:100%;display:none;margin-bottom:10px" data-t="Reconnect Bluetooth">Reconnect Bluetooth</button>
   <button class="b" id="logout" style="width:100%" data-t="Change PIN">Change PIN</button>
 </main>
 <div id="toast"></div>
@@ -113,22 +115,27 @@ const SL={"Enter the PIN":"Vpiši PIN","pinHelp":"PIN je 3 minute po zagonu prik
 "Cluster language":"Jezik števca","Service done":"Servis opravljen","servNote":"Servis se zabeleži pri trenutnem stanju števca kilometrov. Števec nato kaže, koliko km je še do naslednjega.",
 "Change PIN":"Zamenjaj PIN","Drive":"Vožnja","Navigation":"Navigacija","Camp":"Kamp","360° camera":"Kamera 360°","Service":"Servis",
 "Connected":"Povezano","Not connected – retrying…":"Ni povezave – ponovno poskušam …","Wrong PIN":"Napačen PIN","Too many tries – wait a minute":"Preveč poskusov – počakaj minuto",
-"Waiting for the cluster…":"Čakam na števec …","Sent":"Poslano","Not allowed while driving":"Med vožnjo ni dovoljeno","demo":"demo","km/h":"km/h"};
-const EN={"pinHelp":"The PIN is shown at the top of the cluster screen for 3 minutes after it starts.","lockMsg":"The motorhome is moving – only safe functions are available.",
+"Waiting for the cluster…":"Čakam na števec …","Reconnect Bluetooth":"Znova poveži Bluetooth",
+"btNote":"Bluetooth: vklopi Bluetooth na telefonu, vpiši PIN in v seznamu izberi »Hymer«.","wifiNote":"Wi-Fi: telefon mora biti v istem omrežju kot Pi.",
+"noBt":"Ta brskalnik ne podpira Bluetootha. Na iPhonu odpri to stran v brezplačni aplikaciji Bluefy, na Androidu v Chromu.",
+"btLost":"Bluetooth prekinjen – ponovno se povezujem …","btPick":"Izberi napravo »Hymer«","Bluetooth":"Bluetooth","Sent":"Poslano","Not allowed while driving":"Med vožnjo ni dovoljeno","demo":"demo","km/h":"km/h"};
+const EN={"btNote":"Bluetooth: turn Bluetooth on, enter the PIN and choose “Hymer” from the list.","wifiNote":"Wi-Fi: the phone must be on the same network as the Pi.",
+"noBt":"This browser has no Bluetooth support. On iPhone open this page in the free Bluefy app, on Android use Chrome.",
+"btLost":"Bluetooth lost – reconnecting…","btPick":"Choose the “Hymer” device","pinHelp":"The PIN is shown at the top of the cluster screen for 3 minutes after it starts.","lockMsg":"The motorhome is moving – only safe functions are available.",
 "servNote":"The service is logged at the current odometer reading. The cluster then shows how many km are left to the next one."};
 let UL=localStorage.getItem('ul')||((navigator.language||'').toLowerCase().startsWith('sl')?'sl':'en');
 const T=k=>UL==='sl'?(SL[k]||k):(EN[k]||k);
 const $=id=>document.getElementById(id);
 const PAGES=[['drive','Drive'],['nav','Navigation'],['park','Camp'],['cam','360° camera'],['service','Service'],['settings','Settings']];
 const MOVING_OK={page:['drive','nav'],night:1,voice:1,sentry:1,side:1,radio:1};
-let ws=null,S=null,pin=localStorage.getItem('pin')||'',delay=1000,tt;
+let S=null,pin=localStorage.getItem('pin')||'',delay=1000,tt;
 
 function toast(m){const e=$('toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1600);}
 function lang(){document.documentElement.lang=UL;document.querySelectorAll('[data-ul]').forEach(b=>b.classList.toggle('on',b.dataset.ul===UL));
-  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T(e.dataset.t));render();}
-function send(cmd,arg){if(!ws||ws.readyState!==1)return toast(T('Not connected – retrying…'));
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T(e.dataset.t));if(window.modeNote)modeNote();render();}
+function send(cmd,arg){if(!link)return toast(T('Not connected – retrying…'));
   if(S&&S.moving&&!S.demo){const ok=MOVING_OK[cmd];if(!ok||(Array.isArray(ok)&&!ok.includes(arg)))return toast(T('Not allowed while driving'));}
-  const o={pin};if(cmd)o.cmd=cmd;if(arg!==undefined)o.arg=arg;ws.send(JSON.stringify(o));if(cmd)toast(T('Sent'));}
+  const o={pin};if(cmd)o.cmd=cmd;if(arg!==undefined)o.arg=arg;link.send(o);if(cmd)toast(T('Sent'));}
 function allowed(cmd,arg){if(!S||!S.moving||S.demo)return true;const ok=MOVING_OK[cmd];return !!ok&&(!Array.isArray(ok)||ok.includes(arg));}
 
 function fill(sel,list,val){const k=list.map(x=>x[0]).join();if(sel.dataset.k!==k+UL){sel.innerHTML='';for(const[v,n]of list){const o=document.createElement('option');o.value=v;o.textContent=n;sel.appendChild(o);}sel.dataset.k=k+UL;}sel.value=val;}
@@ -145,28 +152,61 @@ function render(){
   $('serv').innerHTML='';for(const[v,n]of S.serv||[]){const b=document.createElement('button');b.className='b';b.textContent=n;b.disabled=!allowed('service',v);b.onclick=()=>send('service',v);$('serv').appendChild(b);}
 }
 function showApp(on){$('pinBox').style.display=on?'none':'block';$('app').style.display=on?'block':'none';}
-function connect(){
+// --- prenos: Wi-Fi (stran s Pi-ja, http) ali Bluetooth (stran z GitHub Pages, https) ---
+const BLE=location.protocol==='https:'||/[?&]bt=1/.test(location.search);
+const SVC='7e1a0001-5c3b-4f7a-9b8e-48796d657231',RXU='7e1a0002-5c3b-4f7a-9b8e-48796d657231',TXU='7e1a0003-5c3b-4f7a-9b8e-48796d657231';
+let link=null;           // {send(obj), close()}
+function onMsg(o){
+  if(o.err==='pin'){pin='';localStorage.removeItem('pin');showApp(false);$('pinErr').textContent=T('Wrong PIN');return;}
+  if(o.err==='wait'){showApp(false);$('pinErr').textContent=T('Too many tries – wait a minute');return;}
+  if(o.ok){localStorage.setItem('pin',pin);showApp(true);$('dot').classList.add('on');$('pinErr').textContent='';}
+  if(o.state){const n=o.state;if(S){for(const k of['themes','sideL','serv'])if(!n[k])n[k]=S[k];if(n.radio&&!n.radio.list&&S.radio)n.radio.list=S.radio.list;}S=n;render();}}
+function lost(){$('dot').classList.remove('on');$('stat').textContent=T(BLE?'btLost':'Not connected – retrying…');}
+function connectWS(){
   if(!pin){showApp(false);return;}
-  try{ws=new WebSocket('ws://'+location.hostname+':8766');}catch(e){return setTimeout(connect,3000);}
-  ws.onopen=()=>{delay=1000;ws.send(JSON.stringify({pin}));};
-  ws.onmessage=e=>{let o;try{o=JSON.parse(e.data)}catch(_){return}
-    if(o.err==='pin'){pin='';localStorage.removeItem('pin');showApp(false);$('pinErr').textContent=T('Wrong PIN');ws.close();return;}
-    if(o.err==='wait'){showApp(false);$('pinErr').textContent=T('Too many tries – wait a minute');return;}
-    if(o.ok){localStorage.setItem('pin',pin);showApp(true);$('dot').classList.add('on');$('pinErr').textContent='';}
-    if(o.state){S=o.state;render();}};
-  ws.onclose=()=>{$('dot').classList.remove('on');if(pin){$('stat').textContent=T('Not connected – retrying…');setTimeout(connect,delay);delay=Math.min(delay*2,10000);}};
-  ws.onerror=()=>ws.close();
+  let w;try{w=new WebSocket('ws://'+location.hostname+':8766');}catch(e){return setTimeout(connectWS,3000);}
+  link={send:o=>{if(w.readyState===1)w.send(JSON.stringify(o));else toast(T('Not connected – retrying…'))},close:()=>{w.onclose=null;try{w.close()}catch(_){}}};
+  w.onopen=()=>{delay=1000;w.send(JSON.stringify({pin}));};
+  w.onmessage=e=>{let o;try{o=JSON.parse(e.data)}catch(_){return}onMsg(o);if(o.err==='pin')link.close();};
+  w.onclose=()=>{lost();if(pin){setTimeout(connectWS,delay);delay=Math.min(delay*2,10000);}};
+  w.onerror=()=>w.close();
 }
-$('pinGo').onclick=()=>{pin=$('pin').value.replace(/\D/g,'');if(pin.length<4)return;$('pinErr').textContent='';if(ws)try{ws.onclose=null;ws.close()}catch(_){}connect();};
+let bt={dev:null,rx:null,q:Promise.resolve(),buf:'',dec:null};
+async function btAttach(){
+  const srv=await bt.dev.gatt.connect();const s=await srv.getPrimaryService(SVC);
+  bt.rx=await s.getCharacteristic(RXU);const tx=await s.getCharacteristic(TXU);
+  bt.buf='';bt.dec=new TextDecoder();
+  tx.addEventListener('characteristicvaluechanged',e=>{bt.buf+=bt.dec.decode(e.target.value,{stream:true});let i;
+    while((i=bt.buf.indexOf('\n'))>=0){const line=bt.buf.slice(0,i);bt.buf=bt.buf.slice(i+1);let o;try{o=JSON.parse(line)}catch(_){continue}onMsg(o);}});
+  await tx.startNotifications();$('reconnect').style.display='none';btWrite({pin});}
+function btWrite(o){const data=new TextEncoder().encode(JSON.stringify(o)+'\n');
+  bt.q=bt.q.then(()=>bt.rx&&bt.rx.writeValueWithResponse(data)).catch(()=>toast(T('btLost')));}
+async function btReconnect(){for(let i=0;i<20&&bt.dev&&!bt.dev.gatt.connected;i++){try{await btAttach();return;}catch(_){await new Promise(r=>setTimeout(r,Math.min(1000*(i+1),5000)));}}
+  $('reconnect').style.display='block';}
+async function connectBT(){
+  if(!navigator.bluetooth){$('pinErr').textContent=T('noBt');showApp(false);return;}
+  try{
+    if(!bt.dev||!bt.dev.gatt){toast(T('btPick'));bt.dev=await navigator.bluetooth.requestDevice({filters:[{services:[SVC]},{name:'Hymer'}],optionalServices:[SVC]});
+      bt.dev.addEventListener('gattserverdisconnected',()=>{bt.rx=null;lost();if(pin)btReconnect();});}
+    if(bt.rx&&bt.dev.gatt.connected){btWrite({pin});return;}
+    link={send:o=>{if(bt.rx)btWrite(o);else toast(T('btLost'))},close:()=>{try{bt.dev&&bt.dev.gatt.disconnect()}catch(_){}}};
+    await btAttach();
+  }catch(e){$('pinErr').textContent=String(e.message||e);showApp(false);}
+}
+function connect(){if(BLE)connectBT();else connectWS();}
+$('pinGo').onclick=()=>{pin=$('pin').value.replace(/\D/g,'');if(pin.length<4)return;$('pinErr').textContent='';if(link&&!BLE)link.close();connect();};
 $('pin').onkeydown=e=>{if(e.key==='Enter')$('pinGo').click();};
-$('logout').onclick=()=>{pin='';localStorage.removeItem('pin');if(ws)ws.close();$('pin').value='';showApp(false);};
+$('logout').onclick=()=>{pin='';localStorage.removeItem('pin');if(link)link.close();link=null;bt.dev=null;$('pin').value='';showApp(false);};
+$('reconnect').onclick=()=>{btReconnect();};
 $('sideA').onchange=e=>send('side','a:'+e.target.value);
 $('sideB').onchange=e=>send('side','b:'+e.target.value);
 $('radioSel').onchange=e=>send('radio',+e.target.value);
 document.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>send(b.dataset.tg,!(S&&S[b.dataset.tg])));
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const a=b.dataset.a;send(b.dataset.c,a===undefined?null:a);});
 document.querySelectorAll('[data-ul]').forEach(b=>b.onclick=()=>{UL=b.dataset.ul;localStorage.setItem('ul',UL);lang();});
-lang();showApp(!!pin);connect();
+lang();$('pin').value=pin;
+function modeNote(){$('modeNote').textContent=T(BLE?(navigator.bluetooth?'btNote':'noBt'):'wifiNote');}
+modeNote();if(BLE){showApp(false);}else{showApp(!!pin);connect();}
 </script>
 </body>
 </html>

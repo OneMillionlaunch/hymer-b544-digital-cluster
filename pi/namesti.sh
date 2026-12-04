@@ -15,7 +15,7 @@ done
 
 echo "== 1/6 Paketi (Python, serijska povezava, GPIO, Chromium) =="
 sudo apt-get update -qq
-sudo apt-get install -y python3-serial python3-websockets python3-gpiozero
+sudo apt-get install -y python3-serial python3-websockets python3-gpiozero python3-dbus python3-gi bluez
 sudo apt-get install -y python3-lgpio || true
 sudo apt-get install -y chromium || sudo apt-get install -y chromium-browser
 
@@ -24,11 +24,12 @@ mkdir -p "$CILJ"
 cp index.html pi_bridge.py pi_loader.py "$CILJ/"
 # daljinec za telefon (stran, ki jo Pi ponudi v lokalnem omrežju)
 [ -f daljinec.html ] && cp daljinec.html "$CILJ/"
+[ -f pi_ble.py ] && cp pi_ble.py "$CILJ/"
 # način za mizo: kontakt (GPIO 17) še ni ožičen, zato se Pi NE ugasne sam
 [ -f "$CILJ/nastavitve.json" ] || echo '{"kontakt": false, "smer": ""}' > "$CILJ/nastavitve.json"
 
 echo "== 3/6 Dostop do ESP32 (USB) =="
-sudo usermod -aG dialout,gpio "$UPORABNIK"
+sudo usermod -aG dialout,gpio,bluetooth "$UPORABNIK"
 
 echo "== 4/6 Most ESP32 → števec (samodejni zagon, ponovni zagon ob sesutju) =="
 sudo tee /etc/systemd/system/hymer-bridge.service >/dev/null <<EOF
@@ -48,6 +49,28 @@ EOF
 sudo systemctl daemon-reload
 sudo systemctl enable hymer-bridge
 sudo systemctl restart hymer-bridge
+
+echo "== Bluetooth za Hymer Remote (telefon brez skupnega Wi-Fi) =="
+sudo rfkill unblock bluetooth || true
+sudo tee /etc/systemd/system/hymer-ble.service >/dev/null <<EOF
+[Unit]
+Description=Hymer Remote prek Bluetootha
+After=bluetooth.target hymer-bridge.service
+Wants=bluetooth.target
+
+[Service]
+User=$UPORABNIK
+SupplementaryGroups=bluetooth
+ExecStart=/usr/bin/python3 $CILJ/pi_ble.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable hymer-ble
+sudo systemctl restart hymer-ble
 
 echo "== 5/6 Števec na zaslonu ob prijavi =="
 cat > "$CILJ/zagon_stevca.sh" <<EOF
@@ -94,4 +117,6 @@ echo "Po zagonu se števec odpre sam. Stanje mostu:  journalctl -u hymer-bridge 
 echo
 echo "Daljinec za telefon (telefon mora biti v istem Wi-Fi omrežju kot Pi):"
 echo "  http://$(hostname -I | awk '{print $1}'):8080   ali   http://$(hostname).local:8080"
+echo "  Bluetooth (brez Wi-Fi): https://onemillionlaunch.github.io/hymer-b544-digital-cluster/pi/daljinec.html"
+echo "    Android: Chrome, iPhone: brezplačna aplikacija Bluefy; v seznamu izberi Hymer."
 echo "  PIN se prikaže na vrhu števca 3 minute po zagonu (shranjen je v $CILJ/nastavitve.json)."

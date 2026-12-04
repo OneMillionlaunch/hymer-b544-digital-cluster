@@ -77,3 +77,7 @@ Na računalniku: `pip install playwright && playwright install chromium`, nato
 Telefon poveži v isto Wi-Fi omrežje kot Pi (npr. Pi je povezan na dostopno točko telefona) in v brskalniku odpri `http://<IP Pi-ja>:8080`.
 Naslov in PIN se 3 minute po zagonu pokažeta na vrhu števca. PIN je shranjen v `~/cockpit/nastavitve.json` (ključ `"pin"`), lahko ga spremeniš.
 V brskalniku izberi »Dodaj na začetni zaslon«, pa se daljinec odpre kot aplikacija.
+
+### Prek Bluetootha (brez skupnega Wi-Fi)
+Odpri https://onemillionlaunch.github.io/hymer-b544-digital-cluster/pi/daljinec.html – na Androidu v Chromu, na iPhonu v brezplačni aplikaciji **Bluefy** (Safari Bluetootha ne podpira). Vpiši PIN, tapni Poveži in v seznamu izberi **Hymer**.
+Na Pi-ju za to skrbi storitev `hymer-ble` (`journalctl -u hymer-ble -f`).

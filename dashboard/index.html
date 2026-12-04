@@ -1790,7 +1790,7 @@ setInterval(()=>camHealth(Date.now()),1000);
 let CKEY=ls.get('ckey')||'';const PCODE=String(Math.floor(100000+Math.random()*900000));
 async function ckPost(path,body){const r=await fetch(SMER+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,k:CKEY})});
   if(r.status===403){CKEY='';ls.set('ckey','');pairShow();throw new Error('ključ');}return r.json();}
-function pairShow(){const e=$('pairB');if(e&&(qs.has('nosmer')||!window.HYMER_SMER)){const on=!!remoteInfo&&!remoteSeen&&performance.now()<180000;e.textContent=on?((window.HYMER_LANG==='en'?'PHONE REMOTE  ':'DALJINEC  ')+remoteInfo.url+'   PIN '+remoteInfo.pin):'';e.classList.toggle('on',on);return;}if(e){e.textContent='KODA ZA SMER  '+PCODE.slice(0,3)+' '+PCODE.slice(3);e.classList.toggle('on',!CKEY&&!(qs.has('nosmer')||!window.HYMER_SMER));}}
+function pairShow(){const e=$('pairB');if(e&&(qs.has('nosmer')||!window.HYMER_SMER)){const on=!!remoteInfo&&!remoteSeen&&performance.now()<180000;e.textContent=on?((window.HYMER_LANG==='en'?'HYMER REMOTE  ':'DALJINEC  ')+(remoteInfo.url?remoteInfo.url+'   ':'')+'PIN '+remoteInfo.pin):'';e.classList.toggle('on',on);return;}if(e){e.textContent='KODA ZA SMER  '+PCODE.slice(0,3)+' '+PCODE.slice(3);e.classList.toggle('on',!CKEY&&!(qs.has('nosmer')||!window.HYMER_SMER));}}
 async function pairWait(){try{const j=await (await fetch(SMER+'/cluster/pair/wait',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:PCODE})})).json();
   if(j.key){CKEY=j.key;ls.set('ckey',CKEY);pairShow();toast('Telefon povezan s števcem');histAdd('Povezan telefon (Smer)');statePush();}}catch(e){}}
 let cmdN=+(ls.get('cmdN')||0);

@@ -98,6 +98,8 @@ Connect the phone to the same Wi-Fi as the Pi (for example, the Pi joins your ph
 http://<pi-ip>:8080        or        http://<hostname>.local:8080
 ```
 
+**Over Bluetooth (no shared Wi-Fi):** open https://onemillionlaunch.github.io/hymer-b544-digital-cluster/pi/daljinec.html in Chrome on Android, or in the free **Bluefy** browser on iPhone (Safari has no Web Bluetooth), enter the PIN and pick "Hymer". `pi_ble.py` (service `hymer-ble`) advertises the Pi over Bluetooth LE and hands every message to the same bridge, so the PIN and command checks are identical.
+
 The address and a PIN are shown at the top of the cluster for 3 minutes after it starts (the PIN is stored in `~/cockpit/nastavitve.json`).
 The remote switches views and themes, the right-hand panel widgets, radio, security, night lighting and cluster language, and logs services. It works in English and Slovenian.
 While the motorhome is moving, only safe functions are allowed. The remote never talks to the ESP32: `pi_bridge.py` checks every command and forwards it to the dashboard only.
