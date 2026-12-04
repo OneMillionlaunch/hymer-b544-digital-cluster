@@ -220,7 +220,7 @@ async def main():
                 u = route.request.url
                 if u.endswith('/cluster/ver'): await route.fulfill(status=200, content_type='application/json', body='{"ver":"99.0"}')
                 else: await route.abort()
-            await pg.route('https://gentle-salad-1efe.prekont.workers.dev/**', h)
+            await pg.route('https://smer.example.workers.dev/**', h)
             await pg.goto(f'file://{FILE}?ws=127.0.0.1:9&live'); await pg.wait_for_timeout(500)
             await pg.evaluate("sessionStorage.clear()")
             await feed(pg, 400, speed, 2 if speed else 0, 'true' if speed else 'false')

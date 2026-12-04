@@ -23,7 +23,7 @@ echo "== 2/6 Datoteke v $CILJ =="
 mkdir -p "$CILJ"
 cp index.html pi_bridge.py pi_loader.py "$CILJ/"
 # način za mizo: kontakt (GPIO 17) še ni ožičen, zato se Pi NE ugasne sam
-[ -f "$CILJ/nastavitve.json" ] || echo '{"kontakt": false}' > "$CILJ/nastavitve.json"
+[ -f "$CILJ/nastavitve.json" ] || echo '{"kontakt": false, "smer": ""}' > "$CILJ/nastavitve.json"
 
 echo "== 3/6 Dostop do ESP32 (USB) =="
 sudo usermod -aG dialout,gpio "$UPORABNIK"

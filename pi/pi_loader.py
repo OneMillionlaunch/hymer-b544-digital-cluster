@@ -12,7 +12,16 @@ Zažene ga systemd (hymer-cockpit.service) – glej NAMESTITEV.md.
 """
 import json, os, re, subprocess, sys, threading, time, urllib.request
 
-SMER = "https://gentle-salad-1efe.prekont.workers.dev"
+def _nast():
+    try:
+        with open(os.path.expanduser("~/cockpit/nastavitve.json")) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+# naslov tvojega strežnika Smer (Cloudflare Worker) – v ~/cockpit/nastavitve.json: {"smer": "https://...workers.dev"}
+SMER = str(_nast().get("smer", "")).rstrip("/")
 DIR = os.path.expanduser("~/cockpit")
 APP = os.path.join(DIR, "index.html")
 WS = "localhost:8765"          # WebSocket z mostu pi_bridge.py
@@ -25,7 +34,7 @@ def na_mizi():
         return False
 
 
-URL = f"file://{APP}?ws={WS}" + ("&miza=1" if na_mizi() else "")
+URL = f"file://{APP}?ws={WS}" + ("&miza=1" if na_mizi() else "") + (f"&smer={SMER}" if SMER else "")
 CHECK_EVERY = 300              # s
 
 
@@ -39,6 +48,8 @@ def local_ver():
 
 
 def update():
+    if not SMER:
+        return
     try:
         with urllib.request.urlopen(SMER + "/cluster/ver", timeout=8) as r:
             remote = json.load(r).get("ver", "")

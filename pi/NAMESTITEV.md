@@ -1,5 +1,12 @@
 # Hymer Smart Cockpit V10.4 – namestitev na Raspberry Pi 5
 
+## 0. Strežnik Smer (neobvezno)
+Za upravljanje s telefona in navigacijo si postavi svoj Cloudflare Worker (glej mapo `smer/`) in njegov naslov vpiši v `~/cockpit/nastavitve.json`:
+```
+{"kontakt": false, "smer": "https://tvoj-worker.workers.dev"}
+```
+Brez tega števec deluje normalno, le brez telefona in navigacije.
+
 ## 1.–2. Namestitev in samodejni zagon
 Vse naredi skripta `namesti.sh` (glej NAVODILA_MIZA.md):
 ```
