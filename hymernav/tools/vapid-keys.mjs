@@ -1,4 +1,4 @@
-// Generates the Web Push (VAPID) key pair for Smer notifications.
+// Generates the Web Push (VAPID) key pair for HymerNav notifications.
 //   node tools/vapid-keys.mjs
 // Then:  npx wrangler secret put VAPID_JWK            (paste the PRIVATE JWK line)
 //        npx wrangler kv key put --binding REPORTS vapid:pub "<PUBLIC key>" --remote

@@ -1,6 +1,6 @@
-# Smer – navigation web app (and remote control for the digital cluster)
+# HymerNav – navigation web app (and remote control for the digital cluster)
 
-**Smer** ("direction" in Slovenian) is a Waze-style navigation app that runs in the phone's browser – nothing to install from an app store. It was built for a 1991 Hymer B544 motorhome and also works as the remote control for the [digital instrument cluster](../README.md) in this repository.
+**HymerNav** is a Waze-style navigation app that runs in the phone's browser – nothing to install from an app store. It was built for a 1991 Hymer B544 motorhome and also works as the remote control for the [digital instrument cluster](../README.md) in this repository.
 
 The app is in **English and Slovenian** (Settings → *Jezik / Language*). Slovenian phones start in Slovenian, all others in English.
 
@@ -34,17 +34,17 @@ Everything runs on a **free Cloudflare account**:
 You need Node.js and a free Cloudflare account.
 
 ```bash
-cd smer
+cd hymernav
 npx wrangler login
 npx wrangler kv namespace create REPORTS        # paste the id into wrangler.toml
-npx wrangler deploy                              # prints your https://smer.<you>.workers.dev address
+npx wrangler deploy                              # prints your https://hymernav.<you>.workers.dev address
 
 # upload the app pages into KV
 npx wrangler kv key put --binding REPORTS app:index --path index.html --remote
 npx wrangler kv key put --binding REPORTS app:share --path share.html --remote
 ```
 
-Open `https://smer.<you>.workers.dev` on your phone and add it to the home screen (Share → *Add to Home Screen*).
+Open `https://hymernav.<you>.workers.dev` on your phone and add it to the home screen (Share → *Add to Home Screen*).
 
 ### Optional keys (Cloudflare secrets)
 
@@ -62,10 +62,10 @@ Set a secret with `npx wrangler secret put HERE_KEY`. Without these keys the app
 On the Raspberry Pi put your Worker address into `~/cockpit/nastavitve.json`:
 
 ```json
-{"kontakt": false, "smer": "https://smer.<you>.workers.dev"}
+{"kontakt": false, "smer": "https://hymernav.<you>.workers.dev"}
 ```
 
-The cluster shows a 6-digit **code for Smer**. In the app open **Cluster → Connect** and type the code. Each cluster is paired with its own phones only.
+The cluster shows a 6-digit **code for Smer/HymerNav**. In the app open **Cluster → Connect** and type the code. Each cluster is paired with its own phones only.
 
 ## Updating the app
 

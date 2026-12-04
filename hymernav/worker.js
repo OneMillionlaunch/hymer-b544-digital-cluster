@@ -1,6 +1,6 @@
-// Smer – strežnik za prijave voznikov (Cloudflare Worker)
+// HymerNav – strežnik za prijave voznikov (Cloudflare Worker)
 // Potrebuje KV vezavo z imenom REPORTS.
-// Na naslovu "/" streže aplikacijo Smer (iz KV), na "/s/<id>" stran za deljenje, na "/api" stanje strežnika.
+// Na naslovu "/" streže aplikacijo HymerNav (iz KV), na "/s/<id>" stran za deljenje, na "/api" stanje strežnika.
 //
 // GET  /reports                 -> seznam aktivnih prijav
 // POST /reports                 {type, lat, lon, heading?}  -> nova prijava
@@ -73,7 +73,7 @@ export default {
 
     if (url.pathname === "/" || url.pathname === "/index.html")
       return page(env, "app:index");
-    if (url.pathname === "/api") return json({ ok: true, app: "Smer", types: Object.keys(TYPES) });
+    if (url.pathname === "/api") return json({ ok: true, app: "HymerNav", types: Object.keys(TYPES) });
 
     // ---- namestitev na začetni zaslon (ikone, manifest, service worker) ----
     if (url.pathname === "/manifest.json") return new Response(JSON.stringify(MANIFEST), { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "max-age=3600" } });
@@ -86,7 +86,7 @@ export default {
     // ---- posrednik za prenos zemljevida OpenFreeMap (brez signala); doda ime aplikacije, kot zahteva OpenFreeMap ----
     if (url.pathname.startsWith("/ofm/")) {
       const t = "https://tiles.openfreemap.org/" + url.pathname.slice(5) + url.search;
-      const r = await fetch(t, { headers: { "User-Agent": "Smer-navigacija/1.0 (osebna navigacija; prenos za vožnjo brez signala)" }, cf: { cacheTtl: 604800, cacheEverything: true } });
+      const r = await fetch(t, { headers: { "User-Agent": "HymerNav-navigacija/1.0 (osebna navigacija; prenos za vožnjo brez signala)" }, cf: { cacheTtl: 604800, cacheEverything: true } });
       return new Response(r.body, { status: r.status, headers: { "Content-Type": r.headers.get("Content-Type") || "application/octet-stream", "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=86400" } });
     }
     if (url.pathname === "/sw.js") return new Response(SW_JS, { headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-cache", "Service-Worker-Allowed": "/" } });
@@ -223,7 +223,7 @@ export default {
       const errs = [];
       for (const u of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]) {
         try {
-          const r = await fetch(u, { method: "POST", body, headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Smer-navigacija/1.0 (osebna raba)" }, signal: AbortSignal.timeout(25000) });
+          const r = await fetch(u, { method: "POST", body, headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "HymerNav-navigacija/1.0 (osebna raba)" }, signal: AbortSignal.timeout(25000) });
           if (!r.ok) { errs.push(u.split("/")[2] + " " + r.status); continue; }
           const t = await r.text();
           if (!t.startsWith("{")) { errs.push(u.split("/")[2] + " ni JSON"); continue; }
@@ -273,7 +273,7 @@ export default {
     // ---- posrednik za Valhallo (omejitve hitrosti za pot) ----
     if (url.pathname === "/vl" && req.method === "POST") {
       try {
-        const r = await fetch("https://valhalla1.openstreetmap.de/trace_attributes", { method: "POST", body: await req.text(), headers: { "Content-Type": "application/json", "User-Agent": "Smer-navigacija/1.0 (osebna raba)" }, signal: AbortSignal.timeout(20000) });
+        const r = await fetch("https://valhalla1.openstreetmap.de/trace_attributes", { method: "POST", body: await req.text(), headers: { "Content-Type": "application/json", "User-Agent": "HymerNav-navigacija/1.0 (osebna raba)" }, signal: AbortSignal.timeout(20000) });
         return new Response(await r.text(), { status: r.status, headers: { "Content-Type": "application/json", ...CORS } });
       } catch (e) { return json({ error: "Valhalla ni dosegljiva: " + (e.name || e.message) }, 502); }
     }
@@ -380,7 +380,7 @@ export default {
       const list = await env.REPORTS.list({ prefix: "push:" });
       let sent = 0;
       for (const k of list.keys) { try { const st = await notify(env, k.name.slice(5), { title: "Hymer · varovanje", body: msg, tag: "sentry" }); if (st >= 200 && st < 300) sent++; } catch (e) {} }
-      if (!list.keys.length) return json({ ok: false, error: "Na telefonu v Smeri vklopi obvestila" });
+      if (!list.keys.length) return json({ ok: false, error: "Na telefonu v HymerNavu vklopi obvestila" });
       return json({ ok: sent > 0, sent });
     }
     // --- števec: seznanitev s telefonom in ukazi (zaščiteno s ključem) ---
@@ -474,7 +474,7 @@ export default {
     }
     if (url.pathname === "/push/test" && req.method === "POST") {
       let b; try { b = await req.json(); } catch { b = {}; }
-      const st = await notify(env, String(b.pushId || ""), { title: "Smer", body: "Obvestila delujejo.", tag: "test" });
+      const st = await notify(env, String(b.pushId || ""), { title: "HymerNav", body: "Obvestila delujejo.", tag: "test" });
       return json({ ok: st >= 200 && st < 300, status: st });
     }
     if (url.pathname === "/plans" && req.method === "GET") {
@@ -796,7 +796,7 @@ async function gorivaNear(env, lat, lon, radius) {
   return out;
 }
 
-const MANIFEST = { name: "Smer", short_name: "Smer", start_url: "/", scope: "/", display: "standalone", orientation: "portrait", background_color: "#0f1720", theme_color: "#0f1720",
+const MANIFEST = { name: "HymerNav", short_name: "HymerNav", start_url: "/", scope: "/", display: "standalone", orientation: "portrait", background_color: "#0f1720", theme_color: "#0f1720",
   icons: [{ src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" }] };
 const SW_JS = `self.addEventListener("install",e=>self.skipWaiting());
 self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
@@ -822,7 +822,7 @@ self.addEventListener("fetch",e=>{const r=e.request;if(r.method!=="GET")return;l
 });
 
 self.addEventListener("push",e=>{let m={};try{m=e.data?e.data.json():{}}catch(_){m={body:e.data?e.data.text():""}}
-  e.waitUntil(self.registration.showNotification(m.title||"Smer",{body:m.body||"",tag:m.tag||"smer",renotify:true,icon:"/icon-192.png",badge:"/icon-192.png",data:{url:m.url||"/"}}))});
+  e.waitUntil(self.registration.showNotification(m.title||"HymerNav",{body:m.body||"",tag:m.tag||"smer",renotify:true,icon:"/icon-192.png",badge:"/icon-192.png",data:{url:m.url||"/"}}))});
 self.addEventListener("notificationclick",e=>{e.notification.close();e.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(l=>{for(const c of l){if("focus" in c)return c.focus()}return self.clients.openWindow((e.notification.data&&e.notification.data.url)||"/")}))});`;
 
 function pickShare(b) {
@@ -853,7 +853,7 @@ async function refreshCamRegions(env) {
     const q = `[out:json][timeout:90];(node[highway=speed_camera](${bb});node[enforcement~"maxspeed|average_speed"](${bb});)->.n;relation[type=enforcement][enforcement~"maxspeed|average_speed"](${bb})->.r;node(r.r:"device")->.d;(.n;.d;);out;`;
     for (const u of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"]) {
       try {
-        const r = await fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Smer-navigacija/1.0 (osebna raba)" }, signal: AbortSignal.timeout(100000) });
+        const r = await fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "HymerNav-navigacija/1.0 (osebna raba)" }, signal: AbortSignal.timeout(100000) });
         if (!r.ok) continue; const j = await r.json(); if (!j.elements) continue;
         const seen = new Set(), list = [];
         for (const e of j.elements) { if (!e.lat || seen.has(e.id)) continue; seen.add(e.id); const t = e.tags || {}; const dv = (t.direction || t["camera:direction"] || "") + "";
@@ -872,7 +872,7 @@ async function refreshOsmCams(env, force) {
   const q = `[out:json][timeout:60];(node[highway=speed_camera](${bb});node[enforcement~"maxspeed|average_speed"](${bb});)->.n;relation[type=enforcement][enforcement~"maxspeed|average_speed"](${bb})->.r;node(r.r:"device")->.d;(.n;.d;);out;`;
   for (const u of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]) {
     try {
-      const r = await fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Smer-navigacija/1.0 (osebna raba)" }, signal: AbortSignal.timeout(70000) });
+      const r = await fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "HymerNav-navigacija/1.0 (osebna raba)" }, signal: AbortSignal.timeout(70000) });
       if (!r.ok) continue;
       const j = await r.json();
       if (!j.elements) continue;
@@ -900,7 +900,7 @@ async function refreshPoi(env, k, force) {
   const errs = [];
   for (const u of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]) {
     try {
-      const r = await fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Smer-navigacija/1.0 (osebna raba)" }, signal: AbortSignal.timeout(100000) });
+      const r = await fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "HymerNav-navigacija/1.0 (osebna raba)" }, signal: AbortSignal.timeout(100000) });
       if (!r.ok) { errs.push(u.split("/")[2] + " " + r.status); continue; } const j = await r.json(); if (!j.elements) { errs.push(u.split("/")[2] + " brez elementov " + (j.remark || "").slice(0, 80)); continue; }
       const list = [], seen = {};
       for (const e of j.elements) {
@@ -923,7 +923,7 @@ async function refreshOsmSchools(env, force) {
   const q = `[out:json][timeout:90];nwr[amenity~"^(school|kindergarten)$"](${bb});out center;`;
   for (const u of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]) {
     try {
-      const r = await fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Smer-navigacija/1.0 (osebna raba)" }, signal: AbortSignal.timeout(100000) });
+      const r = await fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "HymerNav-navigacija/1.0 (osebna raba)" }, signal: AbortSignal.timeout(100000) });
       if (!r.ok) continue;
       const j = await r.json(); if (!j.elements) continue;
       const list = [];
@@ -965,7 +965,7 @@ async function napProbe(env) {
         // "raw:X" = shrani surov odgovor v KV raw:X (za obdelavo drugje); "grep:X:regex" = izseki okoli zadetkov
         let mode = "head", f = feed, rx = null;
         if (feed.startsWith("url:")) { const u = feed.slice(4); if (!/^https:\/\/([a-z0-9.-]+\.gov\.si|nominatim\.openstreetmap\.org|photon\.komoot\.io)\//.test(u)) { out[feed] = { error: "ni dovoljeno" }; continue; }
-          const r = await fetch(u, { headers: { Accept: "application/json", "User-Agent": "Smer-navigacija/1.0 (osebna aplikacija)", "Accept-Language": "sl" } }); const t = await r.text(); out[feed] = { status: r.status, len: t.length, head: t.slice(0, 6000) }; continue; }
+          const r = await fetch(u, { headers: { Accept: "application/json", "User-Agent": "HymerNav-navigacija/1.0 (osebna aplikacija)", "Accept-Language": "sl" } }); const t = await r.text(); out[feed] = { status: r.status, len: t.length, head: t.slice(0, 6000) }; continue; }
         if (feed.startsWith("raw:")) { mode = "raw"; f = feed.slice(4); }
         else if (feed.startsWith("part:")) { // part:X:od:dolžina – prebere le del (pretočno), za ogromne vire
           const [f2, a0, n0] = feed.slice(5).split(":"); const r = await fetch(NAP + "/data/" + f2, { headers: { Authorization: "bearer " + token } });
