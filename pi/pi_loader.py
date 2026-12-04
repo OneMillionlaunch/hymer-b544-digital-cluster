@@ -16,7 +16,16 @@ SMER = "https://gentle-salad-1efe.prekont.workers.dev"
 DIR = os.path.expanduser("~/cockpit")
 APP = os.path.join(DIR, "index.html")
 WS = "localhost:8765"          # WebSocket z mostu pi_bridge.py
-URL = f"file://{APP}?ws={WS}"
+def na_mizi():
+    """Na mizi (nastavitve.json "kontakt": false) se števec brez ESP32 sam zažene v demu."""
+    try:
+        with open(os.path.join(DIR, "nastavitve.json")) as f:
+            return not json.load(f).get("kontakt", False)
+    except (OSError, ValueError):
+        return False
+
+
+URL = f"file://{APP}?ws={WS}" + ("&miza=1" if na_mizi() else "")
 CHECK_EVERY = 300              # s
 
 

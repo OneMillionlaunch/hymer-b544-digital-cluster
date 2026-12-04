@@ -929,6 +929,10 @@ function parkedFor(){return stillSince?(Date.now()-stillSince)/1000:0;}
 const LOCK_OK=new Set(['cool','drive','nav','night','info','voice','sentry','fullscreen']);
 // blokada velja samo za prave podatke – v demu je hitrost le simulacija
 let everRx=false; // ali je ESP32 sploh kdaj poslal podatke (na mizi brez ESP32 ni zaklepa)
+// na mizi (?miza=1, samo dokler kontakt ni ožičen): če ESP32 ni nikoli poslal podatkov, se po 5 s sam vklopi demo.
+// Ko pride prvi pravi paket, se demo izklopi in se ne vklopi več. Ročni izklop (D) prav tako obvelja.
+let benchAuto=new URLSearchParams(location.search).has('miza'),benchManual=false;
+setTimeout(()=>{if(benchAuto&&!everRx&&!benchManual&&!demo){demo=true;T0=performance.now();toast('DEMO – ESP32 ni priklopljen (miza)');}},5000);
 function locked(action){if(demo||!everRx||!moving()||LOCK_OK.has(action))return false;toast('Med vožnjo ni na voljo');return true;}
 function bootReq(){if(bootT0)return;if(locked('boot'))return;boot();}
 function boot(){const b=$('boot'),v=$('bootV');b.classList.remove('done');bootT0=performance.now();
@@ -1462,7 +1466,7 @@ addEventListener('keydown',e=>{
   else if(k==='['||k===']'){CW=Math.max(200,Math.min(340,CW+(k===']'?1:-1)));ls.set('cw',String(CW));fit();toast('Širina števca '+fmt(CW/10)+' cm');}
   else if(k==='-'||k==='='||k==='+'){CH=Math.max(60,Math.min(110,CH+(k==='-'?-1:1)));ls.set('ch',String(CH));fit();toast('Višina števca '+fmt(CH/10)+' cm');}
   else if(k==='j'){sideOn=!sideOn;ls.set('side',sideOn?'1':'0');fit();toast(sideOn?'Stranski pas vklopljen':'Stranski pas izklopljen');}
-  else if(k==='d'){demo=!demo;if(!demo){received={};lastPacket=0;} if(demo)T0=performance.now();else{S.speed=0;S.rpm=S.engine?.8:0;}toast(demo?'Demo vklopljen':'Demo izklopljen');}
+  else if(k==='d'){benchManual=true;demo=!demo;if(!demo){received={};lastPacket=0;} if(demo)T0=performance.now();else{S.speed=0;S.rpm=S.engine?.8:0;}toast(demo?'Demo vklopljen':'Demo izklopljen');}
   else if(k==='l')stage.classList.toggle('night');
   else if(k==='o'){tovis=!tovis;fit();toast(tovis?'Okvir odprtine 295 × 95 mm':'Cel zaslon');}
   else if(k==='t'){tovMode=!tovMode;ls.set('tovMode',tovMode?'1':'0');fit();toast(tovMode?'Način TOVIS (1920×1080 prek adapterja)':'Običajni način');}
