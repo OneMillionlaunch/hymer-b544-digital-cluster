@@ -177,6 +177,106 @@
     ['Dan / noč', 'Day / night'], ['Demo / živo', 'Demo / live'], ['Vozni način', 'Drive mode'],
     ['Nastavitve', 'Settings'], ['Servis', 'Service'], ['Navigacija', 'Navigation'],
     ['Mestna občina', 'Municipality of'], ['Občina', 'Municipality of'],
+    // desni pas
+    ['Nivo', 'Level'],
+    ['BIVALNI DEL', 'HABITATION'],
+    ['Napetost', 'Voltage'],
+    ['Tok', 'Current'],
+    ['Sončne', 'Solar'],
+    ['Sveža voda', 'Fresh water'],
+    ['Siva voda', 'Grey water'],
+    ['PNEVMATIKE', 'TYRES'],
+    ['MOTOR', 'ENGINE'],
+    ['Olje', 'Oil'],
+    ['Izpuh', 'Exhaust'],
+    ['Turbo', 'Turbo'],
+    ['Akumulator', 'Battery'],
+    ['Tekočina', 'Coolant'],
+    ['NIZEK', 'LOW'],
+    ['Glava', 'Head'],
+    ['Ventilator 1', 'Fan 1'],
+    ['Ventilator 2', 'Fan 2'],
+    ['izklop', 'off'],
+    ['ROČNO', 'MANUAL'],
+    ['IZKL.', 'OFF'],
+    ['NAPAKA', 'FAULT'],
+    ['POTOVANJE', 'TRIP'],
+    ['od zagona', 'since start'],
+    ['Prevoženo', 'Distance'],
+    ['Povprečno', 'Average'],
+    ['Dnevni števec', 'Trip meter'],
+    ['NIVELACIJA', 'LEVELLING'],
+    ['VODORAVNO', 'LEVEL'],
+    ['PORAVNAJ', 'ADJUST'],
+    ['Bočno', 'Side'],
+    ['Vzdolžno', 'Length'],
+    ['KOLEDAR', 'CALENDAR'],
+    ['teden', 'week'],
+    ['ustavljen', 'stopped'],
+    ['predvaja', 'playing'],
+    ['nalaganje', 'loading'],
+    ['ni povezave', 'no connection'],
+    ['ni zvoka', 'no sound'],
+    ['SISTEM', 'SYSTEM'],
+    ['ni priklopljen', 'not connected'],
+    ['povezan', 'connected'],
+    ['izpad', 'lost'],
+    ['Procesor Pi', 'Pi CPU'],
+    ['Različica', 'Version'],
+    ['Delovanje', 'Uptime'],
+    ['Način', 'Mode'],
+    ['živi', 'live'],
+    ['še do', 'remaining'],
+    ['Olje in filter', 'Oil and filter'],
+    ['Filter goriva', 'Fuel filter'],
+    ['Zobati jermen', 'Timing belt'],
+    ['nastavi', 'set'],
+    ['ZAMUJENO', 'OVERDUE'],
+    ['Najbližja', 'Nearest'],
+    ['Najcenejša', 'Cheapest'],
+    ['Črpalke', 'Stations'],
+    ['vklopi navigacijo', 'start navigation'],
+    ['PLIN', 'GAS'],
+    ['jeklenka', 'cylinder'],
+    ['Zamenjaj jeklenko', 'Replace cylinder'],
+    ['Grelec in hladilnik', 'Heater and fridge'],
+    ['NOTRANJOST', 'INTERIOR'],
+    ['Notri', 'Inside'],
+    ['Vrata', 'Door'],
+    ['ODPRTA', 'OPEN'],
+    ['zaprta', 'closed'],
+    ['Elektrika 230 V', 'Mains 230 V'],
+    ['priklopljena', 'connected'],
+    ['AKTIVNO', 'ACTIVE'],
+    ['vklopljeno', 'on'],
+    ['izklopljeno', 'off'],
+    ['Gibanje', 'Motion'],
+    ['ZAZNANO', 'DETECTED'],
+    ['Zadnji dogodek', 'Last event'],
+    ['KOMPAS', 'COMPASS'],
+    ['ni dogodkov', 'no events'],
+    ['ni vklopljena', 'not active'],
+    ['Ni poti', 'No route'],
+    ['Navigacija ni vklopljena', 'Navigation not active'],
+    ['Zgoraj', 'Top'],
+    ['Spodaj', 'Bottom'],
+    ['Radio ustavljen', 'Radio stopped'],
+    ['DEMO – ESP32 ni priklopljen (miza)', 'DEMO – ESP32 not connected (bench)'],
+    ['Ura in vreme', 'Clock and weather'],
+    ['Motor in olje', 'Engine and oil'],
+    ['Hlajenje', 'Cooling'],
+    ['Bivalni del', 'Habitation'],
+    ['Potovanje', 'Trip'],
+    ['Nivelacija', 'Levelling'],
+    ['Koledar', 'Calendar'],
+    ['Sistem', 'System'],
+    ['Servisni opomnik', 'Service reminder'],
+    ['Doseg in črpalka', 'Range and fuel station'],
+    ['Notranjost in hladilnik', 'Interior and fridge'],
+    ['Varovanje', 'Security'],
+    ['Navigacija – na poti', 'Navigation – on route'],
+    ['Kompas', 'Compass'],
+    ['Y vklop / izklop · U naslednja postaja', 'Y on / off · U next station'],
     // pomožne besede
     ['GOR', 'UP']
   ];
@@ -344,22 +444,22 @@ svg{position:absolute;left:0;top:0}
 #side.aw #scClock{display:none}#side.aw #scWA{display:flex!important}
 #side.bn #scComp{display:none}#side.bn #scRoute{display:flex!important}
 #side.bw #scComp,#side.bw #scRoute{display:none!important}#side.bw #scWB{display:flex!important}
-#scMap{display:none;flex:1;position:relative;padding:0!important}#stage #side.mapfull>.sc:not(#scMap){display:none!important}#stage #side.mapfull #scMap{display:flex!important}
+#side #scMap{display:none;flex:1;position:relative;padding:0!important}#stage #side.mapfull>.sc:not(#scMap){display:none!important}#stage #side.mapfull #scMap{display:flex!important}
 #sdMap{position:absolute;inset:0;width:100%;height:100%}
 #sdMapTop{position:absolute;left:8px;right:8px;top:8px;display:flex;align-items:center;gap:8px;background:color-mix(in srgb,var(--bg) 82%,transparent);border-radius:9px;padding:5px 8px}
-#sdMapArr svg{width:30px;height:30px;display:block}#sdMapDist{font-size:22px;color:var(--label);font-weight:700}
-#sdMapBot{position:absolute;left:8px;right:8px;bottom:8px;display:flex;justify-content:space-between;gap:6px;background:color-mix(in srgb,var(--bg) 82%,transparent);border-radius:9px;padding:5px 8px;font-size:13px;color:var(--text)}
+#sdMapArr svg{width:36px;height:36px;display:block}#sdMapDist{font-size:28px;color:var(--label);font-weight:700}
+#sdMapBot{position:absolute;left:8px;right:8px;bottom:8px;display:flex;flex-direction:column;gap:2px;background:color-mix(in srgb,var(--bg) 85%,transparent);border-radius:9px;padding:5px 8px;font-size:16px;font-weight:600;color:var(--label)}
 #sdMapSt{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#sdMapEta{color:var(--accent);font-weight:700;white-space:nowrap}
 #side .sw{justify-content:flex-start;align-items:stretch;padding:8px 11px}
-.swT{font-size:11px;letter-spacing:2px;color:var(--text);text-align:left;margin-bottom:3px;display:flex;justify-content:space-between}
-.swR{display:flex;justify-content:space-between;align-items:baseline;gap:6px;padding:3px 0;border-bottom:1px solid color-mix(in srgb,var(--frame) 30%,transparent);font-size:15px}
-.swR:last-child{border-bottom:0}.swR span{color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.swR b{color:var(--label);font-weight:700;white-space:nowrap}
-#scWB .swR{font-size:17px;padding:5px 0}
+.swT{font-size:13px;font-weight:700;letter-spacing:1.5px;color:var(--label);opacity:.75;text-align:left;margin-bottom:3px;display:flex;justify-content:space-between}
+.swR{display:flex;justify-content:space-between;align-items:baseline;gap:6px;padding:3px 0;border-bottom:1px solid color-mix(in srgb,var(--frame) 30%,transparent);font-size:18px}
+.swR:last-child{border-bottom:0}.swR span{color:var(--label);opacity:.85;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.swR b{color:var(--label);font-weight:800;white-space:nowrap}
+#scWB .swR{font-size:19px;padding:3px 0}
 .swR b.warn{color:#ffb020}.swR b.bad{color:#ff4d3d}.swR b.ok{color:#5fd47a}
 .swBig{font-size:44px;font-weight:600;line-height:1;color:var(--label);text-align:center;margin-top:6px}
-.swSub{font-size:14px;color:var(--text);text-align:center;margin-top:4px}
-.swG{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}.swG div{border:1px solid color-mix(in srgb,var(--frame) 50%,transparent);border-radius:8px;padding:4px;text-align:center;font-size:12px;color:var(--text)}.swG b{display:block;font-size:20px;color:var(--label)}
-.swCal{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;font-size:12px;text-align:center;color:var(--text);margin-top:4px}.swCal i{font-style:normal;padding:2px 0}.swCal i.h{color:var(--label);font-weight:700}.swCal i.t{background:var(--accent);color:#111;border-radius:5px;font-weight:700}
+.swSub{font-size:17px;font-weight:600;color:var(--label);opacity:.85;text-align:center;margin-top:4px}
+.swG{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}.swG div{border:1px solid color-mix(in srgb,var(--frame) 50%,transparent);border-radius:8px;padding:4px;text-align:center;font-size:14px;color:var(--label)}.swG b{display:block;font-size:24px;color:var(--label)}
+.swCal{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;font-size:14px;font-weight:600;text-align:center;color:var(--label);margin-top:4px}.swCal i{font-style:normal;padding:2px 0}.swCal i.h{color:var(--label);font-weight:700}.swCal i.t{background:var(--accent);color:#111;border-radius:5px;font-weight:700}
 .swHint{font-size:11px;color:var(--text);opacity:.7;text-align:center;margin-top:auto}
 #sdT{font-size:54px;font-weight:600;line-height:1;letter-spacing:1px}#sdD{font-size:15px;color:var(--text);margin-top:4px}
 #sdOut{font-size:20px;margin-top:8px;color:var(--accent);font-weight:600}#sdIce{display:none;font-size:13px;color:#8fd8ff;margin-top:3px;font-weight:700}#sdIce.on{display:block}
@@ -1792,10 +1892,10 @@ function swHTML(id,big){
     return swRows('HLAJENJE',[['Tekočina',!c||c.c==null?'—':Math.round(c.c)+' °C',c&&c.c>105?'bad':c&&c.c>98?'warn':''],['Nivo',!c||c.lvl==null||c.lvl<0?'—':c.lvl?'OK':'NIZEK',c&&c.lvl===0?'bad':c&&c.lvl===1?'ok':''],['Glava',!c||c.h==null?'—':Math.round(c.h)+' °C',c&&c.h>115?'bad':''],['Ventilator 1',F(1),c&&c.f1?'ok':''],['Ventilator 2',F(2),c&&c.f2?'ok':''],['Krmilnik',!c?'—':c.ok?'OK':'NAPAKA',c&&!c.ok?'bad':'']],big);}
   case 'bivalni':return swRows('BIVALNI DEL',[['Baterija',swCV('house','soc',x=>Math.round(x*100)+' %')],['Napetost',swCV('house','v',x=>fmt(x)+' V')],['Tok',swCV('house','a',x=>fmt(x)+' A')],['Sončne',swCV('house','solar',x=>Math.round(x)+' W')],['Sveža voda',swCV('water','fresh',x=>Math.round(x*100)+' %'),fresh('water')&&S.water&&S.water.fresh<.15?'warn':''],['Siva voda',swCV('water','grey',x=>Math.round(x*100)+' %'),fresh('water')&&S.water&&S.water.grey>.85?'warn':'']],big);
   case 'gume':{const t=fresh('tpms')&&Array.isArray(S.tpms)?S.tpms:null,MIN=4.0;
-    const P=(i,x,y,a)=>{const v=t?t[i]:null,c=v==null?'var(--text)':v<MIN?'#ff4d3d':'var(--label)';return `<text x="${x}" y="${y}" text-anchor="${a}" fill="${c}" font-size="22" font-weight="700">${v==null?'—':fmt(v)}</text>`;};
+    const P=(i,x,y,a)=>{const v=t?t[i]:null,c=v==null?'var(--text)':v<MIN?'#ff4d3d':'var(--label)';return `<text x="${x}" y="${y}" text-anchor="${a}" fill="${c}" font-size="34" font-weight="800">${v==null?'—':fmt(v)}</text>`;};
     const W=(x,y,i)=>`<rect x="${x}" y="${y}" width="14" height="34" rx="5" fill="${t&&t[i]<MIN?'#ff4d3d':'#555'}"/>`;
     const H=big?210:112;
-    return `<div class="swT"><span>PNEVMATIKE</span><span>bar</span></div><svg viewBox="-75 -6 290 252" width="100%" height="${H}" style="margin-top:2px">${W(1,40,0)}${W(125,40,1)}${W(1,178,2)}${W(125,178,3)}<g>${CAMPER}</g>${P(0,-8,64,'end')}${P(1,148,64,'start')}${P(2,-8,202,'end')}${P(3,148,202,'start')}</svg>`;}
+    return `<div class="swT"><span>PNEVMATIKE</span><span>bar</span></div><svg viewBox="-110 -6 360 252" width="100%" height="${H}" style="margin-top:2px">${W(1,40,0)}${W(125,40,1)}${W(1,178,2)}${W(125,178,3)}<g>${CAMPER}</g>${P(0,-8,64,'end')}${P(1,148,64,'start')}${P(2,-8,202,'end')}${P(3,148,202,'start')}</svg>`;}
   case 'pot':{const h=Math.floor(tripS/3600),m=Math.floor(tripS/60)%60;
     return swRows('POTOVANJE',[['Prevoženo',fmt(tripKm)+' km'],['Čas vožnje',h+' h '+String(m).padStart(2,'0')+' min'],['Povprečno',tripS>60?Math.round(tripKm/(tripS/3600))+' km/h':'—'],['Poraba',val('cons',x=>fmt(x)+' l/100')],['Dnevni števec',val('trip',x=>fmt(x)+' km')]],big,'od zagona');}
   case 'nivo':{const r=fresh('roll')?S.roll:null,p=fresh('pitch')?S.pitch:null,ok=r!=null&&p!=null&&Math.abs(r)<1&&Math.abs(p)<1;
@@ -1854,7 +1954,8 @@ function sideMapDraw(){const cvs=$('sdMap');if(!cvs)return;const r=cvs.getBoundi
   const e=pts[pts.length-1];g.fillStyle='#fff';g.beginPath();g.arc(e[0],e[1],14/sc,0,7);g.fill();
   g.setTransform(1,0,0,1,0,0);g.translate(W/2,H*0.68);g.beginPath();g.moveTo(0,-26);g.lineTo(18,18);g.lineTo(0,8);g.lineTo(-18,18);g.closePath();g.fillStyle='#ff8a1e';g.fill();g.strokeStyle='#fff';g.lineWidth=3;g.stroke();
   const ta=$('tArrow'),td=$('tDist'),ts=$('tStreet'),te=$('etaT');
-  $('sdMapArr').innerHTML=ta?ta.innerHTML:'';$('sdMapDist').textContent=td?td.textContent:'';$('sdMapSt').textContent=ts?ts.textContent:'';$('sdMapEta').textContent=te?te.textContent:'';}
+  $('sdMapArr').innerHTML=ta?ta.innerHTML:'';$('sdMapDist').textContent=td?td.textContent:'';$('sdMapSt').textContent=ts?ts.textContent:'';$('sdMapEta').textContent=te?te.textContent:'';
+  const dt_=td?td.textContent.trim():'';$('sdMapTop').style.display=dt_&&dt_!=='—'?'':'none';$('sdMapBot').style.display=(ts&&ts.textContent.trim())||(te&&te.textContent.trim()&&te.textContent.trim()!=='—')?'':'none';}
 let layTick=()=>{};
 {
 /* ================= POSTAVITVE (V10.2): Osrednji merilnik, Odprti loki, Dirkalna, Pasovna =================
