@@ -77,8 +77,8 @@
     ['ni objekt', 'not an object'], ['ni da/ne', 'not yes/no'], ['ni JSON', 'not JSON'], ['pričakujem 4 tlake 0–10 bar', 'expecting 4 pressures 0–10 bar'],
     ['DEMO podatki niso meritve. Živi način zahteva senzorje in WebSocket (?ws=IP:vrata). Tipke: N navigacija, P kamp, R kamera, K tema, S servis, G nastavitve, A zagon, F celozaslonsko.',
      'DEMO data are not measurements. Live mode needs sensors and a WebSocket (?ws=IP:port). Keys: N navigation, P camp, R camera, K theme, S service, G settings, A start-up, F full screen.'],
-    ['K tema · N navigacija · P parkirni način · R kamera · I podatki · D demo · L noč · T TOVIS · ↑↓←→ poravnava · O okvir · F celozaslonsko · S servis · G nastavitve · A zagon · J stranski pas · 1–8, Z–M lučke',
-     'K theme · N navigation · P camp mode · R camera · I info · D demo · L night · T TOVIS · ↑↓←→ align · O frame · F full screen · S service · G settings · A start-up · J side panel · E language · 1–8, Z–M lamps'],
+    ['K tema · N navigacija · P parkirni način · R kamera · I podatki · D demo · L noč · T TOVIS · ↑↓←→ poravnava · O okvir · F celozaslonsko · S servis · G nastavitve · A zagon · J stranski pas · W/Q prikaz desno zgoraj/spodaj · Y/U radio · 1–8, Z–M lučke',
+     'K theme · N navigation · P camp mode · R camera · I info · D demo · L night · T TOVIS · ↑↓←→ align · O frame · F full screen · S service · G settings · A start-up · J side panel · W/Q right panel top/bottom · Y/U radio · E language · 1–8, Z–M lamps'],
     ['DEMO / SIMULACIJA', 'DEMO / SIMULATION'],
 
     ['PREGREVANJE – varno ustavite', 'OVERHEATING – stop safely'],
