@@ -240,12 +240,21 @@
     ['Ura in vreme', 'Clock and weather'], ['Kompas', 'Compass'], ['Navigacija – na poti', 'Navigation – on route'], ['Motor in olje', 'Engine and oil'], ['Hlajenje', 'Cooling'], ['Bivalni del', 'Habitation'],
     ['Pnevmatike', 'Tyres'], ['Potovanje', 'Trip'], ['Nivelacija', 'Levelling'], ['Koledar', 'Calendar'], ['Radio', 'Radio'], ['Servisni opomnik', 'Service reminder'], ['Doseg in črpalka', 'Range and fuel station'],
     ['Plin', 'Gas'], ['Notranjost in hladilnik', 'Interior and fridge'], ['Sistem', 'System'], ['Slovenščina', 'Slovenščina'], ['English', 'English'],
+    // dodatno
+    ['Test vožnjo (simulacija)', 'Test drive (simulation)'], ['Nazaj na začetek', 'Back to start'], ['Dovoli dostop do lokacije v nastavitvah brskalnika', 'Allow location access in your browser settings'],
+    [' (6 številk). Vpiši jo tukaj, da telefon in števec dobita skupen skriti ključ. To narediš samo enkrat.', ' (6 digits). Type it here so the phone and the cluster share a secret key. You only do this once.'],
+    ['Preverjam povezavo …', 'Checking connection …'], ['Osrednji merilnik', 'Central gauge'], ['Odprti loki', 'Open arcs'], ['Dirkalna', 'Racing'], ['Pasovna', 'Bars'],
+    ['Nočni način: ', 'Night mode: '], ['Navodila v ozadju: ', 'Guidance in background: '], ['vklopljena', 'on'], ['vklopljen', 'on'], ['vklopljeno', 'on'], ['izklopljena', 'off'], ['izklopljen', 'off'],
+    ['Obvestila vklopljena', 'Notifications on'], ['Kako ti je ime? (glas te bo tako klical, lahko pustiš prazno)', 'What is your name? (the voice will use it, you can leave it empty)'],
+    ['Med vožnjo', 'While driving'], ['Izvozi obiske (Excel)', 'Export visits (Excel)'], ['Nevarnost', 'Hazard'], ['Zapora ceste', 'Road closed'], ['Trgovine Spar', 'Spar stores'],
+    ['Cestne kamere ob poti: ', 'Road cameras along the route: '], ['prikazane', 'shown'], ['skrite', 'hidden'],
     // razno
     ['Končano', 'Done'], ['Pot', 'Route'], ['pot', 'route'], ['Opombe', 'Notes'], ['min', 'min'], ['Prijava', 'Report']
   ];
   var MAP = new Map(D);
   var esc = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
-  var keys = D.map(function (d) { return d[0]; }).filter(function (k) { return k.length >= 6 || / /.test(k.trim()); }).sort(function (a, b) { return b.length - a.length; });
+  D.forEach(function (d) { var k = d[0].trim(); if (k !== d[0] && !MAP.has(k)) MAP.set(k, d[1].trim()); });
+  var keys = D.map(function (d) { return d[0].trim(); }).filter(function (k) { return k.length >= 6 || / /.test(k.trim()); }).sort(function (a, b) { return b.length - a.length; });
   var RE = new RegExp('(?<![\\p{L}])(' + keys.map(esc).join('|') + ')(?![\\p{L}])', 'gu');
   var RULES = [
     [/^Čez (.+?) (metrov|kilometrov|kilometra|kilometre|kilometer)\b/, function (m, n, u) { return 'In ' + n + ' ' + (u === 'metrov' ? 'metres' : (n === '1' ? 'kilometre' : 'kilometres')); }],
@@ -262,7 +271,7 @@
     if (out == null) {
       out = s;
       for (var i = 0; i < RULES.length; i++) out = out.replace(RULES[i][0], RULES[i][1]);
-      out = out.replace(RE, function (w) { return MAP.get(w); });
+      out = out.replace(RE, function (w) { return MAP.has(w) ? MAP.get(w) : w; });
     }
     if (cache.size > 5000) cache.clear();
     cache.set(s, out); return out;
