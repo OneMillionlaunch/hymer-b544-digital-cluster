@@ -241,7 +241,7 @@
     ['Pnevmatike', 'Tyres'], ['Potovanje', 'Trip'], ['Nivelacija', 'Levelling'], ['Koledar', 'Calendar'], ['Radio', 'Radio'], ['Servisni opomnik', 'Service reminder'], ['Doseg in črpalka', 'Range and fuel station'],
     ['Plin', 'Gas'], ['Notranjost in hladilnik', 'Interior and fridge'], ['Sistem', 'System'], ['Slovenščina', 'Slovenščina'], ['English', 'English'],
     // dodatno
-    ['Test vožnjo (simulacija)', 'Test drive (simulation)'], ['Nazaj na začetek', 'Back to start'], ['Dovoli dostop do lokacije v nastavitvah brskalnika', 'Allow location access in your browser settings'],
+    ['Preizkusi vožnjo (simulacija)', 'Test drive (simulation)'], ['Še ', 'Remaining '], ['ur', 'hours'], ['Nazaj na začetek', 'Back to start'], ['Dovoli dostop do lokacije v nastavitvah brskalnika', 'Allow location access in your browser settings'],
     [' (6 številk). Vpiši jo tukaj, da telefon in števec dobita skupen skriti ključ. To narediš samo enkrat.', ' (6 digits). Type it here so the phone and the cluster share a secret key. You only do this once.'],
     ['Preverjam povezavo …', 'Checking connection …'], ['Osrednji merilnik', 'Central gauge'], ['Odprti loki', 'Open arcs'], ['Dirkalna', 'Racing'], ['Pasovna', 'Bars'],
     ['Nočni način: ', 'Night mode: '], ['Navodila v ozadju: ', 'Guidance in background: '], ['vklopljena', 'on'], ['vklopljen', 'on'], ['vklopljeno', 'on'], ['izklopljena', 'off'], ['izklopljen', 'off'],
@@ -255,9 +255,12 @@
   var esc = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
   D.forEach(function (d) { var k = d[0].trim(); if (k !== d[0] && !MAP.has(k)) MAP.set(k, d[1].trim()); });
   var keys = D.map(function (d) { return d[0].trim(); }).filter(function (k) { return k.length >= 6 || / /.test(k.trim()); }).sort(function (a, b) { return b.length - a.length; });
-  var RE = new RegExp('(?<![\\p{L}])(' + keys.map(esc).join('|') + ')(?![\\p{L}])', 'gu');
+  ['levo', 'desno', 'nato', 'Krenite', 'Zavijte', 'Obrnite', 'Še'].forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); });
+  keys.sort(function (a, b) { return b.length - a.length; });
+  var RE = new RegExp('(' + keys.map(esc).join('|') + ')', 'gu');
+  var isL = function (ch) { return !!ch && /\p{L}/u.test(ch); };
   var RULES = [
-    [/^Čez (.+?) (metrov|kilometrov|kilometra|kilometre|kilometer)\b/, function (m, n, u) { return 'In ' + n + ' ' + (u === 'metrov' ? 'metres' : (n === '1' ? 'kilometre' : 'kilometres')); }],
+    
     [/\b(\d+(?:,\d+)?) (kilometrov|kilometra|kilometre|kilometer)\b/g, function (m, n) { return n.replace(',', '.') + (n === '1' ? ' kilometre' : ' kilometres'); }],
     [/\b(\d+) metrov\b/g, '$1 metres'], [/ čez /g, ' in '], [/^Čez /, 'In '], [/\bV krožišču zapeljite na (\d+)\. izvoz/, 'At the roundabout take exit $1'],
     [/\b(\d+) ur\b/g, '$1 hours'], [/\b(\d+) minut\b/g, '$1 minutes'], [/Pot do cilja /, 'Route to '], [/ zavijte /g, ' turn '], [/ držite /g, ' keep '],
@@ -269,9 +272,12 @@
     var c = cache.get(s); if (c !== undefined) return c;
     var out = MAP.has(s) ? MAP.get(s) : MAP.has(s.trim()) ? s.replace(s.trim(), MAP.get(s.trim())) : null;
     if (out == null) {
-      out = s;
+      out = s.replace(RE, function (w, g, off, all) {
+        if (isL(w[0]) && isL(all[off - 1])) return w;
+        if (isL(w[w.length - 1]) && isL(all[off + w.length])) return w;
+        return MAP.has(w) ? MAP.get(w) : w;
+      });
       for (var i = 0; i < RULES.length; i++) out = out.replace(RULES[i][0], RULES[i][1]);
-      out = out.replace(RE, function (w) { return MAP.has(w) ? MAP.get(w) : w; });
     }
     if (cache.size > 5000) cache.clear();
     cache.set(s, out); return out;
