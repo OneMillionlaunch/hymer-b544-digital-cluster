@@ -954,7 +954,7 @@ let rejected=0,lastReject='';
 function reject(k,why){rejected++;lastReject=k+': '+why;}
 window.cluster={set(o){try{
   if(!o||typeof o!=='object'||Array.isArray(o)){reject('paket','ni objekt');return false}
-  const now=Date.now();let any=false;
+  const now=Date.now();let any=false,esp=false;
   for(const k of Object.keys(o)){const v=o[k];
     if(k in NUMR){if(!inR(v,NUMR[k])){reject(k,'izven območja');continue}S[k]=v;}
     else if(BOOLK.includes(k)){if(typeof v!=='boolean'){reject(k,'ni da/ne');continue}S[k]=v;}
@@ -969,8 +969,9 @@ window.cluster={set(o){try{
       if(bad){reject(k,'napačna polja');continue}
       if(k==='gps'){if(!('lat' in nv)||!('lon' in nv)){reject(k,'manjka lat/lon');continue}nv.t=now;S.gps=nv;}else{S[k]=Object.assign({},S[k],nv);}}
     else {reject(k,'neznan podatek');continue}
-    received[k]=now;any=true;}
-  if(any){lastPacket=now;everRx=true;demo=false;}return any;
+    received[k]=now;any=true;if(k!=='piTemp'&&k!=='ign')esp=true;}
+  // podatki samega Pi-ja (piTemp, ign) niso podatki senzorjev – ne izklopijo dema in ne štejejo kot ESP32
+  if(esp){lastPacket=now;everRx=true;demo=false;}return any;
 }catch(e){reject('paket','napaka '+e.message);return false}}};
 if(qs.get('ws')){let delay=1000;function connect(){try{const address=qs.get('ws');const ws=new WebSocket(/^wss?:\/\//.test(address)?address:(location.protocol==='https:'?'wss://':'ws://')+address);ws.onopen=()=>{delay=1000;wsState='ONLINE';window.hymerWS=ws};ws.onmessage=e=>{if(typeof e.data!=='string'||e.data.length>65536){reject('paket','prevelik');return}let o;try{o=JSON.parse(e.data)}catch(_){reject('paket','ni JSON');return}cluster.set(o)};ws.onerror=()=>ws.close();ws.onclose=()=>{wsState='OFFLINE';setTimeout(connect,delay);delay=Math.min(delay*2,15000)};}catch(_){setTimeout(connect,5000)}}connect();}
 
