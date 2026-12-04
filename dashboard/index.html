@@ -445,7 +445,7 @@ svg{position:absolute;left:0;top:0}
 #side.bn #scComp{display:none}#side.bn #scRoute{display:flex!important}
 #side.bw #scComp,#side.bw #scRoute{display:none!important}#side.bw #scWB{display:flex!important}
 #side #scMap{display:none;flex:1;position:relative;padding:0!important}#stage #side.mapfull>.sc:not(#scMap){display:none!important}#stage #side.mapfull #scMap{display:flex!important}
-#sdMap{position:absolute;inset:0;width:100%;height:100%}
+#sdMap,#sdML{position:absolute;inset:0;width:100%;height:100%;border-radius:11px;overflow:hidden}#sdML{display:none}#scMap.ml #sdML{display:block}#scMap.ml #sdMap{display:none}#sdCar{position:absolute;left:50%;top:72%;transform:translate(-50%,-50%);display:none;filter:drop-shadow(0 0 5px #ff8a1e)}#scMap.ml #sdCar{display:block}
 #sdMapTop{position:absolute;left:8px;right:8px;top:8px;display:flex;align-items:center;gap:8px;background:color-mix(in srgb,var(--bg) 82%,transparent);border-radius:9px;padding:5px 8px}
 #sdMapArr svg{width:36px;height:36px;display:block}#sdMapDist{font-size:28px;color:var(--label);font-weight:700}
 #sdMapBot{position:absolute;left:8px;right:8px;bottom:8px;display:flex;flex-direction:column;gap:2px;background:color-mix(in srgb,var(--bg) 85%,transparent);border-radius:9px;padding:5px 8px;font-size:16px;font-weight:600;color:var(--label)}
@@ -833,7 +833,7 @@ body.mouse #hint{opacity:1}
   <div id="pip"><div id="pipV"><svg viewBox="0 0 200 120" width="100%" height="100%"><defs><linearGradient id="pipG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4a5a"/><stop offset=".45" stop-color="#1b2128"/><stop offset="1" stop-color="#2b2f33"/></linearGradient></defs><rect width="200" height="120" fill="url(#pipG)"/><path d="M0 120 L80 52 L120 52 L200 120Z" fill="#33373b"/><path d="M100 120 L100 104 M100 92 L100 80 M100 70 L100 62" stroke="#ddd" stroke-width="3"/><path d="M40 120 L84 60" stroke="#ff9a2a" stroke-width="2.5" opacity=".8"/></svg></div><div id="pipT">DESNA KAMERA</div></div>
   <div id="side"><div class="sc sw" id="scWA"></div><div class="sc" id="scClock"><div id="sdT">00:00</div><div id="sdD"></div><div id="sdOut"></div><div id="sdIce">❄ Možna poledica</div></div>
     <div class="sc" id="scComp"><svg viewBox="-60 -60 120 120" width="118" height="118"><g id="sdRose"><circle r="52" fill="none" stroke="var(--minor)" stroke-width="1.5"/></g><path d="M0 -58 L-7 -44 L7 -44Z" fill="var(--accent)"/></svg><div id="sdH">S 0°</div><div id="sdAlt"></div></div>
-    <div class="sc" id="scRoute"><div class="sdTitle">NA POTI</div><div id="sdList"></div></div><div class="sc sw" id="scWB"></div><div class="sc" id="scMap"><canvas id="sdMap" width="440" height="760"></canvas><div id="sdMapTop"><span id="sdMapArr"></span><b id="sdMapDist"></b></div><div id="sdMapBot"><span id="sdMapSt"></span><span id="sdMapEta"></span></div></div></div>
+    <div class="sc" id="scRoute"><div class="sdTitle">NA POTI</div><div id="sdList"></div></div><div class="sc sw" id="scWB"></div><div class="sc" id="scMap"><div id="sdML"></div><canvas id="sdMap" width="440" height="760"></canvas><svg id="sdCar" viewBox="-20 -28 40 50" width="34" height="42"><path d="M0 -22L16 16L0 6L-16 16Z" fill="#ff8a1e" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg><div id="sdMapTop"><span id="sdMapArr"></span><b id="sdMapDist"></b></div><div id="sdMapBot"><span id="sdMapSt"></span><span id="sdMapEta"></span></div></div></div>
   <div id="whereC" class="navui"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 22s7-7.2 7-12.5A7 7 0 0 0 5 9.5C5 14.8 12 22 12 22z" fill="#ff8a1e"/><circle cx="12" cy="9.5" r="2.6" fill="#111"/></svg><b id="wcSt"></b><span id="wcPl"></span></div>
   <div id="fuelW" class="navui"><span>⛽</span><span id="fuelT"></span></div>
   <div id="sentryI">● VAROVANJE</div>
@@ -1286,7 +1286,10 @@ function navStep(dt){
 }
 
 /* ---------- prava navigacija iz aplikacije Smer ---------- */
-const NAVC={map:'#0e1218',road:'#56627a',road2:'#c39322',block:'#2d3440',park:'#1d5226',route:'#ff8a1e',sea:'#0b2442'}; // barve navigacije: vedno enake, ne glede na temo
+const NAVC_N={map:'#0e1218',road:'#56627a',road2:'#c39322',block:'#2d3440',park:'#1d5226',route:'#ff8a1e',sea:'#0b2442',cas:'#05070a',txt:'#c8d0dc',plc:'rgba(225,235,245,.9)'};
+const NAVC_D={map:'#ece8df',road:'#ffffff',road2:'#f5c451',block:'#d3ccc0',park:'#bfe0a8',route:'#ff6a00',sea:'#9fcbe9',cas:'#a7aeb7',txt:'#2b3038',plc:'#1d2128'};
+let NAVC=NAVC_N; // barve navigacije: dnevne / nočne (noč: »Nočna osvetlitev« ali med 19. in 7. uro)
+function mapNight(){const h=new Date().getHours();return stage.classList.contains('night')||h<7||h>=19;} // barve navigacije: vedno enake, ne glede na temo
 
 // Telefon (Smer) pošlje pot na Worker, števec jo bere vsakih 5 s in jo nariše na pravem zemljevidu (MapLibre + OpenFreeMap).
 // Položaj: GPS na Pi-ju prek window.cluster.set({gps:{lat,lon,hdg}}); brez GPS-a števec vozi po poti z trenutno hitrostjo (preizkus).
@@ -1320,12 +1323,12 @@ async function rnPoll(){try{const r=await fetch(SMER+'/cluster?t='+(RN.v||0),{ca
 // povezava s Smerjo je vedno vklopljena; ?nosmer jo izklopi
 if(!qs.has('nosmer')){setInterval(rnPoll,5000);setTimeout(rnPoll,800);}
 const rnGeo=()=>({type:'Feature',geometry:{type:'LineString',coordinates:RN.route?RN.route.coords.map(p=>[p[1],p[0]]):[]}});
-function mlStyle(){const v=n=>getComputedStyle(stage).getPropertyValue(n).trim();
+function mlStyle(side){const v=n=>getComputedStyle(stage).getPropertyValue(n).trim();
   const C=NAVC;
   const W=(a,b)=>['interpolate',['exponential',1.6],['zoom'],12,a,17,b];
   const cls=(l)=>['match',['get','class'],l,true,false];
   return {version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-    sources:{omt:{type:'vector',url:'https://tiles.openfreemap.org/planet'},route:{type:'geojson',data:rnGeo()},cpoi:{type:'geojson',data:poiGeo()}},
+    sources:{omt:{type:'vector',url:'https://tiles.openfreemap.org/planet'},route:{type:'geojson',data:side?sideRouteGeo():rnGeo()},cpoi:{type:'geojson',data:poiGeo()}},
     layers:[
      {id:'bg',type:'background',paint:{'background-color':C.map}},
      {id:'lc',type:'fill',source:'omt','source-layer':'landcover',filter:cls(['wood','grass','farmland']),paint:{'fill-color':C.park,'fill-opacity':.7}},
@@ -1334,15 +1337,15 @@ function mlStyle(){const v=n=>getComputedStyle(stage).getPropertyValue(n).trim()
      {id:'water',type:'fill',source:'omt','source-layer':'water',paint:{'fill-color':C.sea}},
      {id:'ww',type:'line',source:'omt','source-layer':'waterway',paint:{'line-color':C.sea,'line-width':2}},
      
-     {id:'rc',type:'line',source:'omt','source-layer':'transportation',filter:cls(['motorway','trunk','primary','secondary','tertiary','minor','service']),layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#05070a','line-width':W(2,22)}},
+     {id:'rc',type:'line',source:'omt','source-layer':'transportation',filter:cls(['motorway','trunk','primary','secondary','tertiary','minor','service']),layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':C.cas,'line-width':W(2,22)}},
      {id:'rmin',type:'line',source:'omt','source-layer':'transportation',filter:cls(['tertiary','minor','service']),layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':C.road,'line-width':W(1,14)}},
      {id:'rmaj',type:'line',source:'omt','source-layer':'transportation',filter:cls(['motorway','trunk','primary','secondary']),layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':C.road2,'line-width':W(1.5,18)}},
      {id:'rtg',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':C.route,'line-width':W(8,34),'line-blur':12,'line-opacity':.6}},
      {id:'rt',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':C.route,'line-width':W(4,16)}},
      {id:'rtc',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'rgba(255,220,170,.6)','line-width':W(1,4)}},
      {id:'bld3d',type:'fill-extrusion',source:'omt','source-layer':'building',minzoom:14,paint:{'fill-extrusion-color':C.block,'fill-extrusion-height':['coalesce',['get','render_height'],8],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':.92,'fill-extrusion-vertical-gradient':true}},
-     {id:'street',type:'symbol',source:'omt','source-layer':'transportation_name',minzoom:14,layout:{'symbol-placement':'line','text-field':['get','name'],'text-font':['Noto Sans Regular'],'text-size':13},paint:{'text-color':'#c8d0dc','text-halo-color':C.map,'text-halo-width':1.6}},
-     {id:'place',type:'symbol',source:'omt','source-layer':'place',filter:cls(['city','town','village','suburb']),layout:{'text-field':['upcase',['get','name']],'text-font':['Noto Sans Bold'],'text-size':15,'text-letter-spacing':.3},paint:{'text-color':'rgba(225,235,245,.9)','text-halo-color':C.map,'text-halo-width':1.6}},
+     {id:'street',type:'symbol',source:'omt','source-layer':'transportation_name',minzoom:14,layout:{'symbol-placement':'line','text-field':['get','name'],'text-font':['Noto Sans Regular'],'text-size':13},paint:{'text-color':C.txt,'text-halo-color':C.map,'text-halo-width':1.6}},
+     {id:'place',type:'symbol',source:'omt','source-layer':'place',filter:cls(['city','town','village','suburb']),layout:{'text-field':['upcase',['get','name']],'text-font':['Noto Sans Bold'],'text-size':15,'text-letter-spacing':.3},paint:{'text-color':C.plc,'text-halo-color':C.map,'text-halo-width':1.6}},
      {id:'pc',type:'circle',source:'cpoi',paint:{'circle-radius':12,'circle-color':['match',['get','k'],'camp','#1c9a3c','caravan','#2f7fd0','dump','#8a5a2b','#2a8fe0'],'circle-stroke-color':'#f2f7f2','circle-stroke-width':2.5}},
      {id:'pci',type:'symbol',source:'cpoi',layout:{'text-field':['match',['get','k'],'camp','Λ','caravan','P','dump','WC','H₂O'],'text-font':['Noto Sans Bold'],'text-size':['match',['get','k'],'water',9,'dump',10,15],'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'#fff'}},
      {id:'pcl',type:'symbol',source:'cpoi',filter:['match',['get','k'],['camp','caravan'],true,false],layout:{'text-field':['get','name'],'text-font':['Noto Sans Bold'],'text-size':13,'text-offset':[0,1.4],'text-anchor':'top','text-max-width':8},paint:{'text-color':'#fff','text-halo-color':'#000','text-halo-width':2}}
@@ -1938,9 +1941,31 @@ function sideRender(force){const sd=$('side');if(!sd)return;
 function sideWTick(dt){const sp=fresh('speed')&&S.speed!=null?S.speed:0;if(sp>2){tripKm+=sp*dt/3600;tripS+=dt;}
   if(!stage.classList.contains('side'))return;if(sideA==='nav'||sideB==='nav')sideMapDraw();swT+=dt;if(swT<.5)return;swT=0;sideRender();}
 // zemljevid v desnem pasu (čez obe okenci): pot, smer vožnje navzgor, naslednji manever
-function sideMapDraw(){const cvs=$('sdMap');if(!cvs)return;const r=cvs.getBoundingClientRect();if(!r.width)return;
+const SM={ml:null,ok:false,t:0,rt:-1,w:0};
+const demoLL=(x,y)=>[13.7295+x/(111320*Math.cos(45.5469*Math.PI/180)),45.5469-y/110540];
+function sideRouteGeo(){return RN.route?rnGeo():{type:'Feature',geometry:{type:'LineString',coordinates:WP.map(p=>demoLL(p[0],p[1]))}};}
+function sideNavPos(){if(RN.route&&RN.pos)return{ll:[RN.pos[1],RN.pos[0]],b:RN.hdg};
+  if(demo||stage.classList.contains('nav')){let i=0;while(i<WP.length-2&&cum[i+1]<=sRoute)i++;const [ax,ay]=WP[i],[bx,by]=WP[i+1],t=(sRoute-cum[i])/(cum[i+1]-cum[i]);return{ll:demoLL(ax+(bx-ax)*t,ay+(by-ay)*t),b:hd*180/Math.PI+90};}return null;}
+// pravi zemljevid (MapLibre) v desnem pasu – ista podlaga kot na sredini; brez interneta ostane shematski
+function sideMapML(){const box=$('scMap');
+  if(!window.maplibregl){if(!RN.mlState)mlEnsure();return false;}
+  if(!SM.ml){try{const p=sideNavPos();SM.ml=new maplibregl.Map({container:'sdML',style:mlStyle(true),interactive:false,maxPitch:60,pitch:50,attributionControl:false,fadeDuration:0,pixelRatio:mlPR(),center:p?p.ll:[13.73,45.55],zoom:15.6});
+      SM.ml.on('load',()=>{SM.ok=true;});SM.ml.on('styledata',()=>{SM.rt=-1;});SM.ml.on('error',()=>{});}catch(e){SM.ml=null;}return false;}
+  if(!SM.ok)return false;box.classList.add('ml');
+  const w=$('sdML').clientWidth;if(w&&w!==SM.w){SM.w=w;SM.ml.resize();}
+  const now=performance.now();if(now-SM.t<100)return true;SM.t=now;
+  const rk=RN.route?RN.t:0;if(rk!==SM.rt){const src=SM.ml.getSource('route');if(src){src.setData(sideRouteGeo());SM.rt=rk;}}
+  const p=sideNavPos();if(p){const h=$('sdML').clientHeight||300;SM.ml.jumpTo({center:p.ll,bearing:p.b,pitch:50,zoom:15.6,padding:{top:h*.44,bottom:0,left:0,right:0}});}
+  return true;}
+function mapThemeTick(){const p=mapNight()?NAVC_N:NAVC_D;if(p===NAVC)return;NAVC=p;
+  try{if(RN.ml&&RN.mlState==='ok')RN.ml.setStyle(mlStyle());}catch(e){}
+  try{if(SM.ml&&SM.ok)SM.ml.setStyle(mlStyle(true));}catch(e){}}
+setInterval(mapThemeTick,1000);
+function sideMapDraw(){const cvs=$('sdMap');if(!cvs)return;
+  if(sideMapML()){sideMapText();return;}
+  $('scMap').classList.remove('ml');const r=cvs.getBoundingClientRect();if(!r.width)return;
   const W=cvs.width,H=cvs.height,g=cvs.getContext('2d'),C=n=>getComputedStyle(stage).getPropertyValue(n).trim()||'#888';
-  g.setTransform(1,0,0,1,0,0);g.fillStyle=C('--bg');g.fillRect(0,0,W,H);
+  g.setTransform(1,0,0,1,0,0);g.fillStyle=NAVC.map;g.fillRect(0,0,W,H);
   let pts=null,car=null,head=0,done=0;
   if(RN.route&&RN.pos){const [la0,lo0]=RN.pos,k=Math.cos(la0*Math.PI/180)*111320;pts=RN.route.coords.map(p=>[(p[1]-lo0)*k,-(p[0]-la0)*110540]);car=[0,0];head=RN.hdg*Math.PI/180;
     done=RN.route.cum.findIndex(c=>c>RN.rs);if(done<0)done=pts.length;}
@@ -1953,7 +1978,8 @@ function sideMapDraw(){const cvs=$('sdMap');if(!cvs)return;const r=cvs.getBoundi
   line(0,Math.min(done+1,pts.length),C('--minor'),10);line(Math.max(0,done-1),pts.length,C('--accent'),12);
   const e=pts[pts.length-1];g.fillStyle='#fff';g.beginPath();g.arc(e[0],e[1],14/sc,0,7);g.fill();
   g.setTransform(1,0,0,1,0,0);g.translate(W/2,H*0.68);g.beginPath();g.moveTo(0,-26);g.lineTo(18,18);g.lineTo(0,8);g.lineTo(-18,18);g.closePath();g.fillStyle='#ff8a1e';g.fill();g.strokeStyle='#fff';g.lineWidth=3;g.stroke();
-  const ta=$('tArrow'),td=$('tDist'),ts=$('tStreet'),te=$('etaT');
+  sideMapText();}
+function sideMapText(){const ta=$('tArrow'),td=$('tDist'),ts=$('tStreet'),te=$('etaT');
   $('sdMapArr').innerHTML=ta?ta.innerHTML:'';$('sdMapDist').textContent=td?td.textContent:'';$('sdMapSt').textContent=ts?ts.textContent:'';$('sdMapEta').textContent=te?te.textContent:'';
   const dt_=td?td.textContent.trim():'';$('sdMapTop').style.display=dt_&&dt_!=='—'?'':'none';$('sdMapBot').style.display=(ts&&ts.textContent.trim())||(te&&te.textContent.trim()&&te.textContent.trim()!=='—')?'':'none';}
 let layTick=()=>{};
