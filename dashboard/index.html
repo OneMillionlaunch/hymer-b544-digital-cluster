@@ -1949,13 +1949,13 @@ const SM={ml:null,ok:false,t:0,rt:-1,w:0};
 const demoLL=(x,y)=>[13.7295+x/(111320*Math.cos(45.5469*Math.PI/180)),45.5469-y/110540];
 function sideRouteGeo(){return RN.route?rnGeo():{type:'Feature',geometry:{type:'LineString',coordinates:WP.map(p=>demoLL(p[0],p[1]))}};}
 function sideNavPos(){if(RN.route&&RN.pos)return{ll:[RN.pos[1],RN.pos[0]],b:RN.hdg};
-  if(demo||stage.classList.contains('nav')){let i=0;while(i<WP.length-2&&cum[i+1]<=sRoute)i++;const [ax,ay]=WP[i],[bx,by]=WP[i+1],t=(sRoute-cum[i])/(cum[i+1]-cum[i]);return{ll:demoLL(ax+(bx-ax)*t,ay+(by-ay)*t),b:hd*180/Math.PI+90};}return null;}
+  if(demo){let i=0;while(i<WP.length-2&&cum[i+1]<=sRoute)i++;const [ax,ay]=WP[i],[bx,by]=WP[i+1],t=(sRoute-cum[i])/(cum[i+1]-cum[i]);return{ll:demoLL(ax+(bx-ax)*t,ay+(by-ay)*t),b:hd*180/Math.PI+90};}return null;}
 // pravi zemljevid (MapLibre) v desnem pasu – ista podlaga kot na sredini; brez interneta ostane shematski
 function sideMapML(){const box=$('scMap');
   if(!window.maplibregl){if(!RN.mlState)mlEnsure();return false;}
   if(!SM.ml){try{const p=sideNavPos();SM.ml=new maplibregl.Map({container:'sdML',style:mlStyle(true),interactive:false,maxPitch:60,pitch:50,attributionControl:false,fadeDuration:0,pixelRatio:mlPR(),center:p?p.ll:[13.73,45.55],zoom:15.6});
       SM.ml.on('load',()=>{SM.ok=true;});SM.ml.on('styledata',()=>{SM.rt=-1;});SM.ml.on('error',()=>{});}catch(e){SM.ml=null;}return false;}
-  if(!SM.ok)return false;box.classList.add('ml');
+  if(!SM.ok)return false;box.classList.add('ml');$('sdMap').style.display='none';$('sdCar').style.display=sideNavPos()?'block':'none';
   const w=$('sdML').clientWidth;if(w&&w!==SM.w){SM.w=w;SM.ml.resize();}
   const now=performance.now();if(now-SM.t<100)return true;SM.t=now;
   const rk=RN.route?RN.t:0;if(rk!==SM.rt){const src=SM.ml.getSource('route');if(src){src.setData(sideRouteGeo());SM.rt=rk;}}
@@ -1967,13 +1967,13 @@ function mapThemeTick(){const p=mapNight()?NAVC_N:NAVC_D;if(p===NAVC)return;NAVC
 setInterval(mapThemeTick,1000);
 function sideMapDraw(){const cvs=$('sdMap');if(!cvs)return;
   if(sideMapML()){sideMapText();return;}
-  $('scMap').classList.remove('ml');const r=cvs.getBoundingClientRect();if(!r.width)return;
+  $('scMap').classList.remove('ml');cvs.style.display='';$('sdCar').style.display='none';const r=cvs.getBoundingClientRect();if(!r.width)return;
   const W=cvs.width,H=cvs.height,g=cvs.getContext('2d'),C=n=>getComputedStyle(stage).getPropertyValue(n).trim()||'#888';
   g.setTransform(1,0,0,1,0,0);g.fillStyle=NAVC.map;g.fillRect(0,0,W,H);
   let pts=null,car=null,head=0,done=0;
   if(RN.route&&RN.pos){const [la0,lo0]=RN.pos,k=Math.cos(la0*Math.PI/180)*111320;pts=RN.route.coords.map(p=>[(p[1]-lo0)*k,-(p[0]-la0)*110540]);car=[0,0];head=RN.hdg*Math.PI/180;
     done=RN.route.cum.findIndex(c=>c>RN.rs);if(done<0)done=pts.length;}
-  else if(demo||stage.classList.contains('nav')){let i=0;while(i<WP.length-2&&cum[i+1]<=sRoute)i++;const [ax,ay]=WP[i],[bx,by]=WP[i+1],t=(sRoute-cum[i])/(cum[i+1]-cum[i]);
+  else if(demo){let i=0;while(i<WP.length-2&&cum[i+1]<=sRoute)i++;const [ax,ay]=WP[i],[bx,by]=WP[i+1],t=(sRoute-cum[i])/(cum[i+1]-cum[i]);
     car=[ax+(bx-ax)*t,ay+(by-ay)*t];pts=WP.map(p=>[p[0]-car[0],p[1]-car[1]]);car=[0,0];head=hd+Math.PI/2;done=i+1;pts.splice(done,0,[0,0]);done++;}
   if(!pts){g.fillStyle=C('--text');g.font='26px sans-serif';g.textAlign='center';g.fillText('Ni poti',W/2,H/2);$('sdMapDist').textContent='—';$('sdMapSt').textContent='Navigacija ni vklopljena';$('sdMapEta').textContent='';$('sdMapArr').innerHTML='';return;}
   const sc=Math.min(W,H)/900;g.translate(W/2,H*0.68);g.rotate(-head);g.scale(sc,sc);
