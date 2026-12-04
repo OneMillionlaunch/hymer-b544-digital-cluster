@@ -39,6 +39,10 @@ A diametric magnet sits on the end of the speedo cable and an AS5600 magnetic an
 
 ---
 
+## Smer – navigation app and remote control
+
+The [`smer/`](smer/) folder contains **Smer**, a Waze-style navigation web app (English / Slovenian) that runs in the phone's browser. It sends the route to the cluster (3D map between the gauges and in the right-hand panel) and works as the remote control for themes, pages, the info panels, radio, service reminders and security alerts. It runs on a free Cloudflare account – see [smer/README.md](smer/README.md) to set up your own copy.
+
 ## Repository layout
 
 | Folder | Contents |
