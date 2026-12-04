@@ -70,7 +70,8 @@ def kiosk():
             return subprocess.Popen([exe, "--kiosk", "--noerrdialogs", "--disable-infobars",
                                      "--autoplay-policy=no-user-gesture-required", "--no-first-run", "--password-store=basic", "--ozone-platform-hint=auto",
                                      "--allow-file-access-from-files", "--check-for-update-interval=31536000",
-                                     "--disk-cache-size=1", URL])
+                                     "--disk-cache-size=1", "--lang=sl", "--accept-lang=sl",
+                                     "--disable-features=Translate,TranslateUI", "--disable-translate", URL])
         except FileNotFoundError:
             continue
     sys.exit("Chromium ni nameščen")
