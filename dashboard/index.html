@@ -1607,7 +1607,7 @@ function rnFuelWarn(){const r=RN.route,w=$('fuelW');if(!r){w.classList.remove('o
   $('fuelT').textContent=t;w.classList.add('on');}
 // --- 5. varovanje ---
 V.sentry=ls.get('sentry','0')==='1';let sentryLast=0;
-async function sentryEvent(msg){const now=Date.now();if(now-sentryLast<60000)return;sentryLast=now;
+async function sentryEvent(msg){const now=Date.now();if(now-sentryLast<60000)return;sentryLast=now;sentryLastMsg={t:now,msg};
   histAdd('Varovanje: '+msg);toast('Varovanje: '+msg);
   try{if(!CKEY){toast('Najprej poveži telefon (koda za Smer)');return;}const j=await ckPost('/sentry',{msg});
     if(!j.ok&&j.error)toast(j.error);}catch(e){toast('Obvestila ni bilo mogoče poslati');}}
@@ -1697,6 +1697,7 @@ function remoteDo(c){const a=c.arg;
     case 'night':stage.classList.toggle('night',!!a);break;
     case 'boot':bootReq();break;
     case 'sentrytest':sentryEvent('preizkus – zaznano gibanje');break;
+    case 'service':if(servDone(String(a)))toast('Servis zabeležen: '+SERV.find(x=>x[0]===a)[1]);break;
     case 'side':{const m=/^([ab]):([a-z]+)$/.exec(String(a||''));if(m&&sideSet(m[1],m[2]))toast((m[1]==='a'?'Zgoraj: ':'Spodaj: ')+SIDE_W.find(w=>w[0]===m[2])[1]);break;}
     case 'radio':if(a==='play')radioPlay(true);else if(a==='stop')radioPlay(false);else if(a==='next')radioNext();else if(Number.isInteger(a)&&a>=0&&a<RADIO.length){radioI=a;ls.set('radioI',String(a));radioPlay(true);}break;}
   if(V.page&&panel.classList.contains('on'))v3render();}
@@ -1751,7 +1752,7 @@ function sideTick(dt){sideWTick(dt);if(!stage.classList.contains('side'))return;
     $('sdList').innerHTML=ev.length?ev.map(e=>`<div class="sdRow"><div class="sdI" style="background:${e.c};color:#fff">${e.i}</div><div class="sdN">${e.n.replace(/</g,'&lt;')}${e.sub?`<small>${e.sub}</small>`:''}</div><div class="sdKm">${fmtD(e.d)}</div></div>`).join(''):'<div class="sdN" style="text-align:center;margin-top:30px">Ni dogodkov na poti</div>';}}
 /* ---------- STRANSKI PAS: izbira prikaza (zgoraj = A, spodaj = B) ----------
    Tipki W (zgoraj) in Q (spodaj) ali ukaz s telefona {cmd:'side',arg:'a:motor'}. Izbira se shrani. */
-const SIDE_W=[['ura','Ura in vreme'],['kompas','Kompas'],['nav','Navigacija – na poti'],['motor','Motor in olje'],['hlaj','Hlajenje'],['bivalni','Bivalni del'],['gume','Pnevmatike'],['pot','Potovanje'],['nivo','Nivelacija'],['koledar','Koledar'],['radio','Radio'],['pi','Sistem']];
+const SIDE_W=[['ura','Ura in vreme'],['kompas','Kompas'],['nav','Navigacija – na poti'],['motor','Motor in olje'],['hlaj','Hlajenje'],['bivalni','Bivalni del'],['gume','Pnevmatike'],['pot','Potovanje'],['nivo','Nivelacija'],['koledar','Koledar'],['radio','Radio'],['servis','Servisni opomnik'],['gorivo','Doseg in črpalka'],['plin','Plin'],['notranje','Notranjost in hladilnik'],['varovanje','Varovanje'],['pi','Sistem']];
 window.SIDE_W=SIDE_W;
 let sideA=ls.get('sideA')||'ura',sideB=ls.get('sideB')||'kompas';
 if(!SIDE_W.some(w=>w[0]===sideA))sideA='ura';if(!SIDE_W.some(w=>w[0]===sideB))sideB='kompas';
@@ -1764,6 +1765,11 @@ function radioNext(){radioI=(radioI+1)%RADIO.length;ls.set('radioI',String(radio
 function sideSet(slot,id){if(!SIDE_W.some(w=>w[0]===id))return false;if(slot==='a'){sideA=id;ls.set('sideA',id);}else{sideB=id;ls.set('sideB',id);}sideRender(true);return true;}
 function sideCycle(slot){const cur=slot==='a'?sideA:sideB,i=SIDE_W.findIndex(w=>w[0]===cur),n=SIDE_W[(i+1)%SIDE_W.length];sideSet(slot,n[0]);toast((slot==='a'?'Zgoraj: ':'Spodaj: ')+n[1]);}
 let tripKm=0,tripS=0;
+// servisni intervali (km) – zadnji servis (stanje števca) se shrani; s telefona: {cmd:'service',arg:'olje'} = opravljeno zdaj
+const SERV=[['olje','Olje in filter',10000],['zrak','Zračni filter',20000],['gorivo','Filter goriva',20000],['jermen','Zobati jermen',60000]];
+let SERVD={};try{SERVD=JSON.parse(ls.get('servis')||'{}')||{}}catch(_){SERVD={}}
+function servDone(id){if(!SERV.some(x=>x[0]===id)||!fresh('odo'))return false;SERVD[id]=Math.floor(S.odo);ls.set('servis',JSON.stringify(SERVD));sideRender(true);return true;}
+let sentryLastMsg=null;
 const swE=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function swRows(t,rows,big,right){const r=(big?rows:rows.slice(0,3)).map(x=>`<div class="swR"><span>${swE(x[0])}</span><b class="${x[2]||''}">${swE(x[1])}</b></div>`).join('');return `<div class="swT"><span>${swE(t)}</span><span>${swE(right||'')}</span></div>${r}`;}
 function swCV(k,sub,fn){const o=S[k];return fresh(k)&&o&&o[sub]!=null?fn(o[sub]):'—';}
@@ -1794,6 +1800,22 @@ function swHTML(id,big){
     let g=['P','T','S','Č','P','S','N'].map(x=>`<i class="h">${x}</i>`).join('')+'<i></i>'.repeat(first);for(let i=1;i<=days;i++)g+=`<i class="${i===d.getDate()?'t':''}">${i}</i>`;
     return `<div class="swT"><span>${d.toLocaleDateString('sl-SI',{month:'long',year:'numeric'}).toUpperCase()}</span><span>${wk}. t.</span></div><div class="swCal">${g}</div>`;}
   case 'radio':{const st=RADIO[radioI];return `<div class="swT"><span>RADIO</span><span>${radioI+1}/${RADIO.length}</span></div><div class="swBig" style="font-size:${big?28:22}px;margin-top:${big?14:4}px">${swE(st.n)}</div><div class="swSub" style="color:${radioOn?'var(--accent)':'var(--text)'};font-weight:600">${radioOn?'▶ '+(radioSt||'predvaja'):'■ ustavljen'}</div>${big?'<div class="swHint">Y vklop / izklop · U naslednja postaja</div>':''}`;}
+  case 'servis':{const odo=fresh('odo')?S.odo:null;
+    const rows=SERV.map(([id,n,int])=>{let left=null;if(id==='olje'&&fresh('oilKm'))left=S.oilKm;else if(odo!=null&&SERVD[id]!=null)left=int-(odo-SERVD[id]);else if(demo)left={zrak:8400,gorivo:1200,jermen:26300}[id]??null;
+      return [n,left==null?'nastavi':left<0?'ZAMUJENO '+Math.round(-left).toLocaleString('sl-SI')+' km':Math.round(left).toLocaleString('sl-SI')+' km',left==null?'':left<0?'bad':left<1500?'warn':'ok'];});
+    return swRows('SERVIS',rows,big,'še do');}
+  case 'gorivo':{const f=fresh('fuel')&&S.fuel!=null?S.fuel:null,c=fresh('cons')&&S.cons>0?S.cons:null,rng=f!=null&&c?Math.round(f*90/c*100):null;
+    const st=RN.route?(RN.fuelSt||[]).filter(x=>x.along>RN.rs).sort((a,b)=>(a.pD||9)-(b.pD||9)):[];const near=RN.route?(RN.fuelSt||[]).filter(x=>x.along>RN.rs).sort((a,b)=>a.along-b.along)[0]:null;
+    const rows=[['Gorivo',f==null?'—':Math.round(f*100)+' %',f!=null&&f<.12?'bad':f!=null&&f<.2?'warn':''],['Doseg',rng==null?'—':rng+' km',rng!=null&&rng<60?'bad':rng!=null&&rng<120?'warn':'']];
+    if(near)rows.push(['Najbližja',(near.brand||near.name||'črpalka')+' '+fmtD(near.along-RN.rs)]);
+    if(st[0]&&st[0].pD)rows.push(['Najcenejša',(st[0].brand||st[0].name||'')+' '+fmt(st[0].pD,3)+' €']);
+    if(!RN.route)rows.push(['Črpalke','vklopi navigacijo']);
+    return swRows('GORIVO',rows,big);}
+  case 'plin':{const g=fresh('gas')&&S.gas!=null?S.gas:null;return `<div class="swT"><span>PLIN</span><span>jeklenka</span></div><div class="swBig" style="color:${g!=null&&g<.15?'#ff4d3d':'var(--label)'}">${g==null?'—':Math.round(g*100)+' %'}</div><div style="height:12px;border:1px solid var(--frame);border-radius:6px;margin:8px 4px 0;overflow:hidden"><div style="height:100%;width:${g==null?0:Math.round(g*100)}%;background:${g!=null&&g<.15?'#ff4d3d':'var(--accent)'}"></div></div>${big?`<div class="swSub" style="margin-top:10px">${g!=null&&g<.15?'Zamenjaj jeklenko':'Grelec in hladilnik'}</div>`:''}`;}
+  case 'notranje':{const ti=fresh('tIn')?S.tIn:null,tf=fresh('tFr')?S.tFr:null,to=fresh('tOut')?S.tOut:null;
+    return swRows('NOTRANJOST',[['Notri',ti==null?'—':fmt(ti)+' °C',ti!=null&&(ti>30||ti<5)?'bad':ti!=null&&(ti>27||ti<10)?'warn':''],['Hladilnik',tf==null?'—':fmt(tf)+' °C',tf!=null&&tf>8?'bad':tf!=null&&tf>6?'warn':'ok'],['Zunaj',to==null?'—':fmt(to)+' °C'],['Vrata',val('door',x=>x?'ODPRTA':'zaprta'),fresh('door')&&S.door?'warn':''],['Elektrika 230 V',val('mains',x=>x?'priklopljena':'ne'),fresh('mains')&&S.mains?'ok':'']],big);}
+  case 'varovanje':{const on=!!V.sentry,armed=$('sentryI')&&$('sentryI').classList.contains('on');const m=sentryLastMsg;
+    return swRows('VAROVANJE',[['Varovanje',on?(armed?'AKTIVNO':'vklopljeno'):'izklopljeno',on?(armed?'ok':'warn'):''],['Gibanje',val('motion',x=>x?'ZAZNANO':'ni'),fresh('motion')&&S.motion?'bad':''],['Vrata',val('door',x=>x?'ODPRTA':'zaprta'),fresh('door')&&S.door?'warn':''],['Zadnji dogodek',m?new Date(m.t).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'}):'ni'],...(m&&big?[[m.msg,'']]:[])],big);}
   case 'pi':{const up=Math.floor(performance.now()/60000);const esp=everRx?(Date.now()-lastPacket<2000?'povezan':'izpad'):'ni priklopljen';
     return swRows('SISTEM',[['ESP32',esp,everRx?(Date.now()-lastPacket<2000?'ok':'bad'):'warn'],['Procesor Pi',val('piTemp',x=>Math.round(x)+' °C'),fresh('piTemp')&&S.piTemp>75?'warn':''],['Povezava',wsState],['Različica',APPV],['Delovanje',Math.floor(up/60)+' h '+up%60+' min'],['Način',demo?'DEMO':'živi']],big);}
   }return '';}
