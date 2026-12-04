@@ -8,11 +8,15 @@
   in jih pošlje ESP32 – vse ostalo zavrže.
 * Doda podatke o Pi-ju: temperatura procesorja (piTemp) in stanje kontakta (ign).
 * Ob odvzemu kontakta (vhod GPIO) počaka 30 s in Pi varno ugasne.
+* Lokalni daljinec: telefon v istem omrežju odpre http://<pi>:8080 (daljinec.html) in prek
+  ws://<pi>:8766 pošilja ukaze števcu (tema, pogled, desni pas, radio ...). Zaščiten s PIN-om
+  iz nastavitve.json ("pin"); ukazi gredo samo do števca, nikoli do ESP32.
 * Če ESP32 izgine, se most sam znova poveže; če se most sesuje, ga systemd zažene znova.
 
 Namestitev:  sudo apt install python3-serial python3-websockets python3-gpiozero
 """
-import asyncio, glob, json, os, subprocess, time
+import asyncio, glob, json, os, random, re, socket, subprocess, threading, time
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 SERIAL_GLOB = ["/dev/ttyUSB*", "/dev/ttyACM*"]
 BAUD = 115200
@@ -20,6 +24,10 @@ WS_PORT = 8765
 IGN_GPIO = 17            # vhod s kontakta (prek optospojnika!), HIGH = kontakt vklopljen
 SHUTDOWN_DELAY = 30      # s brez kontakta, preden se Pi ugasne
 MAX_LINE = 4096
+REMOTE_HTTP = 8080      # stran daljinca za telefon
+REMOTE_WS = 8766        # ukazi s telefona
+HERE = os.path.dirname(os.path.abspath(__file__))
+NAST = os.path.join(HERE, "nastavitve.json")
 
 clients = set()
 ser_out = None          # odprta serijska povezava za ukaze proti ESP32
@@ -61,15 +69,69 @@ def valid_cmd(obj):
             and obj["n"] in (1, 2) and obj["mode"] in ("auto", "on", "off"))
 
 
+remotes = set()         # telefoni z daljincem
+cluster_state = None    # zadnje stanje, ki ga je poslal števec
+
+
+def nastavitve():
+    try:
+        with open(NAST) as f:
+            d = json.load(f)
+            return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def remote_pin():
+    """PIN za daljinec; če ga še ni, ga ustvari in shrani v nastavitve.json."""
+    d = nastavitve()
+    pin = str(d.get("pin", ""))
+    if not re.fullmatch(r"\d{4,8}", pin):
+        pin = "%04d" % random.SystemRandom().randrange(10000)
+        d["pin"] = pin
+        try:
+            with open(NAST, "w") as f:
+                json.dump(d, f, ensure_ascii=False, indent=1)
+        except OSError as e:
+            print("PIN-a ni bilo mogoče shraniti:", e, flush=True)
+    return pin
+
+
+def lan_ip():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except OSError:
+        return "127.0.0.1"
+
+
+def remote_info():
+    ip = lan_ip()
+    return {"pin": remote_pin(), "url": "%s:%d" % (ip, REMOTE_HTTP),
+            "host": "%s.local:%d" % (socket.gethostname(), REMOTE_HTTP)}
+
+
 async def ws_handler(ws, *_):
+    global cluster_state
     clients.add(ws)
     try:
+        await ws.send(json.dumps({"remoteInfo": remote_info()}))
+    except Exception:
+        pass
+    try:
         async for msg in ws:
-            if not isinstance(msg, str) or len(msg) > 200:
+            if not isinstance(msg, str) or len(msg) > 16384:
                 continue
             try:
                 obj = json.loads(msg)
             except ValueError:
+                continue
+            if isinstance(obj, dict) and set(obj) == {"state"} and isinstance(obj["state"], dict):
+                cluster_state = obj["state"]
+                await send_remotes({"state": cluster_state})
                 continue
             if valid_cmd(obj) and ser_out is not None:
                 line = (json.dumps(obj, separators=(",", ":")) + "\n").encode()
@@ -164,10 +226,105 @@ async def pi_loop():
         await asyncio.sleep(1)
 
 
+# ---------------- lokalni daljinec ----------------
+REMOTE_CMDS = {
+    "theme": lambda a: isinstance(a, str) and re.fullmatch(r"[a-z0-9]{1,20}", a),
+    "page": lambda a: a in ("drive", "nav", "park", "cam", "service", "settings"),
+    "sentry": lambda a: isinstance(a, bool), "voice": lambda a: isinstance(a, bool),
+    "auto": lambda a: isinstance(a, bool), "night": lambda a: isinstance(a, bool),
+    "boot": lambda a: a is None, "sentrytest": lambda a: a is None,
+    "lang": lambda a: a in ("sl", "en"),
+    "service": lambda a: isinstance(a, str) and re.fullmatch(r"[a-z]{1,20}", a),
+    "side": lambda a: isinstance(a, str) and re.fullmatch(r"[ab]:[a-z]{1,20}", a),
+    "radio": lambda a: a in ("play", "stop", "next") or (isinstance(a, int) and not isinstance(a, bool) and 0 <= a < 100),
+}
+bad_pin = {}            # ip -> (število napak, čas)
+
+
+async def send_remotes(obj):
+    msg = json.dumps(obj, separators=(",", ":"))
+    for ws in list(remotes):
+        try:
+            await ws.send(msg)
+        except Exception:
+            remotes.discard(ws)
+
+
+async def remote_handler(ws, *_):
+    ip = (ws.remote_address or ("?",))[0]
+    ok = False
+    try:
+        async for msg in ws:
+            if not isinstance(msg, str) or len(msg) > 300:
+                continue
+            try:
+                obj = json.loads(msg)
+            except ValueError:
+                continue
+            if not isinstance(obj, dict):
+                continue
+            n, t = bad_pin.get(ip, (0, 0))
+            if n >= 5 and time.time() - t < 60:
+                await ws.send(json.dumps({"err": "wait"}))
+                continue
+            if str(obj.get("pin", "")) != remote_pin():
+                bad_pin[ip] = (n + 1, time.time())
+                await ws.send(json.dumps({"err": "pin"}))
+                continue
+            bad_pin.pop(ip, None)
+            if not ok:
+                ok = True
+                remotes.add(ws)
+                print("Daljinec povezan:", ip, flush=True)
+                await broadcast({"remoteHello": True})
+                await ws.send(json.dumps({"ok": True, "state": cluster_state}))
+            cmd, arg = obj.get("cmd"), obj.get("arg")
+            if cmd is None:
+                continue                      # samo prijava / osvežitev
+            if cmd in REMOTE_CMDS and REMOTE_CMDS[cmd](arg):
+                await broadcast({"remote": {"cmd": cmd, "arg": arg}})
+            else:
+                await ws.send(json.dumps({"err": "cmd"}))
+    finally:
+        remotes.discard(ws)
+
+
+class RemotePage(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path.split("?")[0] not in ("/", "/index.html", "/daljinec.html"):
+            self.send_error(404)
+            return
+        try:
+            body = open(os.path.join(HERE, "daljinec.html"), "rb").read()
+        except OSError:
+            self.send_error(404, "daljinec.html manjka")
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a):
+        pass
+
+
+def http_thread():
+    try:
+        ThreadingHTTPServer(("0.0.0.0", REMOTE_HTTP), RemotePage).serve_forever()
+    except OSError as e:
+        print("Stran daljinca se ni zagnala:", e, flush=True)
+
+
 async def main():
     import websockets
-    async with websockets.serve(ws_handler, "127.0.0.1", WS_PORT, max_size=65536):
+    threading.Thread(target=http_thread, daemon=True).start()
+    info = remote_info()
+    async with websockets.serve(ws_handler, "127.0.0.1", WS_PORT, max_size=65536), \
+               websockets.serve(remote_handler, "0.0.0.0", REMOTE_WS, max_size=4096):
         print("Most posluša na ws://127.0.0.1:%d" % WS_PORT, flush=True)
+        print("Daljinec: http://%s  (ali http://%s)  PIN %s" % (info["url"], info["host"], info["pin"]), flush=True)
         await asyncio.gather(serial_loop(), pi_loop())
 
 

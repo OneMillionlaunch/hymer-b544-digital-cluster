@@ -22,6 +22,8 @@ sudo apt-get install -y chromium || sudo apt-get install -y chromium-browser
 echo "== 2/6 Datoteke v $CILJ =="
 mkdir -p "$CILJ"
 cp index.html pi_bridge.py pi_loader.py "$CILJ/"
+# daljinec za telefon (stran, ki jo Pi ponudi v lokalnem omrežju)
+[ -f daljinec.html ] && cp daljinec.html "$CILJ/"
 # način za mizo: kontakt (GPIO 17) še ni ožičen, zato se Pi NE ugasne sam
 [ -f "$CILJ/nastavitve.json" ] || echo '{"kontakt": false, "smer": ""}' > "$CILJ/nastavitve.json"
 
@@ -89,3 +91,7 @@ rm -f "$TMP"
 echo
 echo "Končano. Ponovni zagon:  sudo reboot"
 echo "Po zagonu se števec odpre sam. Stanje mostu:  journalctl -u hymer-bridge -f"
+echo
+echo "Daljinec za telefon (telefon mora biti v istem Wi-Fi omrežju kot Pi):"
+echo "  http://$(hostname -I | awk '{print $1}'):8080   ali   http://$(hostname).local:8080"
+echo "  PIN se prikaže na vrhu števca 3 minute po zagonu (shranjen je v $CILJ/nastavitve.json)."

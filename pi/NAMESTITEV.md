@@ -1,4 +1,4 @@
-# Hymer Smart Cockpit V10.4 – namestitev na Raspberry Pi 5
+# Hymer Smart Cockpit V10.5 – namestitev na Raspberry Pi 5
 
 ## 0. Strežnik Smer (neobvezno)
 Za upravljanje s telefona in navigacijo si postavi svoj Cloudflare Worker (glej mapo `smer/`) in njegov naslov vpiši v `~/cockpit/nastavitve.json`:
@@ -71,3 +71,9 @@ Kontrolne lučke za **tlak olja, polnjenje in zavore** pusti tudi ožičene nepo
 ## 9. Testi
 Na računalniku: `pip install playwright && playwright install chromium`, nato
 `python3 tests/test_reliability.py index.html` – 27 testov za izpad senzorjev, napačne podatke, izgubo kamere, ukaze med vožnjo, varovanje in kazalce.
+
+## Daljinec za telefon (brez strežnika Smer)
+
+Telefon poveži v isto Wi-Fi omrežje kot Pi (npr. Pi je povezan na dostopno točko telefona) in v brskalniku odpri `http://<IP Pi-ja>:8080`.
+Naslov in PIN se 3 minute po zagonu pokažeta na vrhu števca. PIN je shranjen v `~/cockpit/nastavitve.json` (ključ `"pin"`), lahko ga spremeniš.
+V brskalniku izberi »Dodaj na začetni zaslon«, pa se daljinec odpre kot aplikacija.

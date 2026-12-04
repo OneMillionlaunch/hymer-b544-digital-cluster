@@ -17,7 +17,7 @@ V avto še ni treba ničesar priklopiti.
 4. Zapiši kartico, jo vstavi v Pi in ga vklopi. Prvi zagon traja nekaj minut.
 
 ## 2. Najprej posodobi strežnik
-V **Smer → Števec → Posodobitev števca** naloži `Hymer_Smart_Cockpit_V10_4.html`.
+V **Smer → Števec → Posodobitev števca** naloži `Hymer_Smart_Cockpit_V10_5.html`.
 Pi ob vsakem zagonu prevzame različico s strežnika. Če bi tam ostala starejša, bi zamenjala tisto iz kompleta.
 
 ## 3. Namestitev na Pi (en ukaz)

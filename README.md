@@ -89,6 +89,20 @@ sudo reboot
 
 `namesti.sh` also sets `usb_max_current_enable=1` and `PSU_MAX_CURRENT=5000`, because the Pi 5 is powered from a plain 5 V buck without USB-PD.
 
+### Phone remote (no server needed)
+
+Don't want to set up HymerNav and Cloudflare? The Pi serves a simple remote itself.
+Connect the phone to the same Wi-Fi as the Pi (for example, the Pi joins your phone's hotspot) and open:
+
+```
+http://<pi-ip>:8080        or        http://<hostname>.local:8080
+```
+
+The address and a PIN are shown at the top of the cluster for 3 minutes after it starts (the PIN is stored in `~/cockpit/nastavitve.json`).
+The remote switches views and themes, the right-hand panel widgets, radio, security, night lighting and cluster language, and logs services. It works in English and Slovenian.
+While the motorhome is moving, only safe functions are allowed. The remote never talks to the ESP32: `pi_bridge.py` checks every command and forwards it to the dashboard only.
+
+
 Flash the ESP32 with the Arduino IDE (board: *ESP32 Dev Module*). Before driving, set `REV_PER_KM` in the firmware (speedo cable revolutions per km) and calibrate the fuel/temp senders with `dashboard/kalibracija.html`.
 
 ---
