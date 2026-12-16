@@ -4,22 +4,22 @@
  * te lučke (M1.1 +15, M1.2 +15 olje/aku, M1.3 masa). Nožica 4 (kolektor) → pin ESP32, nožica 3 → GND.
  * Ko lučka sveti, je pin LOW.
  *
- *  Signal                 Micro-Fit  Veglia     ESP32
- *  Nivo vode              M2.1       Ž3s K1/4   D18
- *  Grelne svečke          M2.2       Ž4s K1/5   D22
- *  Neznan simbol          M2.3       Ž5s K2/4   D2
- *  Zavore / ročna         M2.4       Ž6s K2/5   D27
- *  Rezerva goriva         M2.5       Ž9s K2/6   D33
- *  Lučka temperature      M2.6       Ž10s K3/2  D36 (+ zunanji 10 kΩ na 3V3)
- *  Motorno olje           M3.1       Ž11s K3/4  D25
- *  Akumulator D+          M3.2       Ž12s K3/6  D26 (+ 68 Ω / 10 W med M1.2 in M3.2)
- *  Utripalke              M3.3       Ž14s K4/2  D13
- *  Smerniki               M3.4       Ž15s K4/3  D14
- *  Meglenke               M3.5       Ž16s K4/4  D23
- *  Dolge luči             M3.6       Ž17s K4/5  D4
- *  Pozicijske             M4.1       Ž18s K4/6  D19
- *  Obrati W (nova žica)   M4.3       alternator D32 (PC814 + 4,7 kΩ)
- *  Vzvratna (nova žica)   M4.4       stikalo    D21
+ *  Signal                 Veglia     ESP32 (tiskanina »Hymer vmesnik V1«)
+ *  Nivo vode              Ž3s K1/4   D23
+ *  Grelne svečke          Ž4s K1/5   D22
+ *  Neznan simbol          Ž5s K2/4   D21
+ *  Zavore / ročna         Ž6s K2/5   D19
+ *  Rezerva goriva         Ž9s K2/6   D18
+ *  Lučka temperature      Ž10s K3/2  D5
+ *  Motorno olje           Ž11s K3/4  D4
+ *  Akumulator D+          Ž12s K3/6  D15 (+ 68 Ω / 10 W med K3/5 in K3/6, ob vtičnici)
+ *  Utripalke              Ž14s K4/2  D32
+ *  Smerniki               Ž15s K4/3  D33
+ *  Meglenke               Ž16s K4/4  D25
+ *  Dolge luči             Ž17s K4/5  D26
+ *  Pozicijske             Ž18s K4/6  D27
+ *  Obrati W (nova žica)   alternator D14 (PC814 + 4,7 kΩ)
+ *  Vzvratna (nova žica)   stikalo    D13
  *
  * I2C (SDA D17, SCL D16, 3V3, GND):
  *  AS5600  0x36  hitrost (magnet na pletenici)
@@ -30,8 +30,8 @@
  *     GPA0 ← plovec v posodi hladilne tekočine (prek PC814: +15 → 2,2 kΩ → PC814 → plovec → masa)
  *     GPA1 ← varovalka ventilatorja 1 (prek PC814: spodnja stran varovalke → 2,2 kΩ → PC814 → masa)
  *     GPA2 ← varovalka ventilatorja 2 (enako)
- *     GPB0 → rele »FAN1«: kontakt COM = masa, NO = žica na pin 86 releja ventilatorja 1 (vzporedno s termostikalom)
- *     GPB1 → rele »FAN2«: enako za ventilator 2
+ *     GPB0 → BC337 na vmesniku V2 → sponka FAN1 = žica na pin 86 releja ventilatorja 1 (vzporedno s termostikalom)
+ *     GPB1 → BC337 → sponka FAN2: enako za ventilator 2 (HIGH = tranzistor vklopi = ventilator teče)
  *  ADS1115 A3 = tipalo glave motorja: NTC 10k (B3950) – 3V3 → 10 kΩ → A3 → NTC → masa (+ 100 nF)
  *
  * VARNOST HLAJENJA: originalni termostikali ostaneta priklopljeni. ESP32 ventilator lahko samo DODATNO
@@ -48,9 +48,10 @@
 #define DEBUG 0
 
 // ---------- pini ----------
-const uint8_t P_NIVO=18, P_SVECKE=22, P_NEZNAN=2, P_ZAVORE=27, P_REZERVA=33, P_TEMPL=36,
-              P_OLJE=25, P_BAT=26, P_UTRIP=13, P_SMER=14, P_MEGLE=23, P_DOLGE=4, P_POZ=19,
-              P_REVERSE=21, P_RPM=32, I2C_SDA=17, I2C_SCL=16;
+// razpored za tiskanino »Hymer vmesnik V1«
+const uint8_t P_NIVO=23, P_SVECKE=22, P_NEZNAN=21, P_ZAVORE=19, P_REZERVA=18, P_TEMPL=5,
+              P_OLJE=4, P_BAT=15, P_UTRIP=32, P_SMER=33, P_MEGLE=25, P_DOLGE=26, P_POZ=27,
+              P_REVERSE=13, P_RPM=14, I2C_SDA=17, I2C_SCL=16;
 
 // ---------- kalibracija (POPRAVI po meritvah) ----------
 const float R_PULL     = 220.0f;   // upor 3V3 → tipalo
@@ -72,7 +73,7 @@ const uint32_t FAN_MIN_MS = 30000;           // najkrajši čas delovanja po vkl
 const uint32_t FAN_MAN_MS = 20UL * 60000;    // ročni vklop se po 20 min vrne na auto
 const uint32_t LEVEL_MS = 3000;              // nizek nivo mora trajati 3 s (pljuskanje)
 const bool FLOAT_CLOSED_OK = true;           // POPRAVI: plovec sklenjen = nivo v redu (pri obrnjenem plovcu false)
-const bool RELAY_ACTIVE_HIGH = true;         // POPRAVI: modul releja »High level trigger«; pri »Low« nastavi false
+const bool RELAY_ACTIVE_HIGH = true;         // vmesnik V2: BC337 (HIGH = vklop); pri zunanjem modulu »Low trigger« nastavi false
 const bool HEAD_SENSOR = true;               // NTC na glavi je nameščen
 const float NTC_R0 = 10000, NTC_B = 3950, NTC_RS = 10000;
 
@@ -222,7 +223,7 @@ void setup() {
   esp_task_wdt_add(NULL);
   const uint8_t ins[] = {P_NIVO,P_SVECKE,P_NEZNAN,P_ZAVORE,P_REZERVA,P_OLJE,P_BAT,P_UTRIP,P_SMER,P_MEGLE,P_DOLGE,P_POZ,P_REVERSE};
   for (uint8_t p : ins) pinMode(p, INPUT_PULLUP);
-  pinMode(P_TEMPL, INPUT);          // zunanji 10 kΩ pull-up
+  pinMode(P_TEMPL, INPUT_PULLUP);   // na vmesniku V1 notranji pull-up (D5)
   pinMode(P_RPM, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(P_RPM), onW, FALLING);
   Wire.begin(I2C_SDA, I2C_SCL, 400000);

@@ -9,25 +9,26 @@ Measured on Daniel's cluster. Pin 1 is on the **left** with the PCB facing down.
 | Pin | Wire colour | Function |
 |---|---|---|
 | K1/4 | white-yellow | Coolant level lamp (Ž3) |
-| K1/5 | brown-grey | Glow plug lamp (Ž4) |
+| K1/5 | brown-white | Glow plug lamp (Ž4) |
 | K2/1 | blue-red | Fuel sender, gauge input A1 |
-| K2/2 | light blue | not used |
+| K2/2 | light blue-green | not used |
 | K2/4 | orange | Unknown symbol lamp (Ž5) |
 | K2/5 | white-black | Brake / handbrake lamp (Ž6) |
-| K2/6 | red | Fuel reserve lamp (Ž9) |
-| K3/1 | green | Coolant temp sender, gauge input B1 |
+| K2/6 | white-red | Fuel reserve lamp (Ž9) |
+| K3/1 | green-white | Coolant temp sender, gauge input B1 |
 | K3/2 | blue | Coolant temp lamp (Ž10) |
 | K3/3 | orange | +15 ignition (A3 / B3) |
-| K3/4 | brown-red | Oil pressure lamp (Ž11) |
-| K3/5 | grey | +15 common for oil and battery lamps (Ž11k / Ž12k) |
-| K3/6 | violet | Battery / alternator D+ (Ž12) |
+| K3/4 | grey-red | Oil pressure lamp (Ž11) |
+| K3/5 | blue-black | +15 common for oil and battery lamps (Ž11k / Ž12k) |
+| K3/6 | black-violet | Battery / alternator D+ (Ž12) |
 | K4/1 | black | Ground (A2 / B2) |
-| K4/2 | not recorded yet | Hazard lights (Ž14) |
-| K4/3 | not recorded yet | Indicators (Ž15) |
-| K4/4 | not recorded yet | Fog lights (Ž16) |
-| K4/5 | not recorded yet | High beam (Ž17) |
-| K4/6 | not recorded yet | Position lights and backlight (Ž18) |
+| K4/2 | red-green | Hazard lights (Ž14) |
+| K4/3 | brown-white | Indicators (Ž15) |
+| K4/4 | grey | Fog lights (Ž16) |
+| K4/5 | green | High beam (Ž17) |
+| K4/6 | yellow-red | Position lights and backlight (Ž18) |
 
+K1/1–3 and K2/3 are empty (no wires).
 Not mapped yet: Ž13 (green lamp). Empty sockets: Ž1, Ž2, Ž7, Ž8.
 There is only one indicator lamp, so left and right cannot be told apart from the cluster.
 
@@ -41,26 +42,28 @@ Only the signal wire Ž…s is taken from each dummy bulb. The commons come from
 
 Ž12 (battery / D+) takes **both** wires, because the 68 Ω / 10 W resistor replaces the bulb in the alternator excitation circuit.
 
-## ESP32 pins
+## ESP32 pins (interface PCB V1)
 
 | ESP32 | Signal |
 |---|---|
-| D18 | Coolant level |
-| D22 | Glow plugs |
-| D2 | Unknown symbol |
-| D27 | Brake |
-| D33 | Fuel reserve |
-| D36 | Coolant temp lamp (input-only pin, external 10 kΩ pull-up) |
-| D25 | Oil pressure |
-| D26 | Battery D+ |
-| D13 | Hazards |
-| D14 | Indicators |
-| D23 | Fog lights |
-| D4 | High beam |
-| D19 | Position lights |
-| D32 | Alternator W (RPM), PC814 + 4.7 kΩ |
-| D21 | Reverse |
+| D23 | Coolant level (K1/4) |
+| D22 | Glow plugs (K1/5) |
+| D21 | Unknown symbol (K2/4) |
+| D19 | Brake (K2/5) |
+| D18 | Fuel reserve (K2/6) |
+| D5 | Coolant temp lamp (K3/2) |
+| D4 | Oil pressure (K3/4) |
+| D15 | Battery D+ (K3/6) |
+| D32 | Hazards (K4/2) |
+| D33 | Indicators (K4/3) |
+| D25 | Fog lights (K4/4) |
+| D26 | High beam (K4/5) |
+| D27 | Position lights (K4/6) |
+| D14 | Alternator W (RPM), PC814 + 4.7 kΩ |
+| D13 | Reverse |
 | D17 / D16 | I2C SDA / SCL |
+
+All inputs use the internal pull-up; LOW = lamp on.
 
 ## I2C
 

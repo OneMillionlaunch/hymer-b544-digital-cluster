@@ -21,7 +21,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 SERIAL_GLOB = ["/dev/ttyUSB*", "/dev/ttyACM*"]
 BAUD = 115200
 WS_PORT = 8765
-IGN_GPIO = 17            # vhod s kontakta (prek optospojnika!), HIGH = kontakt vklopljen
+IGN_GPIO = 17            # vhod s kontakta prek optospojnika (V1: »Pi 11 / GND«); optospojnik vleče na maso = kontakt vklopljen
 SHUTDOWN_DELAY = 30      # s brez kontakta, preden se Pi ugasne
 MAX_LINE = 4096
 REMOTE_HTTP = 8080      # stran daljinca za telefon
@@ -202,7 +202,7 @@ async def pi_loop():
     else:
       try:
         from gpiozero import DigitalInputDevice
-        ign = DigitalInputDevice(IGN_GPIO, pull_up=False)
+        ign = DigitalInputDevice(IGN_GPIO, pull_up=True)   # aktivno nizko: value = 1, ko optospojnik sklene na maso
       except Exception as e:
         print("GPIO za kontakt ni na voljo:", e, flush=True)
     off_since = None
