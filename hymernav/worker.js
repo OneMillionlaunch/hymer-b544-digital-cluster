@@ -463,6 +463,24 @@ export default {
       if (!h) return new Response("ni naložene različice", { status: 404, headers: { "Access-Control-Allow-Origin": "*" } });
       return new Response(h, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*", "X-Cluster-Ver": (await env.REPORTS.get("cluster:ver")) || "" } });
     }
+    // --- samostojna aplikacija števca (stevec_app.py na Pi-ju): različica, nalaganje, prenos ---
+    if (url.pathname === "/cluster/appver") return json({ ver: (await env.REPORTS.get("cluster:pyver")) || "" });
+    if (url.pathname === "/cluster/apppy" && req.method === "POST") {
+      let b; try { b = await req.json(); } catch { return json({ error: "Napačen zahtevek" }, 400); }
+      if (!(await ckOk(env, b.k))) return json({ error: "Napačen ključ" }, 403);
+      const py = typeof b.py === "string" ? b.py : "";
+      const m = py.match(/^APPV = "(A[0-9.]+)"/m);
+      if (!m || py.length < 20000 || py.length > 2000000 || !/def tek_zaslon\(/.test(py)) return json({ error: "To ni datoteka aplikacije števca" }, 400);
+      const old = await env.REPORTS.get("cluster:py"); const oldV = await env.REPORTS.get("cluster:pyver");
+      if (old) { await env.REPORTS.put("cluster:py:prev", old); await env.REPORTS.put("cluster:pyver:prev", oldV || ""); }
+      await env.REPORTS.put("cluster:py", py); await env.REPORTS.put("cluster:pyver", m[1]);
+      return json({ ok: true, ver: m[1], prev: oldV || "" });
+    }
+    if (url.pathname === "/cluster/apppy") {
+      const h = await env.REPORTS.get("cluster:py");
+      if (!h) return new Response("ni naložene različice", { status: 404, headers: { "Access-Control-Allow-Origin": "*" } });
+      return new Response(h, { headers: { "Content-Type": "text/x-python; charset=utf-8", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*", "X-Cluster-Ver": (await env.REPORTS.get("cluster:pyver")) || "" } });
+    }
     if (url.pathname === "/push/key") return json({ key: await env.REPORTS.get("vapid:pub") });
     if (url.pathname === "/push/sub" && req.method === "POST") {
       let b; try { b = await req.json(); } catch { return json({ error: "Napačen zahtevek" }, 400); }

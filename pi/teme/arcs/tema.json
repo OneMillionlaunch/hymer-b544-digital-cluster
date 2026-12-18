@@ -1,0 +1,213 @@
+{
+ "tema": "arcs",
+ "vrsta": "plasti",
+ "plasti": true,
+ "velikost": [
+  1922,
+  620
+ ],
+ "merilo": 1.55,
+ "lucke": {
+  "poz": [
+   664,
+   74
+  ],
+  "dolge": [
+   722,
+   74
+  ],
+  "megle": [
+   782,
+   71
+  ],
+  "smer": [
+   831,
+   76
+  ],
+  "utrip": [
+   890,
+   67
+  ],
+  "svecke": [
+   943,
+   78
+  ],
+  "nivo": [
+   1001,
+   72
+  ],
+  "zstek": [
+   1057,
+   72
+  ],
+  "bat": [
+   749,
+   553
+  ],
+  "olje": [
+   819,
+   549
+  ],
+  "temp": [
+   897,
+   545
+  ],
+  "gorivo": [
+   977,
+   546
+  ],
+  "zavore": [
+   1044,
+   552
+  ],
+  "filter": [
+   1120,
+   540
+  ]
+ },
+ "kazalci": [],
+ "pokrovi": [],
+ "napisi": [
+  {
+   "kljuc": "trip",
+   "cx": 390.6,
+   "by": 458.8,
+   "px": 26.35,
+   "barva": "#8fb6e6",
+   "krepko": false,
+   "por": "l"
+  },
+  {
+   "kljuc": "doseg_d",
+   "cx": 1534.5,
+   "by": 458.8,
+   "px": 26.35,
+   "barva": "#8fb6e6",
+   "krepko": false,
+   "por": "d"
+  },
+  {
+   "kljuc": "tempC",
+   "cx": 728.5,
+   "by": 192.20000000000002,
+   "px": 40.300000000000004,
+   "barva": "#e8f2ff",
+   "krepko": true
+  },
+  {
+   "kljuc": "gorivo_p",
+   "cx": 1193.5,
+   "by": 192.20000000000002,
+   "px": 40.300000000000004,
+   "barva": "#e8f2ff",
+   "krepko": true
+  },
+  {
+   "kljuc": "zunaj_v",
+   "cx": 728.5,
+   "by": 502.2,
+   "px": 40.300000000000004,
+   "barva": "#e8f2ff",
+   "krepko": true
+  },
+  {
+   "kljuc": "odo_s",
+   "cx": 1193.5,
+   "by": 502.2,
+   "px": 40.300000000000004,
+   "barva": "#e8f2ff",
+   "krepko": true
+  }
+ ],
+ "nad": [],
+ "loki": [
+  {
+   "slika": "lok_hitrost.png",
+   "x": 186,
+   "y": 31,
+   "sredisce": [
+    961.0,
+    331.7
+   ],
+   "a0": 157,
+   "a1": 201,
+   "kljuc": "speed",
+   "deli": 180,
+   "prag": 0.5,
+   "risan": {
+    "r": 728.5,
+    "sirina": 13.950000000000001,
+    "preliv": [
+     [
+      0,
+      "#1e6dff"
+     ],
+     [
+      1,
+      "#7fd2ff"
+     ]
+    ],
+    "sij": [
+     12.4,
+     "#3c8cff"
+    ]
+   }
+  },
+  {
+   "slika": "lok_obrati.png",
+   "x": 1588,
+   "y": 31,
+   "sredisce": [
+    961.0,
+    331.7
+   ],
+   "a0": 23,
+   "a1": -21,
+   "kljuc": "rpm",
+   "deli": 5,
+   "prag": 0.02,
+   "risan": {
+    "r": 728.5,
+    "sirina": 13.950000000000001,
+    "preliv": [
+     [
+      0,
+      "#1e6dff"
+     ],
+     [
+      0.75,
+      "#7fd2ff"
+     ],
+     [
+      0.86,
+      "#ff4a2a"
+     ]
+    ],
+    "sij": [
+     12.4,
+     "#3c8cff"
+    ]
+   }
+  }
+ ],
+ "stevilke": [
+  {
+   "kljuc": "speed",
+   "cx": 387.5,
+   "by": 365.8,
+   "px": 136.4,
+   "barva": "#ffffff",
+   "mest": 3,
+   "por": "l"
+  },
+  {
+   "kljuc": "rpm",
+   "cx": 1534.5,
+   "by": 365.8,
+   "px": 136.4,
+   "barva": "#ffffff",
+   "mest": 4,
+   "por": "d"
+  }
+ ]
+}

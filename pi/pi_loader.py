@@ -34,7 +34,24 @@ def na_mizi():
         return False
 
 
-URL = f"file://{APP}?ws={WS}" + ("&miza=1" if na_mizi() else "") + (f"&smer={SMER}" if SMER else "")
+def zaslon():
+    """Način za zaslon TOVIS iz nastavitve.json ("tovis": true, po želji "tovR", "tovA").
+    Zapisano v datoteki, da se nastavitev ne izgubi, če Pi ostane brez napajanja."""
+    try:
+        with open(os.path.join(DIR, "nastavitve.json")) as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return ""
+    if not d.get("tovis"):
+        return ""
+    q = "&tov=1"
+    for k, p in (("tovR", "tovr"), ("tovA", "tova")):
+        if isinstance(d.get(k), (int, float)) and not isinstance(d.get(k), bool):
+            q += "&%s=%s" % (p, d[k])
+    return q
+
+
+URL = f"file://{APP}?ws={WS}" + ("&miza=1" if na_mizi() else "") + (f"&smer={SMER}" if SMER else "") + zaslon()
 CHECK_EVERY = 300              # s
 
 

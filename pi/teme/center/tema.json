@@ -1,0 +1,233 @@
+{
+ "tema": "center",
+ "vrsta": "plasti",
+ "plasti": true,
+ "velikost": [
+  1922,
+  620
+ ],
+ "merilo": 1.55,
+ "lucke": {
+  "poz": [
+   170,
+   63
+  ],
+  "dolge": [
+   228,
+   64
+  ],
+  "megle": [
+   288,
+   60
+  ],
+  "smer": [
+   337,
+   66
+  ],
+  "utrip": [
+   396,
+   56
+  ],
+  "svecke": [
+   448,
+   68
+  ],
+  "nivo": [
+   507,
+   62
+  ],
+  "zstek": [
+   563,
+   62
+  ],
+  "bat": [
+   1325,
+   62
+  ],
+  "olje": [
+   1382,
+   59
+  ],
+  "temp": [
+   1447,
+   54
+  ],
+  "gorivo": [
+   1516,
+   55
+  ],
+  "zavore": [
+   1570,
+   62
+  ],
+  "filter": [
+   1633,
+   49
+  ]
+ },
+ "kazalci": [
+  {
+   "kljuc": "rpm",
+   "deli": 5,
+   "slika": "kazalec.png",
+   "os_slike": [
+    26.0,
+    270.90000000000003
+   ],
+   "os": [
+    961.0,
+    337.90000000000003
+   ],
+   "ref": 270,
+   "kot": {
+    "a0": 150,
+    "razpon": 240,
+    "omeji": 1.0
+   },
+   "lok": {
+    "slika": "lok_obrati.png",
+    "x": 734,
+    "y": 111,
+    "sredisce": [
+     961.0,
+     337.90000000000003
+    ],
+    "a0": 150,
+    "a1": 390,
+    "prag": 0.02
+   }
+  }
+ ],
+ "pokrovi": [],
+ "napisi": [
+  {
+   "kljuc": "trip_km",
+   "cx": 641.7,
+   "by": 226.3,
+   "px": 32.550000000000004,
+   "barva": "#e8e8e8",
+   "krepko": true,
+   "por": "d"
+  },
+  {
+   "kljuc": "max",
+   "cx": 641.7,
+   "by": 282.1,
+   "px": 32.550000000000004,
+   "barva": "#e8e8e8",
+   "krepko": true,
+   "por": "d"
+  },
+  {
+   "kljuc": "cas",
+   "cx": 641.7,
+   "by": 337.90000000000003,
+   "px": 32.550000000000004,
+   "barva": "#e8e8e8",
+   "krepko": true,
+   "por": "d"
+  },
+  {
+   "kljuc": "doseg",
+   "cx": 641.7,
+   "by": 393.7,
+   "px": 32.550000000000004,
+   "barva": "#e8e8e8",
+   "krepko": true,
+   "por": "d"
+  },
+  {
+   "kljuc": "info34",
+   "cx": 204.6,
+   "by": 457.25,
+   "px": 23.25,
+   "barva": "#dddddd",
+   "krepko": false,
+   "por": "l"
+  },
+  {
+   "kljuc": "temp_v",
+   "cx": 1402.75,
+   "by": 348.75,
+   "px": 52.7,
+   "barva": "#ffffff",
+   "krepko": true
+  },
+  {
+   "kljuc": "gorivo_v",
+   "cx": 1674.0,
+   "by": 348.75,
+   "px": 52.7,
+   "barva": "#ffffff",
+   "krepko": true
+  },
+  {
+   "kljuc": "odo_t",
+   "cx": 232.5,
+   "by": 564.2,
+   "px": 34.1,
+   "barva": "#dddddd",
+   "krepko": false,
+   "por": "l"
+  },
+  {
+   "kljuc": "zunaj",
+   "cx": 961.0,
+   "by": 564.2,
+   "px": 34.1,
+   "barva": "#dddddd",
+   "krepko": false
+  },
+  {
+   "kljuc": "egt",
+   "cx": 1689.5,
+   "by": 564.2,
+   "px": 34.1,
+   "barva": "#dddddd",
+   "krepko": false,
+   "por": "d"
+  }
+ ],
+ "nad": [],
+ "loki": [
+  {
+   "slika": "lok_temp.png",
+   "x": 1300,
+   "y": 215,
+   "sredisce": [
+    1402.75,
+    317.75
+   ],
+   "a0": 135,
+   "a1": 405,
+   "kljuc": "temp",
+   "deli": 1,
+   "najmanj": 0.01
+  },
+  {
+   "slika": "lok_gorivo.png",
+   "x": 1571,
+   "y": 215,
+   "sredisce": [
+    1674.0,
+    317.75
+   ],
+   "a0": 135,
+   "a1": 405,
+   "kljuc": "fuel",
+   "deli": 1,
+   "najmanj": 0.01
+  }
+ ],
+ "stevilke": [
+  {
+   "kljuc": "speed",
+   "cx": 961.0,
+   "by": 378.2,
+   "px": 120.9,
+   "krepko": true,
+   "barva": "#ffffff",
+   "mest": 3
+  }
+ ]
+}

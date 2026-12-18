@@ -25,6 +25,20 @@ cp index.html pi_bridge.py pi_loader.py "$CILJ/"
 # daljinec za telefon (stran, ki jo Pi ponudi v lokalnem omrežju)
 [ -f daljinec.html ] && cp daljinec.html "$CILJ/"
 [ -f pi_ble.py ] && cp pi_ble.py "$CILJ/"
+[ -f merilnik.py ] && cp merilnik.py "$CILJ/"
+[ -f glas.py ] && cp glas.py "$CILJ/"          # glasovni ukazi (mikrofon na Pi-ju potrebuje še vosk in model – glej glas.py)
+# samostojna aplikacija števca (brez brskalnika) – izbira z: bash izberi_stevec.sh app | brskalnik
+[ -f stevec_app.py ] && cp stevec_app.py "$CILJ/"
+[ -f izberi_stevec.sh ] && cp izberi_stevec.sh "$CILJ/" && chmod +x "$CILJ/izberi_stevec.sh"
+[ -f splash.png ] && cp splash.png "$CILJ/"
+[ -d teme ] && rm -rf "$CILJ/teme" && cp -r teme "$CILJ/teme"     # paketi slik za teme aplikacije (Original 1991, VFD, Minimal …)
+if [ -f stevec_app.py ]; then
+  sudo apt-get install -y python3-pygame python3-pil || echo "  ! python3-pygame ni nameščen – samostojna aplikacija ne bo delala"
+  # neobvezno, vsak posebej, da manjkajoč paket ne ustavi ostalih: pisava tem, kamera, radio, glas
+  for paket in fonts-liberation python3-opencv mpv espeak-ng; do
+    sudo apt-get install -y "$paket" || echo "  ! $paket ni nameščen (aplikacija dela tudi brez njega)"
+  done
+fi
 # način za mizo: kontakt (GPIO 17) še ni ožičen, zato se Pi NE ugasne sam
 [ -f "$CILJ/nastavitve.json" ] || echo '{"kontakt": false, "smer": ""}' > "$CILJ/nastavitve.json"
 
@@ -78,7 +92,17 @@ cat > "$CILJ/zagon_stevca.sh" <<EOF
 # Zažene nalagalnik (ta skrbi za Chromium in posodobitve). Zaklep prepreči dvojni zagon.
 exec 9>/tmp/hymer-stevec.lock
 flock -n 9 || exit 0
-while true; do /usr/bin/python3 $CILJ/pi_loader.py; sleep 3; done
+# Datoteka nacin_app = samostojna aplikacija namesto brskalnika (bash izberi_stevec.sh app).
+# Če se aplikacija trikrat zapored sesuje, se zažene števec v brskalniku, da zaslon ne ostane črn.
+n=0
+while true; do
+  if [ -f $CILJ/nacin_app ] && [ -f $CILJ/stevec_app.py ] && [ \$n -lt 3 ]; then
+    if /usr/bin/python3 $CILJ/stevec_app.py >> $CILJ/stevec_app.log 2>&1; then n=0; else n=\$((n+1)); fi
+  else
+    /usr/bin/python3 $CILJ/pi_loader.py
+  fi
+  sleep 3
+done
 EOF
 chmod +x "$CILJ/zagon_stevca.sh"
 mkdir -p "$DOM/.config/autostart"

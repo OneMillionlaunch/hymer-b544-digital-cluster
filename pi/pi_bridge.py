@@ -29,6 +29,13 @@ REMOTE_WS = 8766        # ukazi s telefona
 HERE = os.path.dirname(os.path.abspath(__file__))
 NAST = os.path.join(HERE, "nastavitve.json")
 
+try:                     # meritve: kilometri, umeritve, GPS (merilnik.py v isti mapi)
+    import merilnik
+    MER = merilnik.Merilnik(HERE)
+except Exception as e:   # brez modula most dela kot prej – podatke samo posreduje
+    merilnik, MER = None, None
+    print("Modul merilnik ni na voljo – kilometri in umeritve so izklopljeni:", e, flush=True)
+
 clients = set()
 ser_out = None          # odprta serijska povezava za ukaze proti ESP32
 last_from_esp = 0.0
@@ -144,44 +151,125 @@ async def ws_handler(ws, *_):
         clients.discard(ws)
 
 
-async def serial_loop():
-    """Bere JSON vrstice z ESP32; ob izpadu kabla se znova poveže."""
+def nmea(line):
+    """Iz stavka NMEA ...RMC vrne {"lat","lon","spd"[,"hdg"]} ali None (ni fiksa, napacna vsota)."""
+    try:
+        s = line.decode("ascii", "ignore")
+        body, _, cs = s[1:].partition("*")
+        if cs:
+            x = 0
+            for ch in body:
+                x ^= ord(ch)
+            if "%02X" % x != cs[:2].upper():
+                return None
+        f = body.split(",")
+        if f[0][2:] != "RMC" or len(f) < 9 or f[2] != "A":
+            return None
+        def deg(v, h, n):
+            r = float(v[:n]) + float(v[n:]) / 60
+            return -r if h in ("S", "W") else r
+        g = {"lat": round(deg(f[3], f[4], 2), 6), "lon": round(deg(f[5], f[6], 3), 6)}
+        spd = float(f[7]) * 1.852 if f[7] else 0.0
+        g["spd"] = round(min(max(spd, 0.0), 300.0), 1)
+        if f[8] and spd > 3:
+            g["hdg"] = round(float(f[8]) % 360, 1)
+        return g
+    except (ValueError, IndexError):
+        return None
+
+
+async def port_reader(port):
+    """Bere ena serijska vrata. Po vsebini sam ugotovi, ali je na njih ESP32 (JSON) ali GPS (NMEA)."""
     global last_from_esp, ser_out
     import serial
+    mine = None
+    try:
+        with serial.Serial(port, BAUD, timeout=0.2) as ser:
+            mine = ser
+            kind = None
+            buf = b""
+            while True:
+                chunk = await asyncio.to_thread(ser.read, 512)
+                if not chunk:
+                    await asyncio.sleep(0)
+                    continue
+                buf += chunk
+                if len(buf) > MAX_LINE * 4:
+                    buf = b""          # smeti na liniji - zavrzi
+                while b"\n" in buf:
+                    line, buf = buf.split(b"\n", 1)
+                    line = line.strip()
+                    if not line or len(line) > MAX_LINE:
+                        continue
+                    if line[:1] == b"$":
+                        if kind != "gps":
+                            kind = "gps"
+                            print("GPS povezan na", port, flush=True)
+                        g = nmea(line)
+                        if g:
+                            if MER:
+                                try:
+                                    MER.gps(g)
+                                except Exception as e:
+                                    print("Merilnik (GPS):", e, flush=True)
+                            await broadcast({"gps": g})
+                        continue
+                    try:
+                        obj = json.loads(line)
+                    except ValueError:
+                        continue       # pokvarjen paket - stevec ima se svojo preverbo
+                    if isinstance(obj, dict):
+                        if kind != "esp":
+                            kind = "esp"
+                            print("ESP32 povezan na", port, flush=True)
+                        ser_out = ser
+                        last_from_esp = time.time()
+                        await broadcast(meri(obj))
+    except Exception as e:
+        print("Povezava prekinjena:", port, e, flush=True)
+    finally:
+        if mine is not None and ser_out is mine:
+            ser_out = None
+
+
+def meri(obj):
+    """Paket ESP32 popravi z umeritvami in mu doda kilometre."""
+    if not MER:
+        return obj
+    try:
+        obj = MER.esp(obj)
+        if "odo" in obj and not MER.odo_vnesen:
+            obj["odoUnset"] = True
+    except Exception as e:
+        print("Merilnik (ESP32):", e, flush=True)
+    return obj
+
+
+async def meril_loop():
+    """V načinu samo GPS pošilja števcu hitrost in kilometre; skrbi za redni zapis stanja."""
+    while MER:
+        try:
+            p = MER.tik()
+            if p:
+                if not MER.odo_vnesen:
+                    p["odoUnset"] = True
+                await broadcast(p)
+        except Exception as e:
+            print("Merilnik:", e, flush=True)
+        await asyncio.sleep(0.2)
+
+
+async def serial_loop():
+    """Odpre vsa serijska vrata (ESP32 in GPS hkrati); ob izpadu kabla se znova poveze."""
+    tasks = {}
     while True:
         ports = sorted(p for g in SERIAL_GLOB for p in glob.glob(g))
-        if not ports:
-            await asyncio.sleep(2)
-            continue
-        try:
-            with serial.Serial(ports[0], BAUD, timeout=0.2) as ser:
-                print("ESP32 povezan na", ports[0], flush=True)
-                ser_out = ser
-                buf = b""
-                while True:
-                    chunk = await asyncio.to_thread(ser.read, 512)
-                    if not chunk:
-                        await asyncio.sleep(0)
-                        continue
-                    buf += chunk
-                    if len(buf) > MAX_LINE * 4:
-                        buf = b""          # smeti na liniji – zavrzi
-                    while b"\n" in buf:
-                        line, buf = buf.split(b"\n", 1)
-                        line = line.strip()
-                        if not line or len(line) > MAX_LINE:
-                            continue
-                        try:
-                            obj = json.loads(line)
-                        except ValueError:
-                            continue       # pokvarjen paket – števec ima še svojo preverbo
-                        if isinstance(obj, dict):
-                            last_from_esp = time.time()
-                            await broadcast(obj)
-        except Exception as e:
-            ser_out = None
-            print("Povezava z ESP32 prekinjena:", e, flush=True)
-            await asyncio.sleep(2)
+        for p in ports:
+            if p not in tasks or tasks[p].done():
+                tasks[p] = asyncio.create_task(port_reader(p))
+        for p in [p for p, t in tasks.items() if t.done() and p not in ports]:
+            del tasks[p]
+        await asyncio.sleep(2)
 
 
 def kontakt_vklopljen():
@@ -217,6 +305,8 @@ async def pi_loop():
             off_since = off_since or time.time()
             if time.time() - off_since > SHUTDOWN_DELAY:
                 print("Kontakt izklopljen – varen izklop", flush=True)
+                if MER:
+                    MER.shrani()
                 subprocess.run(["sudo", "systemctl", "poweroff"])
                 return
         else:
@@ -229,7 +319,7 @@ async def pi_loop():
 # ---------------- lokalni daljinec ----------------
 REMOTE_CMDS = {
     "theme": lambda a: isinstance(a, str) and re.fullmatch(r"[a-z0-9]{1,20}", a),
-    "page": lambda a: a in ("drive", "nav", "park", "cam", "service", "settings"),
+    "page": lambda a: a in ("drive", "nav", "park", "cam", "service", "settings", "cool"),
     "sentry": lambda a: isinstance(a, bool), "voice": lambda a: isinstance(a, bool),
     "auto": lambda a: isinstance(a, bool), "night": lambda a: isinstance(a, bool),
     "boot": lambda a: a is None, "sentrytest": lambda a: a is None,
@@ -239,6 +329,47 @@ REMOTE_CMDS = {
     "radio": lambda a: a in ("play", "stop", "next") or (isinstance(a, int) and not isinstance(a, bool) and 0 <= a < 100),
 }
 bad_pin = {}            # ip -> (število napak, čas)
+
+try:                     # glasovni ukazi v angleščini (glas.py v isti mapi)
+    import glas
+except Exception as e:
+    glas = None
+    print("Modul glas ni na voljo – glasovni ukazi so izklopljeni:", e, flush=True)
+
+
+def glasovni_ukazi(besedilo):
+    """Izgovorjeno besedilo -> seznam veljavnih ukazov daljinca [(cmd, arg), …]."""
+    if not glas:
+        return []
+    return [(c, a) for c, a in glas.razberi(besedilo) if c in REMOTE_CMDS and REMOTE_CMDS[c](a)]
+
+
+async def glas_loop():
+    """Mikrofon na Pi-ju (nastavitve.json: "glas": true). Ukaz velja po sprožilni besedi."""
+    n = nastavitve()
+    if not glas or not n.get("glas"):
+        return
+    zanka = asyncio.get_running_loop()
+
+    def ukaz(cmd, arg):
+        if cmd in REMOTE_CMDS and REMOTE_CMDS[cmd](arg):
+            print("Glasovni ukaz:", cmd, arg, flush=True)
+            asyncio.run_coroutine_threadsafe(broadcast({"remote": {"cmd": cmd, "arg": arg}}), zanka)
+
+    def dogodek(kaj, besedilo):
+        asyncio.run_coroutine_threadsafe(broadcast({"glas": {"kaj": kaj, "b": besedilo[:60]}}), zanka)
+
+    p = glas.Poslusalec(ukaz, dogodek, HERE, n.get("mikrofon") or None)
+    if not p.zazeni():
+        print("Glasovni ukazi: poslušanje ni mogoče –", p.napaka, flush=True)
+        return
+    print("Glasovni ukazi: poslušam (sprožilna beseda: %s)" % glas.SPROZILNA[0], flush=True)
+    zadnja = ""
+    while True:
+        await asyncio.sleep(10)
+        if p.napaka and p.napaka != zadnja:
+            print("Glasovni ukazi:", p.napaka, flush=True)
+        zadnja = p.napaka
 
 
 async def send_remotes(obj):
@@ -278,9 +409,27 @@ async def remote_handler(ws, *_):
                 print("Daljinec povezan:", ip, flush=True)
                 await broadcast({"remoteHello": True})
                 await ws.send(json.dumps({"ok": True, "state": cluster_state}))
+                if MER:
+                    await ws.send(json.dumps({"meril": MER.stanje()}))
             cmd, arg = obj.get("cmd"), obj.get("arg")
             if cmd is None:
                 continue                      # samo prijava / osvežitev
+            if MER and cmd in merilnik.UKAZI:  # kilometri in umeritve: obdela most sam, ne števec
+                try:
+                    ok_, kaj = MER.ukaz(cmd, arg)
+                except Exception as e:
+                    ok_, kaj = False, "napaka"
+                    print("Merilnik (ukaz):", e, flush=True)
+                print("Ukaz meritev:", cmd, "->", kaj, flush=True)
+                await ws.send(json.dumps({"meril": MER.stanje(), "res": [cmd, bool(ok_), kaj]}))
+                continue
+            if cmd == "say":                  # besedilo, ki ga je prepoznal telefon (ali vtipkano)
+                uk = glasovni_ukazi(arg) if isinstance(arg, str) and len(arg) <= 120 else []
+                for c, a in uk:
+                    await broadcast({"remote": {"cmd": c, "arg": a}})
+                print("Glasovni ukaz s telefona:", repr(arg)[:80], "->", uk, flush=True)
+                await ws.send(json.dumps({"said": [[c, a] for c, a in uk]}))
+                continue
             if cmd in REMOTE_CMDS and REMOTE_CMDS[cmd](arg):
                 await broadcast({"remote": {"cmd": cmd, "arg": arg}})
             else:
@@ -325,7 +474,7 @@ async def main():
                websockets.serve(remote_handler, "0.0.0.0", REMOTE_WS, max_size=4096):
         print("Most posluša na ws://127.0.0.1:%d" % WS_PORT, flush=True)
         print("Daljinec: http://%s  (ali http://%s)  PIN %s" % (info["url"], info["host"], info["pin"]), flush=True)
-        await asyncio.gather(serial_loop(), pi_loop())
+        await asyncio.gather(serial_loop(), pi_loop(), meril_loop(), glas_loop())
 
 
 if __name__ == "__main__":

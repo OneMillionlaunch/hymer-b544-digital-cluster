@@ -1,0 +1,2632 @@
+#!/usr/bin/env python3
+"""Hymer števec – SAMOSTOJNA APLIKACIJA (brez brskalnika), različica 0.2.
+
+Samo števec v retro podobi: hitrost, obrati, gorivo, temperatura, kilometri, lučke.
+Brez navigacije, radia, kamere in desnega pasu – za to ostane števec v brskalniku (index.html).
+
+* Podatke bere z istega mostu kot brskalnik:  ws://127.0.0.1:8765  (pi_bridge.py).
+* Slike (ozadje, številčnici, kazalci) vzame iz index.html, da je podoba ista; ob prvem zagonu
+  jih shrani v mapo app_slike/ in jih naslednjič samo prebere.
+* Lega na zaslonu: enaka kot v brskalniku (nastavitve.json: "tovis", "tovR", "tovA");
+  po želji "app_okno": [x, y, širina, višina] za točno lego polja 1240×400.
+
+Zagon:      python3 stevec_app.py                (celozaslonsko, tipka Esc ali Q = izhod)
+Preizkus:   python3 stevec_app.py --png slika.png --demo "speed=62,rpm=2.4,fuel=.7,temp=.5"
+            python3 stevec_app.py --hitrost      (izmeri čas izrisa ene slike)
+Potrebuje:  python3-pil, python3-pygame, python3-websockets (vse je v Raspberry Pi OS z namizjem)
+"""
+import base64, io, json, math, os, queue, re, shutil, subprocess, sys, threading, time
+
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+
+T_ZAGON = time.time()
+HERE = os.path.dirname(os.path.abspath(__file__))
+SKW, SKH = 1864.0, 508.0                  # mere retro podobe (enote risbe)
+STW, STH, SKTOP, SKHH = 1240.0, 400.0, 20.0, 360.0   # polje števca v brskalniku in lega podobe v njem
+WS_URL = "ws://127.0.0.1:8765"
+SPDA = [150.8, 174.7, 199.7, 228.3, 256.5, 287.5, 315.3, 341.7, 365.7, 390.3]
+RPMA = [150.3, 194.2, 244.2, 299.2, 345.3, 390.5]
+ODO_X = [(402.5, 22.5, 413.75), (430.8, 24.2, 442.9), (460.8, 24.7, 473.15),
+         (491.5, 24.0, 503.5), (521.0, 24.5, 533.25), (551.0, 24.0, 563.0)]
+LUCKE = {  # id: (x, y, š, v, barva zakritja) – kot pravokotniki SL_* v index.html
+    "poz": (87, 53, 80, 48, "#090c0e"), "dolge": (87, 107, 80, 48, "#090c0e"), "megle": (87, 161, 80, 48, "#090c0e"),
+    "smer": (87, 212, 80, 48, "#090c0e"), "utrip": (87, 261, 80, 48, "#090c0e"), "svecke": (87, 306, 80, 48, "#090c0e"),
+    "nivo": (87, 357, 80, 48, "#090c0e"), "zstek": (87, 409, 80, 48, "#090c0e"),
+    "bat": (1351, 269, 114, 52, "#110e0f"), "olje": (1502, 269, 114, 52, "#110e0f"), "temp": (1655, 269, 114, 52, "#110e0f"),
+    "gorivo": (1351, 347, 114, 52, "#110e0f"), "zavore": (1502, 347, 114, 52, "#110e0f"), "filter": (1655, 347, 114, 52, "#110e0f")}
+UTRIPA = ("smer", "utrip")
+NUMR = {"speed": (0, 250), "rpm": (0, 8), "fuel": (0, 1), "temp": (0, 1.2), "volt": (0, 20), "odo": (0, 9999999),
+        "trip": (0, 99999), "cons": (0, 60), "piTemp": (0, 120)}
+BOOLK = ("engine", "ign", "spdEst", "odoUnset", "handbrake", "reverse", "motion", "door", "step", "mains", "left", "right")
+NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oilKm": (0, 99999), "tIn": (-40, 80),
+             "tOut": (-50, 70), "tFr": (-40, 40), "gas": (0, 1), "roll": (-45, 45), "pitch": (-45, 45),
+             "oilPressure": (0, 10), "oilTemp": (-40, 180), "boost": (-1, 3), "rearDistance": (0, 500)})
+OBJR = {"gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
+        "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
+                 "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
+APPV = "A1.1"
+SERV = [("olje", "Olje in filter", 10000), ("zrak", "Zračni filter", 20000), ("gorivo", "Filter goriva", 20000), ("jermen", "Zobati jermen", 60000)]
+MEJE = {"headMax": 115, "egtMax": 650, "oilIdle": .5, "oilHi": 1.2, "voltMin": 13.2, "riseMax": .4}   # kot LIMDEF v index.html
+OPOZ = {"olje": "Tlak olja", "bat": "Polnjenje", "temp": "Temperatura motorja", "zavore": "Zavore", "filter": "Zračni filter",
+        "nivo": "Nivo hladilne tekočine", "gorivo": "Rezerva goriva"}
+MOVING_OK = {"page": ("drive", "nav"), "night": 1, "voice": 1, "sentry": 1, "side": 1, "radio": 1}
+EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PODATKE …": "WAITING FOR DATA…",
+      "NI SIGNALA GPS – HITROST JE OCENA": "NO GPS SIGNAL – SPEED IS AN ESTIMATE",
+      "KILOMETRI NISO VNESENI – vpiši jih v daljincu": "ODOMETER NOT SET – enter it in Hymer Remote",
+      "akumulator": "battery", "Zagonski": "Starter", "bivalni": "leisure", "Motor": "Engine", "izpuh": "exhaust",
+      "Pnevmatike": "Tyres", "Poraba": "Consumption", "doseg": "range", "Višina": "Altitude", "naklon": "incline",
+      "Vožnja": "Trip", "Od tankanja": "Since refuel", "DALJINEC": "HYMER REMOTE", "Olje in filter": "Oil and filter",
+      "Zračni filter": "Air filter", "Filter goriva": "Fuel filter", "Zobati jermen": "Timing belt", "čez": "in",
+      "ZAMUJEN": "OVERDUE", "Servis zabeležen": "Service logged", "Med vožnjo ni dovoljeno": "Not allowed while driving",
+      "Nočni način": "Night mode", "Ta stran v aplikaciji še ni narejena": "This page is not built in the app yet",
+      "Retro podoba": "Retro skin",
+      "NIZEK TLAK OLJA – varno ustavite in ugasnite motor": "LOW OIL PRESSURE – stop safely and switch off the engine",
+      "PREGREVANJE – varno ustavite": "OVERHEATING – stop safely", "Odprta bivalna vrata": "Habitation door open",
+      "Izvlečena stopnica": "Step extended", "Priklopljen kabel 230 V": "230 V cable connected",
+      "NIZEK NIVO HLADILNE TEKOČINE – takoj ustavite": "LOW COOLANT LEVEL – stop immediately",
+      "GLAVA MOTORJA": "CYLINDER HEAD", "zmanjšajte obremenitev": "reduce the load",
+      "VAROVALKA VENTILATORJA": "FAN FUSE", "ventilator nima napajanja": "the fan has no power",
+      "Krmilnik ventilatorjev ne odgovarja – deluje samo originalno termostikalo": "Fan controller not responding – only the original thermoswitch works",
+      "TLAK OLJA": "OIL PRESSURE", "pod mejo": "below the limit", "TEMPERATURA HITRO NARAŠČA": "TEMPERATURE RISING FAST",
+      "ALTERNATOR NE POLNI": "ALTERNATOR NOT CHARGING", "HITRO PADA TLAK – pnevmatika": "PRESSURE DROPPING FAST – tyre",
+      "Raspberry Pi se pregreva": "Raspberry Pi is overheating", "NI PODATKA": "NO DATA", "preveri tipalo": "check the sender",
+      "temperatura": "temperature", "gorivo": "fuel", "Opozorilo": "Warning",
+      "SERVIS": "SERVICE", "HLAJENJE": "COOLING", "KAMP": "CAMP", "NASTAVITVE": "SETTINGS",
+      "Motor · živi vhodi": "Engine · live inputs", "Hitrost": "Speed", "Obrati": "Revs", "Hladilna tekočina": "Coolant",
+      "Napetost / polnjenje": "Voltage / charging", "Tlak olja": "Oil pressure", "Temperatura olja": "Oil temperature",
+      "Turbo – največ ta vožnja": "Turbo – max this drive", "Bivalni del in servis": "Living area and service",
+      "Baterija": "Battery", "Voda": "Water", "Plin": "Gas", "Bočni naklon": "Side tilt", "Vzdolžni naklon": "Lengthwise tilt",
+      "Hladilnik": "Fridge", "Sistem in dogodki": "System and events", "Podatki": "Data", "ŽIVI": "LIVE", "NI PODATKOV": "NO DATA",
+      "Starost podatkov": "Data age", "Pi temperatura": "Pi temperature", "Različica": "Version", "Brez dogodkov": "No events",
+      "ZGODOVINA OPOZORIL": "WARNING HISTORY", "Temperatura in nivo": "Temperature and level",
+      "Glava motorja": "Cylinder head", "Nivo v posodi": "Level in tank", "V redu": "OK", "NIZEK!": "LOW!",
+      "Ventilatorja": "Fans", "Ventilator": "Fan", "VRTI SE": "RUNNING", "miruje": "stopped", "VKLOP": "ON", "IZKLOP": "OFF",
+      "Stanje in varnost": "State and safety", "Varovalka ventilator": "Fuse fan", "PREGORELA / ni napetosti": "BLOWN / no voltage",
+      "Čas delovanja V1 / V2": "Running time F1 / F2", "Krmilnik": "Controller", "Odziva se": "Responding",
+      "NE ODGOVARJA": "NOT RESPONDING", "Krmilnik hlajenja ni priklopljen": "Cooling controller not connected",
+      "Originalni termostikali ostaneta priklopljeni.": "The original thermoswitches stay connected.",
+      "Bivalna baterija": "Leisure battery", "Napolnjenost": "Charge", "Napetost": "Voltage", "Tok": "Current",
+      "Sončne celice": "Solar", "Polni se": "Charging", "Zdrži še": "Lasts about", "dni": "days",
+      "Voda, plin, temperature": "Water, gas, temperatures", "Čista voda": "Fresh water", "Odpadna voda": "Grey water",
+      "Zunaj": "Outside", "Znotraj": "Inside", "Libela": "Level", "Bočno": "Sideways", "Vzdolžno": "Lengthwise",
+      "razlika": "difference", "Ni tipala nagiba": "No tilt sensor", "RAVNO": "LEVEL", "Prikaz": "Display",
+      "Jezik": "Language", "Nočni način": "Night mode", "Glasovna opozorila": "Voice alerts",
+      "Varovanje ob parkiranju": "Parking guard", "Samodejni prikaz kamer": "Automatic camera view", "DA": "YES", "NE": "NO",
+      "Zaščita motorja – meje": "Engine protection – limits", "EGT opozorilo": "EGT warning",
+      "Tlak olja v prostem teku": "Oil pressure at idle", "Tlak olja nad 1200 /min": "Oil pressure above 1200 rpm",
+      "Najmanjša napetost polnjenja": "Minimum charging voltage", "Najhitrejši dvig temperature": "Fastest temperature rise",
+      "Aplikacija": "Application", "Zaslon": "Screen", "Daljinec": "Remote", "povezan": "connected", "ni povezan": "not connected",
+      "Spremembe nastavitev: v daljincu na telefonu.": "Change settings in the remote on the phone.",
+      "Nazaj na števec: v daljincu izberi Vožnja.": "Back to the cluster: choose Drive in the remote.", "slovenščina": "Slovenian",
+      "angleščina": "English", "Servis": "Service", "čez": "in", "ni zabeležen": "not recorded",
+      "Radio ustavljen": "Radio stopped", "predvaja": "playing", "ni predvajalnika (namesti mpv)": "no player (install mpv)",
+      "ni povezave s postajo": "no connection to the station",
+      "Varovanje": "Guard", "zaznano gibanje ob avtodomu": "movement detected near the motorhome",
+      "preizkus – zaznano gibanje": "test – movement detected", "telefon ni povezan (Smer)": "phone not linked (Smer)",
+      "Varovanje vklopljeno": "Guard armed",
+      "Nova različica števca": "New cluster version", "namestila se bo, ko bo avtodom parkiran": "it will install when the motorhome is parked",
+      "Nameščam različico": "Installing version",
+      "Poslušam …": "Listening…", "Glasovni ukaz": "Voice command", "Te teme v aplikaciji ni": "This theme is not in the app",
+      "Retro (glavna)": "Retro (main)", "Osrednji merilnik": "Centre gauge", "Odprti loki": "Open arcs",
+      "NAVIGACIJA": "NAVIGATION", "Ni poti": "No route", "Pot pošlji iz aplikacije Smer na telefonu.": "Send a route from the Smer app on the phone.",
+      "Prihod": "Arrival", "Radar": "Speed camera", "IZVEN POTI": "OFF ROUTE", "Cilj": "Destination", "Naprej": "Straight on",
+      "Pot iz Smeri": "Route from Smer", "Navigacija končana": "Navigation finished", "KODA ZA SMER": "CODE FOR SMER",
+      "Telefon povezan s števcem": "Phone linked to the cluster", "samo pot, brez zemljevida": "route only, no map",
+      "ni signala GPS – lega je ocena": "no GPS signal – position is estimated", "omejitev": "limit", "čez ": "in ",
+      "KAMERA": "CAMERA", "ZADAJ": "REAR", "LEVO": "LEFT", "DESNO": "RIGHT", "NI VIDEA": "NO VIDEO",
+      "NI SIGNALA – kamera izklopljena": "NO SIGNAL – camera off", "ZAMRZNJENA SLIKA – ni novih sličic": "FROZEN IMAGE – no new frames",
+      "Zadnja ovira": "Rear obstacle", "Prestava": "Gear", "Video": "Video", "slika sveža": "image live",
+      "USB zajemnik ni priklopljen ali manjka python3-opencv": "USB capture not connected or python3-opencv missing",
+      "Izguba video signala": "Video signal lost", "Vodila so približna – niso umerjena na kamero.": "Guide lines are approximate – not calibrated to the camera."}
+
+
+def tr(jezik, b):
+    return EN.get(b, b) if jezik == "en" else b
+
+
+class AppNast:
+    """Nastavitve aplikacije, ki morajo preživeti ponovni zagon (app_stanje.json)."""
+    PRIVZETO = {"night": False, "lang": "sl", "servis": {}, "sentry": False, "voice": False, "auto": True, "radioI": 0, "ckey": "", "cmdN": 0, "tema": "retroskin"}
+
+    def __init__(self, mapa=None):
+        self.pot = os.path.join(mapa or HERE, "app_stanje.json")
+        self.d = dict(self.PRIVZETO)
+        try:
+            with open(self.pot) as f:
+                o = json.load(f)
+            if isinstance(o, dict):
+                self.d.update({k: v for k, v in o.items() if k in self.PRIVZETO and type(v) is type(self.PRIVZETO[k])})
+        except (OSError, ValueError):
+            pass
+
+    def __getitem__(self, k):
+        return self.d[k]
+
+    def nastavi(self, k, v):
+        self.d[k] = v
+        try:
+            tmp = self.pot + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(self.d, f, ensure_ascii=False)
+            os.replace(tmp, self.pot)
+        except OSError as e:
+            log("Nastavitev ni bilo mogoče shraniti:", e)
+
+PISAVE = {False: ["liberation/LiberationSansNarrow-Regular.ttf", "liberation2/LiberationSansNarrow-Regular.ttf",
+                  "dejavu/DejaVuSansCondensed.ttf", "liberation/LiberationSans-Regular.ttf", "dejavu/DejaVuSans.ttf"],
+          True: ["liberation/LiberationSansNarrow-Italic.ttf", "liberation2/LiberationSansNarrow-Italic.ttf",
+                 "dejavu/DejaVuSansCondensed-Oblique.ttf", "liberation/LiberationSans-Italic.ttf", "dejavu/DejaVuSans-Oblique.ttf"]}
+
+
+def log(*a):
+    print("[%.2f s]" % (time.time() - T_ZAGON), *a, flush=True)
+
+
+def pw(arr, f):
+    f = max(0.0, min(1.0, f)) * (len(arr) - 1)
+    i = min(len(arr) - 2, int(f))
+    return arr[i] + (arr[i + 1] - arr[i]) * (f - i)
+
+
+DEC = ","                                    # decimalni znak: vejica v slovenščini, pika v angleščini
+
+
+def nastavi_jezik(jezik):
+    global DEC
+    DEC = "." if jezik == "en" else ","
+
+
+def fmt(v, d=1):
+    return ("%.*f" % (d, v)).replace(".", DEC)
+
+
+def nastavitve():
+    try:
+        with open(os.path.join(HERE, "nastavitve.json")) as f:
+            d = json.load(f)
+            return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+class Zgodovina:
+    """Zgodovina opozoril (zadnjih 50), shranjena v app_zgodovina.json."""
+
+    def __init__(self, mapa=None):
+        self.pot = os.path.join(mapa or HERE, "app_zgodovina.json")
+        try:
+            with open(self.pot) as f:
+                o = json.load(f)
+            self.v = [str(x) for x in o][:50] if isinstance(o, list) else []
+        except (OSError, ValueError):
+            self.v = []
+
+    def dodaj(self, besedilo, km, t):
+        self.v.insert(0, "%s · %d km · %s" % (time.strftime("%d. %m. %Y %H:%M", time.localtime(t)), int(km), besedilo))
+        del self.v[50:]
+        try:
+            tmp = self.pot + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(self.v, f, ensure_ascii=False)
+            os.replace(tmp, self.pot)
+        except OSError:
+            pass
+
+
+RADIO_PRIVZETO = [{"n": "Val 202", "u": "https://mp3.rtvslo.si/val202"}, {"n": "Radio Koper", "u": "https://mp3.rtvslo.si/rakp"},
+                  {"n": "Prvi", "u": "https://mp3.rtvslo.si/ra1"}]
+
+
+class Radio:
+    """Spletni radio prek mpv (ali cvlc / ffplay). Postaje: privzete kot v brskalniku ali radio.json ob aplikaciji
+    ([{"n": ime, "u": naslov}, …]). Predvajalnik teče kot ločen program, zato števca ne more ustaviti."""
+    UKAZI = (("mpv", ["--no-video", "--really-quiet", "--no-terminal", "--force-media-title=hymer-radio"]), ("cvlc", ["--no-video", "--quiet"]),
+             ("ffplay", ["-nodisp", "-loglevel", "quiet"]))
+
+    def __init__(self, mapa=None, i=0):
+        self.postaje = list(RADIO_PRIVZETO)
+        try:
+            with open(os.path.join(mapa or HERE, "radio.json")) as f:
+                o = json.load(f)
+            p = [{"n": str(x["n"])[:40], "u": x["u"]} for x in o if isinstance(x, dict) and x.get("n") and re.match(r"https?://", str(x.get("u", "")))]
+            if p:
+                self.postaje = p[:100]
+        except (OSError, ValueError, TypeError, KeyError):
+            pass
+        self.i = i % len(self.postaje) if isinstance(i, int) else 0
+        self.on, self.p, self.od, self.napaka = False, None, 0.0, ""
+        self.zazeni = self._zazeni
+
+    def _zazeni(self, naslov):
+        for prog, arg in self.UKAZI:
+            pot = shutil.which(prog)
+            if pot:
+                return subprocess.Popen([pot] + arg + [naslov], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return None
+
+    def ustavi(self):
+        p, self.p = self.p, None
+        if p is not None and p.poll() is None:
+            try:
+                p.terminate()
+                p.wait(timeout=1.5)
+            except Exception:
+                try:
+                    p.kill()
+                except Exception:
+                    pass
+
+    def predvajaj(self, on, t=None):
+        self.ustavi()
+        self.on, self.napaka, self.od = bool(on), "", time.time() if t is None else t
+        if on:
+            try:
+                self.p = self.zazeni(self.postaje[self.i]["u"])
+            except OSError:
+                self.p = None
+            if self.p is None:
+                self.on, self.napaka = False, "ni predvajalnika (namesti mpv)"
+        return self.on
+
+    def izberi(self, i, t=None):
+        self.i = i % len(self.postaje)
+        return self.predvajaj(True, t)
+
+    def naslednja(self, t=None):
+        self.i = (self.i + 1) % len(self.postaje)
+        if self.on:
+            self.predvajaj(True, t)
+
+    def preveri(self, t):
+        """Če se je predvajalnik sam končal (ni povezave), poskusi znova čez 15 s."""
+        if self.on and self.p is not None and self.p.poll() is not None:
+            self.p, self.napaka, self.od = None, "ni povezave s postajo", t
+        elif self.on and self.p is None and t - self.od > 15:
+            self.predvajaj(True, t)
+            self.napaka = self.napaka or ""
+
+    def ime(self):
+        return self.postaje[self.i]["n"]
+
+
+def _rad(x):
+    return x * math.pi / 180
+
+
+def razdalja_m(a, b):
+    q = math.sin(_rad(b[0] - a[0]) / 2) ** 2 + math.cos(_rad(a[0])) * math.cos(_rad(b[0])) * math.sin(_rad(b[1] - a[1]) / 2) ** 2
+    return 12742000 * math.asin(math.sqrt(min(1.0, q)))
+
+
+def smer_stopinje(a, b):
+    y = math.sin(_rad(b[1] - a[1])) * math.cos(_rad(b[0]))
+    x = math.cos(_rad(a[0])) * math.sin(_rad(b[0])) - math.sin(_rad(a[0])) * math.cos(_rad(b[0])) * math.cos(_rad(b[1] - a[1]))
+    return (math.degrees(math.atan2(y, x)) + 360) % 360
+
+
+class Navigacija:
+    """Vodenje po poti iz aplikacije Smer (enaka računica kot rnLoad / rnLocate / rnStep v index.html).
+    Aplikacija NE riše zemljevida – pokaže pot kot črto, naslednji zavoj, razdaljo, prihod, omejitev in radarje."""
+
+    def __init__(self):
+        self.pot, self.t, self.v = None, 0, 0
+        self.rs, self.hdg, self.lega, self.odmik = 0.0, 0.0, None, 0.0
+        self.lim, self.cams = [], []
+        self.z = threading.Lock()
+
+    @staticmethod
+    def _veljavna(j):
+        c = j.get("coords")
+        if not isinstance(c, list) or not 2 <= len(c) <= 8000:
+            return False
+        st = lambda v: not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v)
+        return all(isinstance(p, list) and len(p) >= 2 and st(p[0]) and st(p[1]) and -90 <= p[0] <= 90 and -180 <= p[1] <= 180 for p in c)
+
+    def nalozi(self, j):
+        if not isinstance(j, dict) or not self._veljavna(j):
+            return False
+        c = [(float(p[0]), float(p[1])) for p in j["coords"]]
+        cum = j.get("cum")
+        if not (isinstance(cum, list) and len(cum) == len(c) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in cum)
+                and all(cum[i] <= cum[i + 1] for i in range(len(cum) - 1))):
+            cum = [0.0]
+            for i in range(1, len(c)):
+                cum.append(cum[-1] + razdalja_m(c[i - 1], c[i]))
+        koraki = []
+        for k in j.get("steps") or []:
+            if isinstance(k, dict) and isinstance(k.get("at"), (int, float)) and not isinstance(k.get("at"), bool):
+                koraki.append({"at": float(k["at"]), "t": str(k.get("t", "")), "m": str(k.get("m", "")), "txt": str(k.get("txt", ""))[:90]})
+        with self.z:
+            self.pot = {"coords": c, "cum": [float(x) for x in cum], "steps": sorted(koraki, key=lambda k: k["at"]),
+                        "name": str(j.get("name", ""))[:120], "duration": float(j["duration"]) if isinstance(j.get("duration"), (int, float)) else 0.0}
+            self.t, self.rs, self.lega, self.odmik = j.get("t", 0), 0.0, c[0], 0.0
+            self.hdg = smer_stopinje(c[0], self._na(30.0))
+            self.lim, self.cams = [], []
+        self.dodatki(j)
+        return True
+
+    def dodatki(self, j):
+        st = lambda v: not isinstance(v, bool) and isinstance(v, (int, float))
+        with self.z:
+            if isinstance(j.get("lim"), list):
+                self.lim = [x for x in j["lim"] if isinstance(x, list) and len(x) >= 3 and all(st(v) for v in x[:3])][:4000]
+            if isinstance(j.get("cams"), list):
+                self.cams = [x for x in j["cams"] if isinstance(x, list) and x and st(x[0])][:800]
+
+    def ustavi(self):
+        with self.z:
+            imel, self.pot = self.pot is not None, None
+        return imel
+
+    def _na(self, d):
+        c, cu = self.pot["coords"], self.pot["cum"]
+        lo, hi = 0, len(cu) - 1
+        d = max(0.0, min(cu[hi], d))
+        while hi - lo > 1:
+            m = (lo + hi) >> 1
+            if cu[m] <= d:
+                lo = m
+            else:
+                hi = m
+        f = (d - cu[lo]) / (cu[hi] - cu[lo]) if cu[hi] > cu[lo] else 0.0
+        return (c[lo][0] + (c[hi][0] - c[lo][0]) * f, c[lo][1] + (c[hi][1] - c[lo][1]) * f)
+
+    def _poisci(self, p):
+        c, cu = self.pot["coords"], self.pot["cum"]
+        k = math.cos(_rad(p[0]))
+        naj, bd = 1e12, self.rs
+        i0 = 0
+        while i0 < len(cu) - 1 and cu[i0 + 1] < self.rs - 300:
+            i0 += 1
+        i = i0
+        while i < len(c) - 1 and cu[i] < self.rs + 1500:
+            ax, ay, bx, by, px, py = c[i][1] * k, c[i][0], c[i + 1][1] * k, c[i + 1][0], p[1] * k, p[0]
+            dx, dy = bx - ax, by - ay
+            L2 = dx * dx + dy * dy
+            f = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / L2)) if L2 else 0.0
+            q = (ay + dy * f, (ax + dx * f) / k if k else p[1])
+            dd = razdalja_m(p, q)
+            if dd < naj:
+                naj, bd = dd, cu[i] + (cu[i + 1] - cu[i]) * f
+            i += 1
+        return bd, naj
+
+    def korak(self, dt, gps, hitrost):
+        """gps: {"lat","lon"[,"hdg"]} ali None (ni svežega signala – lega se oceni iz hitrosti)."""
+        with self.z:
+            if not self.pot:
+                if gps:
+                    self.lega = (gps["lat"], gps["lon"])
+                    if "hdg" in gps:
+                        self.hdg = gps["hdg"]
+                return
+            dolz = self.pot["cum"][-1]
+            if gps:
+                self.rs, self.odmik = self._poisci((gps["lat"], gps["lon"]))
+                self.lega = (gps["lat"], gps["lon"])
+                if "hdg" in gps:
+                    self.hdg = gps["hdg"]
+            else:
+                self.rs = min(dolz, self.rs + max(0.0, hitrost) / 3.6 * dt)
+                self.lega, self.odmik = self._na(self.rs), 0.0
+                d = (smer_stopinje(self.lega, self._na(self.rs + 25)) - self.hdg + 540) % 360 - 180
+                self.hdg = (self.hdg + d * min(1.0, dt * 2.5) + 360) % 360
+
+    def podatki(self, t, hitrost, ima_gps, T=lambda b: b):
+        """Vse za stran NAVIGACIJA. Razdalje so zaokrožene, da se slika ne riše po nepotrebnem."""
+        with self.z:
+            if not self.pot:
+                return {"pot": False, "hdg": round(self.hdg), "lega": self.lega}
+            P, rs = self.pot, self.rs
+            dolz = P["cum"][-1]
+            nasl = next((k for k in P["steps"] if k["at"] > rs + 8 and k["t"] != "depart"), None)
+            out = {"pot": True, "ime": P["name"], "izven": self.odmik > 80, "ocena": not ima_gps}
+            dm = lambda m: (fmt(m / 1000) + " km") if m >= 1000 else ("%d m" % (round(m / 10) * 10))
+            if nasl:
+                m = nasl["m"]
+                out["puscica"] = "cilj" if nasl["t"] == "arrive" else "levo" if "left" in m else "desno" if "right" in m else "naprej"
+                out["do"], out["ulica"] = dm(nasl["at"] - rs), nasl["txt"]
+            else:
+                out["puscica"], out["do"], out["ulica"] = "cilj", dm(max(0.0, dolz - rs)), T("Cilj")
+            ost = max(0.0, dolz - rs)
+            sek = ost / dolz * P["duration"] if P["duration"] and dolz else ost / 13
+            out["prihod"] = time.strftime("%H:%M", time.localtime(int((t + sek) / 60) * 60))
+            out["ostanek"] = fmt(ost / 1000) + " km"
+            naj = None
+            for x in self.lim:
+                if x[0] <= rs <= x[1] and (naj is None or (x[3] if len(x) > 3 else 0) > (naj[3] if len(naj) > 3 else 0)):
+                    naj = x
+            out["omejitev"] = int(naj[2]) if naj else None
+            rad = min((x for x in self.cams if -30 < x[0] - rs < 700), key=lambda x: x[0] - rs, default=None)
+            out["radar"] = (max(0, int((rad[0] - rs) / 50) * 50), rad[1] if len(rad) > 1 and isinstance(rad[1], (int, float)) else None) if rad else None
+            # pot kot črta: točke v metrih glede na vozilo, smer vožnje je gor
+            pogled = 300.0 if hitrost < 35 else 500.0 if hitrost < 70 else 800.0
+            c, cu = P["coords"], P["cum"]
+            h = _rad(self.hdg)
+            k = math.cos(_rad(self.lega[0]))
+            tocke = []
+            a, b = rs - pogled * .3, rs + pogled * 1.3
+            for i in range(len(c)):
+                if cu[i] < a - 60:
+                    continue
+                if cu[i] > b + 60:
+                    break
+                x, y = (c[i][1] - self.lega[1]) * k * 111320.0, (c[i][0] - self.lega[0]) * 110540.0
+                tocke.append((int(round(x * math.cos(h) - y * math.sin(h))), int(round(x * math.sin(h) + y * math.cos(h)))))
+            out["crta"], out["pogled"] = tocke, pogled
+            return out
+
+
+class Smer:
+    """Povezava s strežnikom Smer: seznanitev telefona s kodo, pot za navigacijo, ukazi s telefona, stanje števca.
+    Teče v svoji niti; če interneta ni, števec dela naprej brez nje."""
+
+    def __init__(self, naslov, stanje):
+        self.naslov, self.s = str(naslov or "").rstrip("/"), stanje
+        self.koda = "%06d" % (int.from_bytes(os.urandom(4), "big") % 900000 + 100000)
+        self.t_pot = self.t_ukazi = self.t_par = self.t_stanje = 0.0
+
+    def http(self, pot, telo=None, cas=8):
+        import urllib.request
+        z = urllib.request.Request(self.naslov + pot, data=None if telo is None else json.dumps(telo).encode(),
+                                   headers={"Content-Type": "application/json"}, method="GET" if telo is None else "POST")
+        try:
+            with urllib.request.urlopen(z, timeout=cas) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except Exception as e:
+            koda = getattr(e, "code", None)
+            if koda == 403:
+                return {"_403": True}
+            raise
+
+    def _pot(self, t):
+        N = self.s.nav
+        j = self.http("/cluster?t=%d" % (N.v or 0))
+        if not isinstance(j, dict) or j.get("same") or not j.get("t"):
+            return
+        if j.get("stop"):
+            N.v = N.t = j["t"]
+            if N.ustavi():
+                self.s.dogodek_nav(False, "", t)
+            return
+        if not j.get("coords") or time.time() * 1000 - j["t"] > 6 * 3600e3:
+            N.v = j.get("u") or j["t"]
+            return
+        if N.pot and j["t"] == N.t:
+            N.dodatki(j)
+        elif N.nalozi(j):
+            self.s.dogodek_nav(True, N.pot["name"], t)
+        N.v = j.get("u") or j["t"]
+
+    def _seznani(self, t):
+        j = self.http("/cluster/pair/wait", {"code": self.koda})
+        if isinstance(j, dict) and isinstance(j.get("key"), str) and 10 <= len(j["key"]) <= 200:
+            self.s.nast.nastavi("ckey", j["key"])
+            self.s.dogodek_seznanitve(t)
+
+    def _ukazi(self, t):
+        n = self.s.nast
+        j = self.http("/cluster/cmd/poll", {"k": n["ckey"], "after": n["cmdN"]})
+        if not isinstance(j, dict):
+            return
+        if j.get("_403"):
+            n.nastavi("ckey", "")                     # ključ ne velja več: znova pokaži kodo
+            return
+        zadnji = n["cmdN"]
+        if isinstance(j.get("last"), int) and j["last"] < zadnji:
+            zadnji = j["last"]
+        nekaj = False
+        for c in j.get("list") or []:
+            if not isinstance(c, dict) or not isinstance(c.get("n"), int) or c["n"] <= zadnji:
+                continue
+            zadnji = c["n"]
+            if time.time() * 1000 - (c.get("t") or 0) < 120000 and isinstance(c.get("cmd"), str):
+                with self.s.z:
+                    self.s.ukazi.append((c["cmd"], c.get("arg")))
+                nekaj = True
+        if zadnji != n["cmdN"]:
+            n.nastavi("cmdN", zadnji)
+        if nekaj:
+            self.t_stanje = 0.0
+
+    def _stanje(self, t):
+        d = self.s.za_daljinec(t)
+        self.http("/cluster/state", dict({k: d[k] for k in ("theme", "page", "sentry", "voice", "auto", "night", "ver", "speed", "demo", "moving", "lang", "side")},
+                                         radio={"on": d["radio"]["on"], "i": d["radio"]["i"], "list": d["radio"]["list"][:20]}, k=self.s.nast["ckey"]))
+
+    def tik(self, t):
+        if not self.naslov:
+            return
+        kljuc = self.s.nast["ckey"]
+        self.s.koda_smer = "" if kljuc else self.koda
+        for ime, razmik, delo, pogoj in (("t_pot", 5, self._pot, True), ("t_par", 5, self._seznani, not kljuc),
+                                         ("t_ukazi", 2, self._ukazi, bool(kljuc)), ("t_stanje", 15, self._stanje, bool(kljuc))):
+            if pogoj and t - getattr(self, ime) >= razmik:
+                setattr(self, ime, t)
+                try:
+                    delo(t)
+                except Exception:
+                    pass                                # ni interneta – poskusi naslednjič
+
+
+class Kamera:
+    """Slika z USB zajemnika (izhod kamere ali enote 360°) prek OpenCV. Bere v svoji niti in samo, ko je stran kamere odprta.
+    Zdravje kot v brskalniku: brez naprave NI VIDEA, brez novih sličic 2 s ZAMRZNJENA SLIKA, ponovni poskus vsakih 5 s."""
+
+    def __init__(self, naprava=0):
+        self.naprava = naprava
+        self.z = threading.Lock()
+        self.slika, self.n, self.t_slike, self.napaka = None, 0, 0.0, "NI VIDEA"
+        self.zeli, self.t_poskus, self.vir, self._nit = False, -1e9, None, None
+        self.odpri, self.nit = self._odpri, True          # nit=False: brez lastne niti (preizkusi)
+
+    def _odpri(self):
+        import cv2
+        v = cv2.VideoCapture(self.naprava)
+        if not v.isOpened():
+            v.release()
+            return None
+        return v
+
+    def vklopi(self, on):
+        self.zeli = bool(on)
+        if on and self.nit and (self._nit is None or not self._nit.is_alive()):
+            self._nit = threading.Thread(target=self._tek, daemon=True)
+            self._nit.start()
+
+    def _tek(self):
+        while self.zeli:
+            self.korak(time.time())
+        self.zapri()
+
+    def zapri(self):
+        v, self.vir = self.vir, None
+        if v is not None:
+            try:
+                v.release()
+            except Exception:
+                pass
+
+    def korak(self, t):
+        """En korak branja (v niti ali iz preizkusa)."""
+        if self.vir is None:
+            if t - self.t_poskus < 5:
+                time.sleep(.05)
+                return
+            self.t_poskus = t
+            try:
+                self.vir = self.odpri()
+            except Exception:
+                self.vir = None
+            if self.vir is None:
+                with self.z:
+                    self.napaka = "NI VIDEA"
+                return
+        try:
+            ok, sl = self.vir.read()
+        except Exception:
+            ok, sl = False, None
+        if ok and sl is not None:
+            with self.z:
+                self.slika, self.n, self.t_slike, self.napaka = sl, self.n + 1, t, ""
+        else:
+            self.zapri()
+            self.t_poskus = t
+            with self.z:
+                self.napaka = "NI SIGNALA – kamera izklopljena"
+
+    def stanje(self, t):
+        """(sličica BGR ali None, zaporedna številka, napaka)."""
+        with self.z:
+            nap = self.napaka
+            if not nap and t - self.t_slike > 2:
+                nap = "ZAMRZNJENA SLIKA – ni novih sličic"
+            return (self.slika if nap != "NI VIDEA" else None), self.n, nap
+
+
+class Posodobitev:
+    """Samodejna posodobitev prek strežnika Smer, po zgledu pi_loader.py.
+    * index.html (podoba): /cluster/ver + /cluster/app – enako kot nalagalnik za brskalnik.
+    * stevec_app.py: /cluster/appver + /cluster/apppy. Če strežnik teh naslovov še nima, se nič ne zgodi.
+    Nova datoteka se pred zamenjavo preveri (prevod + poskusni izris v sliko), stara ostane kot *.prejsnja.
+    Aplikacija se z novo različico zažene šele, ko avtodom stoji vsaj 30 s."""
+    VSAKIH = 300.0
+
+    def __init__(self, smer, mapa=None, index=None):
+        self.smer = str(smer or "").rstrip("/")
+        self.mapa = mapa or HERE
+        self.index = index
+        self.py = os.path.join(self.mapa, "stevec_app.py")
+        self.nova, self.pripravljena, self.zadnjic = "", "", 0.0
+        self.preizkus = self._preizkus
+
+    def prenesi(self, pot, cas=120):
+        import urllib.request
+        with urllib.request.urlopen(self.smer + pot, timeout=cas) as r:
+            return r.read()
+
+    @staticmethod
+    def _zamenjaj(cilj, vsebina):
+        tmp = cilj + ".new"
+        with open(tmp, "wb") as f:
+            f.write(vsebina)
+            f.flush()
+            os.fsync(f.fileno())
+        if os.path.exists(cilj):
+            os.replace(cilj, cilj + ".prejsnja")
+        os.replace(tmp, cilj)
+
+    def _preizkus(self, pot):
+        """Novo aplikacijo zažene v poskusnem načinu; mora narisati sliko brez napake."""
+        slika = pot + ".png"
+        try:
+            r = subprocess.run([sys.executable, pot, "--png", slika], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+            return r.returncode == 0 and os.path.getsize(slika) > 1000
+        except (OSError, subprocess.SubprocessError):
+            return False
+        finally:
+            try:
+                os.remove(slika)
+            except OSError:
+                pass
+
+    def _podoba(self):
+        if not self.index:
+            return
+        try:
+            with open(self.index, "rb") as f:
+                m = re.search(rb"const APPV='([0-9.]+)'", f.read())
+            imam = m.group(1).decode() if m else ""
+        except OSError:
+            imam = ""
+        ver = json.loads(self.prenesi("/cluster/ver", 8)).get("ver", "")
+        if not ver or ver == imam:
+            return
+        html = self.prenesi("/cluster/app")
+        m = re.search(rb"const APPV='([0-9.]+)'", html)
+        if b"<html" not in html[:3000].lower() or len(html) < 50000 or not m or m.group(1).decode() != ver or b'<svg id="skinBack"' not in html:
+            raise ValueError("prenesena podoba ni veljavna ali ni celotna")
+        self._zamenjaj(self.index, html)
+        log("Prenesena podoba", ver)
+        self.pripravljena = self.pripravljena or "podoba " + ver
+
+    def _aplikacija(self):
+        try:
+            ver = json.loads(self.prenesi("/cluster/appver", 8)).get("ver", "")
+        except Exception:
+            return                                         # strežnik aplikacije še ne ponuja
+        if not re.fullmatch(r"A[0-9.]+", str(ver)) or ver == APPV or ver == self.pripravljena:
+            return
+        self.nova = ver
+        koda = self.prenesi("/cluster/apppy")
+        m = re.search(rb'^APPV = "(A[0-9.]+)"', koda, re.M)
+        if len(koda) < 20000 or not m or m.group(1).decode() != ver:
+            raise ValueError("prenesena aplikacija ni veljavna ali ni celotna")
+        poskus = os.path.join(self.mapa, "stevec_app_nova.py")
+        with open(poskus, "wb") as f:
+            f.write(koda)
+        try:
+            compile(koda, poskus, "exec")
+            if not self.preizkus(poskus):
+                raise ValueError("nova aplikacija ne prestane poskusnega izrisa")
+        finally:
+            try:
+                os.remove(poskus)
+            except OSError:
+                pass
+        self._zamenjaj(self.py, koda)
+        log("Pripravljena aplikacija", ver)
+        self.pripravljena = ver
+
+    def preveri(self, t):
+        """Kliče se iz ozadja. Vrne True, ko je nova različica pripravljena za ponovni zagon."""
+        if not self.smer or t - self.zadnjic < self.VSAKIH:
+            return bool(self.pripravljena)
+        self.zadnjic = t
+        for delo in (self._podoba, self._aplikacija):
+            try:
+                delo()
+            except Exception as e:
+                log("Posodobitev ni uspela, ostanem na stari:", e)
+        return bool(self.pripravljena)
+
+
+def poslji_obvestilo(naslov, kljuc, besedilo):
+    """Obvestilo na telefon prek storitve Smer (enak klic kot v brskalniku: POST /sentry). Teče v ozadju."""
+    if not (naslov and kljuc):
+        return False
+
+    def delo():
+        try:
+            import urllib.request
+            zahteva = urllib.request.Request(naslov.rstrip("/") + "/sentry", data=json.dumps({"msg": besedilo, "k": kljuc}).encode(),
+                                             headers={"Content-Type": "application/json"}, method="POST")
+            urllib.request.urlopen(zahteva, timeout=8).read()
+        except Exception as e:
+            log("Obvestila ni bilo mogoče poslati:", e)
+    threading.Thread(target=delo, daemon=True).start()
+    return True
+
+
+_GOVOR = None
+
+
+def povej_glasno(besedilo, jezik="sl"):
+    """Glasovno opozorilo prek espeak-ng (če je nameščen). Ne čaka na konec in nikoli ne ustavi števca."""
+    global _GOVOR
+    prog = shutil.which("espeak-ng") or shutil.which("espeak")
+    if not prog or not besedilo:
+        return False
+    try:
+        if _GOVOR is not None and _GOVOR.poll() is None:
+            _GOVOR.terminate()
+        _GOVOR = subprocess.Popen([prog, "-v", "sl" if jezik == "sl" else "en-gb", "-s", "150", besedilo[:300]],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except OSError:
+        return False
+
+
+# ---------------- slike iz index.html ----------------
+def najdi_index():
+    for p in (os.path.join(HERE, "index.html"), os.path.join(HERE, "..", "dashboard", "index.html")):
+        if os.path.exists(p):
+            return p
+    raise SystemExit("Ne najdem index.html (mora biti v isti mapi kot stevec_app.py)")
+
+
+def slike():
+    """Vrne slovar slik podobe. Iz index.html jih izlušči samo, če se je datoteka spremenila."""
+    src = najdi_index()
+    st = os.stat(src)
+    znak = "%d-%d" % (st.st_size, int(st.st_mtime))
+    mapa = os.path.join(HERE, "app_slike")
+    imena = ("ozadje", "hitrost", "kazalec", "pokrov", "obrati", "kazalec_mali")
+    try:
+        if open(os.path.join(mapa, "znak.txt")).read() == znak:
+            return {n: Image.open(os.path.join(mapa, n + ".png")).copy() for n in imena}
+    except (OSError, ValueError):
+        pass
+    log("Berem slike iz", src)
+    s = open(src, encoding="utf-8").read()
+    a = s.index('<svg id="skinBack"')
+    b = s.index('<div id="digi">', a)
+    najdene = [Image.open(io.BytesIO(base64.b64decode(m.group(1)))) for m in
+               re.finditer(r'data:image/\w+;base64,([A-Za-z0-9+/=]+)', s[a:b])]
+    if len(najdene) < 11:
+        raise SystemExit("V index.html ni pričakovanih slik retro podobe")
+    out = {"ozadje": najdene[0].convert("RGB"), "hitrost": najdene[2].convert("RGBA"), "kazalec": najdene[3].convert("RGBA"),
+           "pokrov": najdene[4].convert("RGBA"), "obrati": najdene[5].convert("RGBA"), "kazalec_mali": najdene[8].convert("RGBA")}
+    try:
+        os.makedirs(mapa, exist_ok=True)
+        for n, im in out.items():
+            im.save(os.path.join(mapa, n + ".png"))
+        open(os.path.join(mapa, "znak.txt"), "w").write(znak)
+    except OSError as e:
+        log("Slik ni bilo mogoče shraniti (naslednji zagon bo počasnejši):", e)
+    return out
+
+
+PISAVE_S = {False: ["liberation/LiberationSans-Regular.ttf", "liberation2/LiberationSans-Regular.ttf", "dejavu/DejaVuSans.ttf"],
+            True: ["liberation/LiberationSans-Bold.ttf", "liberation2/LiberationSans-Bold.ttf", "dejavu/DejaVuSans-Bold.ttf"]}
+
+
+def pisava_s(vel, krepka=False, lezeca=False):
+    """Običajna (ne ozka) pisava – takšna, kot jo za napise tem uporabi brskalnik."""
+    for koren in ("/usr/share/fonts/truetype/", "/usr/share/fonts/"):
+        for p in ([x.replace("-Regular", "-Italic").replace("DejaVuSans.ttf", "DejaVuSans-Oblique.ttf") for x in PISAVE_S[False]] if lezeca and not krepka else PISAVE_S[bool(krepka)]):
+            try:
+                return ImageFont.truetype(koren + p, max(6, int(round(vel))))
+            except OSError:
+                continue
+    return pisava(vel)
+
+
+def pisava(vel, lezeca=False):
+    for koren in ("/usr/share/fonts/truetype/", "/usr/share/fonts/"):
+        for p in PISAVE[lezeca]:
+            try:
+                return ImageFont.truetype(koren + p, max(6, int(round(vel))))
+            except OSError:
+                continue
+    return ImageFont.load_default()
+
+
+# ---------------- lega na zaslonu ----------------
+def polje(zw, zh, n):
+    """Lega polja števca 1240×400 na zaslonu (x, y, š, v) – enako pravilo kot fit() v index.html."""
+    o = n.get("app_okno")
+    if isinstance(o, list) and len(o) == 4 and all(isinstance(v, (int, float)) for v in o):
+        return tuple(float(v) for v in o)
+    if n.get("tovis"):
+        k = zw / 377.0
+        R = float(n.get("tovR") or 368) * zw / 1920.0
+        A = float(n.get("tovA") or 1)
+        w = 290 * k * A
+        h = min(R, 85 * R / 103)
+        return 0.0, (R - h) / 2, w, h
+    w = float(zw)
+    h = min(float(zh), w * STH / STW)
+    return 0.0, (zh - h) / 2, w, h
+
+
+class Risar:
+    """Sestavi sliko števca s PIL. Nespremenljivi del nariše enkrat, vsako sliko doda kazalce, lučke in napise."""
+
+    def __init__(self, zw, zh, n=None, svetlost=1.0):
+        n = n or {}
+        self.svetlost = svetlost
+        px, py, pw_, ph = polje(zw, zh, n)
+        self.zw, self.zh = int(zw), int(zh)
+        self.x0, self.y0 = int(round(px)), int(round(py + SKTOP * ph / STH))
+        self.w, self.h = max(64, int(round(pw_))), max(32, int(round(ph * SKHH / STH)))
+        self.sx, self.sy = self.w / SKW, self.h / SKH
+        self.razteg = self.sy / self.sx
+        S = slike()
+        sx, sy = self.sx, self.sy
+        R = lambda x, y, w, h: (int(round(x * sx)), int(round(y * sy)), int(round((x + w) * sx)), int(round((y + h) * sy)))
+        # --- ozadje z zaobljenim izrezom ---
+        oz = S["ozadje"].resize((self.w, self.h), Image.LANCZOS)
+        maska = Image.new("L", (self.w, self.h), 0)
+        ImageDraw.Draw(maska).rounded_rectangle(R(3, 3, 1848, 502), radius=int(38 * sx), fill=255)
+        bg = Image.new("RGB", (self.w, self.h), (0, 0, 0))
+        bg.paste(oz, (0, 0), maska)
+        # --- številčnici ---
+        for ime, x in (("hitrost", 251), ("obrati", 791)):
+            b = R(x, 30, 476, 476)
+            f = S[ime].resize((b[2] - b[0], b[3] - b[1]), Image.LANCZOS)
+            bg.paste(f, (b[0], b[1]), f)
+        d = ImageDraw.Draw(bg)
+        # --- okenca kilometrov (preliv kot v index.html) ---
+        for x, w, _ in ODO_X:
+            b = R(x, 361, w, 30)
+            hh = max(1, b[3] - b[1])
+            gr = Image.new("RGB", (1, hh))
+            for j in range(hh):
+                t = j / max(1, hh - 1)
+                c0, c1 = ((0x2a, 0x2a, 0x2c), (0x15, 0x15, 0x17)) if t < .5 else ((0x15, 0x15, 0x17), (0x0b, 0x0b, 0x0c))
+                u = t * 2 if t < .5 else t * 2 - 1
+                gr.putpixel((0, j), tuple(int(c0[i] + (c1[i] - c0[i]) * u) for i in range(3)))
+            gr = gr.resize((max(1, b[2] - b[0]), hh))
+            m = Image.new("L", gr.size, 0)
+            ImageDraw.Draw(m).rounded_rectangle((0, 0, gr.size[0] - 1, gr.size[1] - 1), radius=max(1, int(3 * sx)), fill=255)
+            bg.paste(gr, (b[0], b[1]), m)
+        self._zamegljen(bg, (408, 403, 166, 28), "#0e171e", 1.0)
+        for (x, y, w, h), c in (((1381, 189, 124, 27), "#071519"), ((1625, 189, 134, 27), "#081318"), ((1343, 429, 448, 28), "#0a1317")):
+            d.rectangle(R(x, y, w, h), fill=c)
+        self.bg_on = bg
+        self.bg_off = bg.copy()
+        for x, y, w, h, c in LUCKE.values():
+            self._zamegljen(self.bg_off, (x, y, w, h), c, 0.88)
+        if svetlost != 1.0:                                   # nočni način: vse temnejše (kot brightness(.55) v brskalniku)
+            self.bg_on = ImageEnhance.Brightness(self.bg_on).enhance(svetlost)
+            self.bg_off = ImageEnhance.Brightness(self.bg_off).enhance(svetlost)
+        self.lucka_okno = {k: R(v[0] - 9, v[1] - 9, v[2] + 18, v[3] + 18) for k, v in LUCKE.items()}
+        self.lucka_kos = {k: self.bg_on.crop(b) for k, b in self.lucka_okno.items()}
+        # --- kazalci (s sijem) in pokrovčki ---
+        self.k_velik = self._kazalec(S["kazalec"], -18, -34, 1.17, 4)
+        self.k_mali = self._kazalec(S["kazalec_mali"], -13, -32.5, .58, 3)
+        self.pokrov = S["pokrov"].resize((max(2, int(72 * sx)), max(2, int(72 * sy))), Image.LANCZOS)
+        self.pokrov_m = S["pokrov"].resize((max(2, int(24 * sx)), max(2, int(24 * sy))), Image.LANCZOS)
+        if svetlost != 1.0:
+            def temni(im):
+                a = im.getchannel("A")
+                im = ImageEnhance.Brightness(im.convert("RGB")).enhance(svetlost).convert("RGBA")
+                im.putalpha(a)
+                return im
+            self.k_velik, self.k_mali, self.pokrov, self.pokrov_m = (temni(x) for x in (self.k_velik, self.k_mali, self.pokrov, self.pokrov_m))
+        self.f_odo = pisava(31 * sy)
+        self.f_trip = pisava(23 * sy, True)
+        self.f_mali = pisava(25 * sy, True)
+        self.f_opomba = pisava(max(15, 30 * sy))
+        self._napisi = {}
+        self.R = R
+        self.uvod = None
+        try:
+            u = Image.open(os.path.join(HERE, "splash.png")).convert("RGB")
+            k = min(self.zw / u.size[0], self.zh / u.size[1], 1.0) if n.get("tovis") is None else min(self.w / u.size[0], 1.0)
+            self.uvod = u.resize((max(1, int(u.size[0] * k)), max(1, int(u.size[1] * k))), Image.LANCZOS)
+        except OSError:
+            pass
+
+    def _zamegljen(self, slika, r, barva, prekrivnost):
+        """Zamegljen temen pravokotnik (kot filter sblur v index.html)."""
+        b = self._okno(r, 10)
+        sloj = Image.new("L", (b[2] - b[0], b[3] - b[1]), 0)
+        x, y, w, h = r
+        ImageDraw.Draw(sloj).rounded_rectangle(((x * self.sx) - b[0], (y * self.sy) - b[1], ((x + w) * self.sx) - b[0], ((y + h) * self.sy) - b[1]),
+                                               radius=max(1, int(6 * self.sx)), fill=int(255 * prekrivnost))
+        sloj = sloj.filter(ImageFilter.GaussianBlur(2.5 * self.sx))
+        slika.paste(Image.new("RGB", sloj.size, barva), (b[0], b[1]), sloj)
+
+    def _okno(self, r, rob=0):
+        x, y, w, h = r
+        return (max(0, int((x - rob) * self.sx)), max(0, int((y - rob) * self.sy)),
+                min(self.w, int(math.ceil((x + w + rob) * self.sx))), min(self.h, int(math.ceil((y + h + rob) * self.sy))))
+
+    def _kazalec(self, im, ox, oy, merilo, sij):
+        """Kvadratna slika kazalca s središčem vrtenja na sredini, pri enakomernem merilu sx."""
+        m = merilo * self.sx
+        w, h = max(2, int(round(im.size[0] * m))), max(2, int(round(im.size[1] * m)))
+        k = im.resize((w, h), Image.LANCZOS)
+        r = int(math.ceil(math.hypot(max(abs(ox), abs(ox + im.size[0])), max(abs(oy), abs(oy + im.size[1]))) * m)) + int(4 * sij * self.sx) + 4
+        pl = Image.new("RGBA", (2 * r, 2 * r), (0, 0, 0, 0))
+        pl.paste(k, (int(round(r + ox * m)), int(round(r + oy * m))), k)
+        a = pl.getchannel("A").filter(ImageFilter.GaussianBlur(max(.6, sij * self.sx * .5))).point(lambda v: int(v * .7))
+        s = Image.new("RGBA", pl.size, (255, 138, 30, 0))
+        s.putalpha(a)
+        return Image.alpha_composite(s, pl)
+
+    def _napis(self, besedilo, f, barva):
+        kl = (besedilo, id(f), barva)
+        im = self._napisi.get(kl)
+        if im is None:
+            if self.svetlost != 1.0 and isinstance(barva, str) and len(barva) == 7:
+                barva = "#%02x%02x%02x" % tuple(int(int(barva[i:i + 2], 16) * self.svetlost) for i in (1, 3, 5))
+            if len(self._napisi) > 300:
+                self._napisi.clear()
+            b = f.getbbox(besedilo)
+            vis = f.getbbox("0Hg")
+            im = Image.new("RGBA", (max(1, b[2] - min(0, b[0]) + 2), max(1, vis[3] + 2)), (0, 0, 0, 0))
+            ImageDraw.Draw(im).text((-min(0, b[0]), 0), besedilo, font=f, fill=barva)
+            if abs(1 / self.razteg - 1) > .004:
+                im = im.resize((max(1, int(round(im.size[0] / self.razteg))), im.size[1]), Image.BILINEAR)
+            im.baseline = f.getbbox("0")[3]          # črta, na kateri stoji besedilo
+            self._napisi[kl] = im
+        return im
+
+    def _pisi(self, slika, besedilo, cx, by, f, barva):
+        """Besedilo, vodoravno usredinjeno na cx, z osnovno črto na by (enote risbe)."""
+        im = self._napis(besedilo, f, barva)
+        slika.paste(im, (int(round(cx * self.sx - im.size[0] / 2)), int(round(by * self.sy - im.baseline))), im)
+
+    def _osnova(self, st, zdaj_ms):
+        """Ozadje z lučkami in napisi. Na novo jo sestavi samo, ko se kaj od tega spremeni."""
+        utrip = int(zdaj_ms / 357) % 2 == 0
+        luci = tuple(sorted(k for k, v in st.get("lamps", {}).items()
+                            if v and k in self.lucka_kos and (k not in UTRIPA or utrip or st.get("test"))))
+        odo = ("%06d" % int(st.get("odo", 0)))[-6:]
+        poraba = st.get("cons") or 9.6
+        kl = (luci, odo, (st.get("dnevni") or "dnevni") + " " + fmt(st.get("trip", 0)) + " km", "—" if st.get("temp_ni") else "%d °C" % round(40 + st.get("temp", 0) * 100),
+              "—" if st.get("fuel_ni") else "%d km" % round(st.get("fuel", 0) * 90 / poraba * 100), st.get("info") or "", st.get("opomba") or "",
+              st.get("vrh") or "", st.get("dnevni") or "dnevni", st.get("alarm") or "")
+        if kl == getattr(self, "_osn_kl", None):
+            return self._osn, False
+        im = self.bg_off.copy()
+        for k in luci:
+            im.paste(self.lucka_kos[k], self.lucka_okno[k][:2])
+        for (x, w, cx), c in zip(ODO_X, odo):
+            self._pisi(im, c, cx, 387, self.f_odo, "#f4f4f4")
+        self._pisi(im, kl[2], 491, 425, self.f_trip, "#dcecf2")
+        self._pisi(im, kl[3], 1443, 212, self.f_mali, "#eaf7ff")
+        self._pisi(im, kl[4], 1692, 212, self.f_mali, "#eaf7ff")
+        if kl[5]:
+            self._pisi(im, kl[5], 1567, 451, self.f_trip, "#eaf7ff")
+        self._trakovi(im, kl[6], kl[9], kl[7])
+        self._osn, self._osn_kl = im, kl
+        return im, True
+
+    def _trakovi(self, im, opomba, alarm, vrh):
+        """Opomba spodaj, rdeča vrstica opozoril ali vrstica na vrhu – enako v vseh podobah."""
+        if opomba:
+            t = self._napis(opomba, self.f_opomba, "#ffb020")
+            x, y = (self.w - t.size[0]) // 2, self.h - t.size[1] - max(4, int(10 * self.sy))
+            ImageDraw.Draw(im).rounded_rectangle((x - 12, y - 5, x + t.size[0] + 12, y + t.size[1] + 5), radius=8, fill=(20, 20, 20), outline="#ffb020")
+            im.paste(t, (x, y), t)
+        if alarm:                                             # rdeča vrstica z opozorili čez vrh
+            f = self.f_opomba
+            t = self._napis(alarm, f, "#ffffff")
+            if t.size[0] > self.w - 40:                       # predolgo: manjša pisava
+                f = self.f_trip
+                t = self._napis(alarm, f, "#ffffff")
+            v = t.size[1] + max(8, int(14 * self.sy))
+            rd = tuple(int(c * self.svetlost) for c in (168, 28, 20))
+            ImageDraw.Draw(im).rectangle((0, 0, self.w, v), fill=rd)
+            im.paste(t, (max(4, (self.w - t.size[0]) // 2), (v - t.size[1]) // 2), t)
+        elif vrh:                                           # vrstica na vrhu (PIN daljinca, manjkajoč podatek)
+            t = self._napis(vrh, self.f_trip, "#ffd27a")
+            x, y = (self.w - t.size[0]) // 2, max(2, int(8 * self.sy))
+            ImageDraw.Draw(im).rounded_rectangle((x - 10, y - 3, x + t.size[0] + 10, y + t.size[1] + 3), radius=6, fill=(60, 40, 0))
+            im.paste(t, (x, y), t)
+
+    def _koti(self, st):
+        return (("v", self.k_velik, self.pokrov, 489, 268, pw(SPDA, st.get("speed", 0) / 180.0) + 7.36),
+                ("o", self.k_velik, self.pokrov, 1029, 268, pw(RPMA, st.get("rpm", 0) / 5.0) + 7.36),
+                ("t", self.k_mali, self.pokrov_m, 1439, 164, 204 + st.get("temp", 0) * 132 + 12.9),
+                ("g", self.k_mali, self.pokrov_m, 1692, 164, 204 + st.get("fuel", 0) * 132 + 12.9))
+
+    def _merilnik(self, osnova, kazalec, pokrov, cx, cy, kot):
+        """Izrez osnove okoli osi kazalca z narisanim kazalcem in pokrovčkom. Vrne (x, y, slika)."""
+        k = kazalec.rotate(-kot, resample=Image.BILINEAR)
+        if abs(self.razteg - 1) > .004:
+            k = k.resize((k.size[0], max(2, int(round(k.size[1] * self.razteg)))), Image.BILINEAR)
+        x, y = int(round(cx * self.sx - k.size[0] / 2)), int(round(cy * self.sy - k.size[1] / 2))
+        x0, y0, x1, y1 = max(0, x), max(0, y), min(self.w, x + k.size[0]), min(self.h, y + k.size[1])
+        kos = osnova.crop((x0, y0, x1, y1))
+        kos.paste(k, (x - x0, y - y0), k)
+        kos.paste(pokrov, (int(round(cx * self.sx - pokrov.size[0] / 2)) - x0, int(round(cy * self.sy - pokrov.size[1] / 2)) - y0), pokrov)
+        return x0, y0, kos
+
+    def zaplate(self, st, zdaj_ms=None):
+        """Samo deli slike, ki so se spremenili: [(x, y, slika)]. Ko kazalci mirujejo, je seznam prazen."""
+        zdaj_ms = time.time() * 1000 if zdaj_ms is None else zdaj_ms
+        osnova, nova = self._osnova(st, zdaj_ms)
+        if nova:
+            self._kot = {}
+            return [(0, 0, self.narisi(st, zdaj_ms))]
+        out = []
+        for ime, kaz, pok, cx, cy, kot in self._koti(st):
+            if abs(self._kot.get(ime, 1e9) - kot) < .04:
+                continue
+            self._kot[ime] = kot
+            out.append(self._merilnik(osnova, kaz, pok, cx, cy, kot))
+        return out
+
+    def narisi(self, st, zdaj_ms=None):
+        """Cela slika podobe. st: speed, rpm, fuel, temp, odo, trip, lamps{…}, info, opomba."""
+        zdaj_ms = time.time() * 1000 if zdaj_ms is None else zdaj_ms
+        osnova, _ = self._osnova(st, zdaj_ms)
+        im = osnova.copy()
+        self._kot = getattr(self, "_kot", {})
+        for ime, kaz, pok, cx, cy, kot in self._koti(st):
+            x, y, kos = self._merilnik(osnova, kaz, pok, cx, cy, kot)
+            im.paste(kos, (x, y))
+            self._kot[ime] = kot
+        return im
+
+    def kosi(self, st, zdaj_ms=None):
+        """Kar je treba narisati: zaplate števca ali cela stran (SERVIS, HLAJENJE, KAMP, NASTAVITVE)."""
+        p = st.get("stran")
+        prej = getattr(self, "_stran_k", None)
+        if p:
+            k = (repr({a: b for a, b in p.items() if a != "_slika"}), st.get("alarm") or "", st.get("opomba") or "")
+            if k == prej:
+                return []
+            self._stran_k = k
+            return [(0, 0, self.stran_slika(p, st.get("alarm") or "", st.get("opomba") or ""))]
+        if prej is not None:
+            self._stran_k, self._kot = None, {}
+            return [(0, 0, self.narisi(st, zdaj_ms))]
+        return self.zaplate(st, zdaj_ms)
+
+    def nav_slika(self, p, alarm="", opomba=""):
+        """Stran NAVIGACIJA: levo naslednji zavoj, v sredini pot kot črta (smer vožnje gor), desno hitrost, omejitev, prihod."""
+        sv = self.svetlost
+        B = lambda r, g, b: (int(r * sv), int(g * sv), int(b * sv))
+        w, h = self.w, self.h
+        im = Image.new("RGB", (w, h), B(8, 11, 15))
+        d = ImageDraw.Draw(im)
+        if not hasattr(self, "_fn"):
+            e = max(11.0, h / 20.0)
+            self._fn = (pisava(e * 4.6), pisava(e * 2.3), pisava(e * 1.35), pisava(e), pisava(e * .8))
+        f_h, f_v, f_s, f_n, f_m = self._fn
+        vis = lambda f: f.getbbox("Ág")[3]
+        rob = max(8, int(w * .012))
+        y0 = rob
+        if alarm:
+            t = self._napis(alarm, f_n, "#ffffff")
+            av = t.size[1] + rob
+            d.rectangle((0, 0, w, av), fill=B(168, 28, 20))
+            im.paste(t, (max(4, (w - t.size[0]) // 2), (av - t.size[1]) // 2), t)
+            y0 = av + rob // 2
+        n, bes = p["nav"], p["bes"]
+        lw, dw = int(w * .27), int(w * .25)
+        okv = B(70, 92, 104)
+        polja = ((rob, y0, lw, h - rob), (lw + rob, y0, w - dw - rob, h - rob), (w - dw, y0, w - rob, h - rob))
+        for x1, y1, x2, y2 in polja:
+            d.rounded_rectangle((x1, y1, x2, y2), radius=rob, fill=B(16, 21, 26), outline=okv)
+        oran, bela, siva = B(255, 160, 50), B(255, 255, 255), B(165, 176, 184)
+        # --- levo: naslednji zavoj ---
+        x1, y1, x2, y2 = polja[0]
+        cx = (x1 + x2) // 2
+        if n.get("pot"):
+            r = min((x2 - x1) // 3, (y2 - y1) // 5)
+            cy = y1 + rob + r
+            g = max(6, r // 4)
+            ps = n.get("puscica")
+            if ps == "cilj":
+                d.ellipse((cx - r * .55, cy - r * .55, cx + r * .55, cy + r * .55), outline=oran, width=g)
+                d.ellipse((cx - g, cy - g, cx + g, cy + g), fill=oran)
+            else:
+                z = -1 if ps == "levo" else 1
+                if ps == "naprej":
+                    d.line((cx, cy + r, cx, cy - r * .5), fill=oran, width=g)
+                    d.polygon(((cx, cy - r), (cx - g * 1.7, cy - r * .4), (cx + g * 1.7, cy - r * .4)), fill=oran)
+                else:
+                    d.line((cx - z * r * .5, cy + r, cx - z * r * .5, cy - r * .3, cx + z * r * .45, cy - r * .3), fill=oran, width=g, joint="curve")
+                    d.polygon(((cx + z * r, cy - r * .3), (cx + z * r * .4, cy - r * .3 - g * 1.7), (cx + z * r * .4, cy - r * .3 + g * 1.7)), fill=oran)
+            y = cy + r + rob
+            d.text((cx - d.textlength(n["do"], font=f_v) / 2, y), n["do"], font=f_v, fill=bela)
+            y += vis(f_v) + rob // 2
+            for vr in self._prelomi(d, n.get("ulica") or "", f_n, x2 - x1 - 2 * rob)[:3]:
+                d.text((cx - d.textlength(vr, font=f_n) / 2, y), vr, font=f_n, fill=siva)
+                y += vis(f_n) + 2
+        else:
+            d.text((cx - d.textlength(bes["nipoti"], font=f_s) / 2, y1 + (y2 - y1) // 3), bes["nipoti"], font=f_s, fill=oran)
+            y = y1 + (y2 - y1) // 3 + vis(f_s) + rob
+            for vr in self._prelomi(d, bes["poslji"], f_m, x2 - x1 - 2 * rob):
+                d.text((cx - d.textlength(vr, font=f_m) / 2, y), vr, font=f_m, fill=siva)
+                y += vis(f_m) + 2
+        # --- sredina: pot ---
+        x1, y1, x2, y2 = polja[1]
+        cx, cy = (x1 + x2) // 2, y1 + int((y2 - y1) * .78)
+        if n.get("pot") and len(n.get("crta") or []) >= 2:
+            m = (cy - y1 - rob) / n["pogled"]                     # slikovnih pik na meter
+            pik = [(cx + x * m, cy - y * m) for x, y in n["crta"]]
+            sloj = Image.new("RGB", (x2 - x1 - 4, y2 - y1 - 4), B(16, 21, 26))
+            ds = ImageDraw.Draw(sloj)
+            pk = [(x - x1 - 2, y - y1 - 2) for x, y in pik]
+            ds.line(pk, fill=B(120, 70, 20), width=max(9, int(h * .035)), joint="curve")
+            ds.line(pk, fill=oran, width=max(5, int(h * .018)), joint="curve")
+            im.paste(sloj, (x1 + 2, y1 + 2))
+            d.rounded_rectangle((x1, y1, x2, y2), radius=rob, outline=okv)
+        a = max(9, int(h * .035))
+        d.polygon(((cx, cy - a * 1.5), (cx - a, cy + a), (cx, cy + a * .5), (cx + a, cy + a)), fill=bela, outline=B(20, 20, 20))
+        d.text((x1 + rob, y1 + rob // 2), p["naslov"] + ("  ·  " + n["ime"][:40] if n.get("ime") else ""), font=f_m, fill=siva)
+        opis = bes["izven"] if n.get("izven") else bes["ocena"] if n.get("pot") and n.get("ocena") else ""
+        if opis:
+            d.text((cx - d.textlength(opis, font=f_n) / 2, y1 + rob + vis(f_m)), opis, font=f_n, fill=B(255, 90, 74) if n.get("izven") else B(255, 214, 120))
+        if opomba:
+            sir = d.textlength(opomba, font=f_n)
+            d.rounded_rectangle((cx - sir / 2 - rob, y2 - vis(f_n) - 2 * rob, cx + sir / 2 + rob, y2 - rob // 2), radius=rob // 2, fill=B(30, 30, 20))
+            d.text((cx - sir / 2, y2 - vis(f_n) - rob - rob // 2), opomba, font=f_n, fill=B(255, 214, 120))
+        elif n.get("pot"):
+            d.text((x2 - rob - d.textlength(bes["brez"], font=f_m), y1 + rob // 2), bes["brez"], font=f_m, fill=B(110, 120, 126))
+        # --- desno: hitrost, omejitev, prihod ---
+        x1, y1, x2, y2 = polja[2]
+        cx = (x1 + x2) // 2
+        hit = "—" if p["hitrost"] is None else str(p["hitrost"])
+        prek = n.get("omejitev") and p["hitrost"] is not None and p["hitrost"] > n["omejitev"] + 3
+        d.text((cx - d.textlength(hit, font=f_h) / 2, y1), hit, font=f_h, fill=B(255, 90, 74) if prek else bela)
+        y = y1 + vis(f_h) + 2
+        d.text((cx - d.textlength("km/h", font=f_m) / 2, y), "km/h", font=f_m, fill=siva)
+        y += vis(f_m) + rob
+        if n.get("omejitev"):
+            r = max(18, int(h * .075))
+            d.ellipse((x1 + rob, y, x1 + rob + 2 * r, y + 2 * r), fill=B(255, 255, 255), outline=B(215, 30, 30), width=max(4, r // 4))
+            o = str(n["omejitev"])
+            d.text((x1 + rob + r - d.textlength(o, font=f_s) / 2, y + r - vis(f_s) / 2 - 2), o, font=f_s, fill=B(10, 10, 10))
+            xt = x1 + 2 * rob + 2 * r
+        else:
+            r, xt = max(18, int(h * .075)), x1 + rob
+        if n.get("pot"):
+            d.text((xt, y), bes["prihod"] + " " + n["prihod"], font=f_s, fill=bela)
+            d.text((xt, y + vis(f_s) + 2), n["ostanek"], font=f_n, fill=siva)
+        y += 2 * r + rob
+        if n.get("radar"):
+            raz, lim = n["radar"]
+            b = "%s%s %s%d m" % (bes["radar"], " %d" % lim if lim else "", bes["cez"], raz)
+            d.rounded_rectangle((x1 + rob, y, x2 - rob, y + vis(f_n) + rob), radius=rob // 2, fill=B(168, 28, 20))
+            d.text((cx - d.textlength(b, font=f_n) / 2, y + rob // 2 - 2), b, font=f_n, fill=bela)
+            y += vis(f_n) + 2 * rob
+        d.text((x1 + rob, y2 - vis(f_n) - rob), p["gorivo"] + "  ·  " + p["temp"], font=f_n, fill=siva)
+        yy = y2 - 2 * vis(f_n) - rob - 4
+        for ime in p["lucke"][:3][::-1]:
+            if yy < y:
+                break
+            d.text((x1 + rob, yy), "● " + ime, font=f_n, fill=B(255, 90, 74))
+            yy -= vis(f_n) + 2
+        return im
+
+    def kam_slika(self, p, alarm="", opomba=""):
+        """Stran KAMERA: levo slika z zajemnika (z vodili pri vzvratni), desno hitrost, prestava, razdalja do ovire."""
+        sv = self.svetlost
+        B = lambda r, g, b: (int(r * sv), int(g * sv), int(b * sv))
+        w, h = self.w, self.h
+        im = Image.new("RGB", (w, h), B(6, 8, 10))
+        d = ImageDraw.Draw(im)
+        if not hasattr(self, "_fk"):
+            e = max(11.0, h / 20.0)
+            self._fk = (pisava(e * 3.0), pisava(e * 1.5), pisava(e), pisava(e * .8))
+        f_v, f_s, f_n, f_m = self._fk
+        vis = lambda f: f.getbbox("Ág")[3]
+        rob = max(8, int(w * .012))
+        y0 = rob
+        if alarm:
+            t = self._napis(alarm, f_n, "#ffffff")
+            av = t.size[1] + rob
+            d.rectangle((0, 0, w, av), fill=B(168, 28, 20))
+            im.paste(t, (max(4, (w - t.size[0]) // 2), (av - t.size[1]) // 2), t)
+            y0 = av + rob // 2
+        c, bes = p["cam"], p["cam"]["bes"]
+        dw = int(w * .24)
+        vx1, vy1, vx2, vy2 = rob, y0, w - dw - rob, h - rob
+        d.rectangle((vx1, vy1, vx2, vy2), fill=B(0, 0, 0), outline=B(70, 92, 104))
+        sl = p.get("_slika")
+        bx1, by1, bx2, by2 = vx1, vy1, vx2, vy2
+        if sl is not None:
+            try:
+                import cv2
+                sh, sw = sl.shape[:2]
+                k = min((vx2 - vx1) / sw, (vy2 - vy1) / sh)
+                nw, nh = max(2, int(sw * k)), max(2, int(sh * k))
+                m = cv2.resize(sl, (nw, nh), interpolation=cv2.INTER_LINEAR)
+                m = cv2.cvtColor(m, cv2.COLOR_BGR2RGB)
+                if sv < .99:
+                    m = cv2.convertScaleAbs(m, alpha=sv, beta=0)
+                bx1, by1 = vx1 + (vx2 - vx1 - nw) // 2, vy1 + (vy2 - vy1 - nh) // 2
+                bx2, by2 = bx1 + nw, by1 + nh
+                im.paste(Image.frombuffer("RGB", (nw, nh), m.tobytes(), "raw", "RGB", 0, 1), (bx1, by1))
+            except Exception:
+                sl = None
+        if sl is not None and c["zadaj"] and not c["napaka"]:
+            sw_, sh_ = bx2 - bx1, by2 - by1
+            P = lambda fx, fy: (bx1 + sw_ * fx, by1 + sh_ * fy)
+            g = max(3, int(h * .008))
+            d.line((P(.39, .40), P(.15, .94)), fill=(87, 217, 130), width=g)
+            d.line((P(.61, .40), P(.85, .94)), fill=(87, 217, 130), width=g)
+            d.line((P(.31, .58), P(.69, .58)), fill=(247, 198, 60), width=g)
+            d.line((P(.21, .82), P(.79, .82)), fill=(237, 72, 72), width=g)
+        if c["napaka"]:
+            sir = d.textlength(c["napaka"], font=f_s)
+            cx, cy = (vx1 + vx2) // 2, (vy1 + vy2) // 2
+            d.rounded_rectangle((cx - sir / 2 - rob, cy - vis(f_s), cx + sir / 2 + rob, cy + vis(f_s)), radius=rob // 2, fill=B(120, 20, 16))
+            d.text((cx - sir / 2, cy - vis(f_s) / 2 - 2), c["napaka"], font=f_s, fill=B(255, 255, 255))
+        d.text((vx1 + rob, vy1 + rob // 2), bes["naslov"] + " · " + c["pogled"], font=f_n, fill=B(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
+        x1, x2 = w - dw, w - rob
+        d.rounded_rectangle((x1, y0, x2, h - rob), radius=rob, fill=B(16, 21, 26), outline=B(70, 92, 104))
+        px, y = x1 + rob, y0 + rob // 2
+        d.text((px, y), c["hitrost"], font=f_s, fill=B(255, 255, 255))
+        y += vis(f_s) + rob
+        d.text((px, y), bes["ovira"], font=f_m, fill=B(165, 176, 184))
+        y += vis(f_m)
+        d.text((px, y), c["razdalja"], font=f_v, fill=B(255, 90, 74) if c["blizu"] else B(255, 255, 255))
+        y += vis(f_v) + rob
+        for oz, vr in ((bes["prestava"], c["prestava"]), (bes["video"], c["video"])):
+            d.text((px, y), oz, font=f_m, fill=B(165, 176, 184))
+            y += vis(f_m)
+            for vrs in self._prelomi(d, vr, f_n, x2 - x1 - 2 * rob)[:3]:
+                d.text((px, y), vrs, font=f_n, fill=B(255, 255, 255))
+                y += vis(f_n) + 2
+            y += rob // 2
+        yy = h - 2 * rob
+        for vrs in self._prelomi(d, opomba or c["pomoc"], f_m, x2 - x1 - 2 * rob)[::-1]:
+            yy -= vis(f_m) + 2
+            if yy > y:
+                d.text((px, yy), vrs, font=f_m, fill=B(255, 214, 120) if opomba else B(120, 130, 136))
+        return im
+
+    def stran_slika(self, p, alarm="", opomba=""):
+        """Cela stran s tremi karticami v velikosti podobe."""
+        if "nav" in p:
+            return self.nav_slika(p, alarm, opomba)
+        if "cam" in p:
+            return self.kam_slika(p, alarm, opomba)
+        sv = self.svetlost
+        B = lambda r, g, b: (int(r * sv), int(g * sv), int(b * sv))
+        hx = lambda c: "#%02x%02x%02x" % c
+        w, h = self.w, self.h
+        im = Image.new("RGB", (w, h), B(10, 13, 16))
+        d = ImageDraw.Draw(im)
+        if not hasattr(self, "_fs"):
+            e = max(11.0, h / 23.0)
+            self._fs = (pisava(e * 1.45), pisava(e * 1.12), pisava(e), pisava(e * .82))
+        fn, fk, fv, fm_ = self._fs
+        vis = lambda f: f.getbbox("Ág")[3]
+        rob = max(8, int(w * .012))
+        y0 = rob
+        if alarm:
+            t = self._napis(alarm, fv, "#ffffff")
+            av = t.size[1] + rob
+            d.rectangle((0, 0, w, av), fill=B(168, 28, 20))
+            im.paste(t, (max(4, (w - t.size[0]) // 2), (av - t.size[1]) // 2), t)
+            y0 = av + rob // 2
+        d.text((rob * 2, y0), p["naslov"], font=fn, fill=B(255, 173, 69))
+        if opomba:
+            d.text((w - rob * 2 - d.textlength(opomba, font=fv), y0 + vis(fn) - vis(fv)), opomba, font=fv, fill=B(255, 214, 120))
+        y0 += vis(fn) + rob
+        noga = vis(fm_) + rob
+        kart = p["kartice"]
+        kw = (w - rob * (len(kart) + 1)) // max(1, len(kart))
+        barve = {"zelena": B(63, 191, 106), "rumena": B(255, 176, 58), "rdeca": B(255, 90, 74), "modra": B(80, 170, 230)}
+        for i, (naslov, vrstice) in enumerate(kart):
+            x = rob + i * (kw + rob)
+            d.rounded_rectangle((x, y0, x + kw, h - noga - rob // 2), radius=rob, fill=B(20, 25, 30), outline=B(70, 92, 104))
+            px, y = x + rob, y0 + rob // 2
+            d.text((px, y), naslov, font=fk, fill=B(120, 214, 232))
+            y += vis(fk) + rob // 2
+            dno = h - noga - rob
+            sir = kw - 2 * rob
+            for v in vrstice:
+                if v[0] == "_crta":
+                    if y + rob * 2 > dno:
+                        break
+                    dv = max(6, int(vis(fv) * .45))
+                    d.rounded_rectangle((px, y, px + sir, y + dv), radius=dv // 2, fill=B(42, 50, 56))
+                    f = min(1.0, max(0.0, v[2]))
+                    if f > .01:
+                        d.rounded_rectangle((px, y, px + int(sir * f), y + dv), radius=dv // 2, fill=barve.get(v[3], barve["zelena"]))
+                    y += dv + 3
+                    if v[1]:
+                        d.text((px, y), v[1], font=fm_, fill=B(150, 160, 166))
+                        y += vis(fm_)
+                    y += rob // 2
+                elif v[0] == "_libela":
+                    r = min(sir // 2, max(20, (dno - y) // 2 - vis(fv) * 2))
+                    if r < 20:
+                        continue
+                    cx, cy = px + sir // 2, y + r
+                    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=B(18, 34, 28), outline=B(90, 200, 130), width=2)
+                    d.ellipse((cx - r // 4, cy - r // 4, cx + r // 4, cy + r // 4), outline=B(90, 200, 130))
+                    d.line((cx - r, cy, cx + r, cy), fill=B(50, 90, 70))
+                    d.line((cx, cy - r, cx, cy + r), fill=B(50, 90, 70))
+                    bx, by = max(-1, min(1, v[1] / 5.0)), max(-1, min(1, v[2] / 5.0))
+                    n_ = math.hypot(bx, by)
+                    if n_ > 1:
+                        bx, by = bx / n_, by / n_
+                    br = max(5, r // 6)
+                    mx, my = cx + int(bx * (r - br)), cy - int(by * (r - br))
+                    ravno = abs(v[1]) < .3 and abs(v[2]) < .3
+                    d.ellipse((mx - br, my - br, mx + br, my + br), fill=barve["zelena"] if ravno else barve["rumena"])
+                    y = cy + r + rob // 2
+                elif v[0] == "_besedilo":
+                    for vr in self._prelomi(d, v[1], fm_, sir):
+                        if y + vis(fm_) > dno:
+                            break
+                        d.text((px, y), vr, font=fm_, fill=B(170, 180, 186))
+                        y += vis(fm_) + 2
+                    y += 2
+                else:
+                    if y + vis(fv) > dno:
+                        break
+                    slabo = len(v) > 2 and v[2] == "slabo"
+                    f2 = fv
+                    if d.textlength(v[0], font=fv) + d.textlength(v[1], font=fv) + rob > sir:
+                        f2 = fm_
+                    d.text((px, y), v[0], font=f2, fill=B(190, 198, 204))
+                    d.text((px + sir - d.textlength(v[1], font=f2), y), v[1], font=f2, fill=B(255, 90, 74) if slabo else B(255, 255, 255))
+                    y += vis(fv) + max(2, rob // 4)
+                    d.line((px, y - 1, px + sir, y - 1), fill=B(34, 42, 48))
+        if p.get("noga"):
+            d.text(((w - d.textlength(p["noga"], font=fm_)) // 2, h - noga), p["noga"], font=fm_, fill=B(120, 130, 136))
+        return im
+
+    @staticmethod
+    def _prelomi(d, besedilo, f, sir):
+        out, vr = [], ""
+        for b in str(besedilo).split():
+            if vr and d.textlength(vr + " " + b, font=f) > sir:
+                out.append(vr)
+                vr = b
+            else:
+                vr = (vr + " " + b).strip()
+        return out + ([vr] if vr else [])
+
+    def uvodna(self):
+        """Napis HYMERMOBIL (splash.png) na črni podlagi v velikosti podobe."""
+        im = Image.new("RGB", (self.w, self.h), (0, 0, 0))
+        if self.uvod is not None:
+            u = self.uvod
+            if u.size[0] > self.w or u.size[1] > self.h:
+                k = min(self.w / u.size[0], self.h / u.size[1])
+                u = u.resize((max(1, int(u.size[0] * k)), max(1, int(u.size[1] * k))), Image.LANCZOS)
+            im.paste(u, ((self.w - u.size[0]) // 2, (self.h - u.size[1]) // 2))
+        return im
+
+
+# ---------------- stanje in glajenje (enako kot v index.html) ----------------
+def _m3(a, b):
+    return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+def _inv3(m):
+    (a, b, c), (d, e, f), (g, h, i) = m
+    A, B, C = e * i - f * h, -(d * i - f * g), d * h - e * g
+    det = a * A + b * B + c * C
+    return [[A / det, (c * h - b * i) / det, (b * f - c * e) / det],
+            [B / det, (a * i - c * g) / det, (c * d - a * f) / det],
+            [C / det, (b * g - a * h) / det, (a * e - b * d) / det]]
+
+
+TEME = (("retroskin", "Retro (glavna)"), ("original", "Original 1991"), ("vfd", "Retro VFD"), ("minimal", "Minimal Digital"),
+        ("center", "Osrednji merilnik"), ("arcs", "Odprti loki"))
+
+
+def mapa_teme(ime):
+    """Mapa s paketom slik teme (pi/teme/<ime>/tema.json) ali None."""
+    if not isinstance(ime, str) or not re.fullmatch(r"[a-z0-9]{1,20}", ime):
+        return None
+    m = os.path.join(HERE, "teme", ime)
+    return m if os.path.isfile(os.path.join(m, "tema.json")) else None
+
+
+class RisarTema(Risar):
+    """Podoba iz paketa slik, zajetih iz števca v brskalniku (orodja/tema_*.py): ozadje, lučke, kazalci, številke.
+    Strani (servis, kamp, navigacija …) in trakove z opozorili podeduje od Risar."""
+
+    def __init__(self, zw, zh, n=None, svetlost=1.0, mapa=None, jezik="sl"):
+        n = n or {}
+        self.svetlost = svetlost
+        with open(os.path.join(mapa, "tema.json"), encoding="utf-8") as f:
+            T = self.T = json.load(f)
+        px, py, pw_, ph = polje(zw, zh, n)
+        self.zw, self.zh = int(zw), int(zh)
+        self.x0, self.y0 = int(round(px)), int(round(py))
+        self.w, self.h = max(64, int(round(pw_))), max(32, int(round(ph)))
+        W, H = T["velikost"]
+        self.kx, self.ky = self.w / W, self.h / H
+        self.sx, self.sy, self.razteg = self.w / SKW, self.h / SKH, 1.0
+        k = self.kx
+        temni = (lambda im: im) if svetlost == 1.0 else self._temni
+        odpri = lambda ime, nacin: Image.open(os.path.join(mapa, ime)).convert(nacin)
+        mer = lambda im: im.resize((max(1, int(round(im.size[0] * self.kx))), max(1, int(round(im.size[1] * self.ky)))), Image.LANCZOS)
+        ozadje = "ozadje_en.png" if jezik == "en" and os.path.isfile(os.path.join(mapa, "ozadje_en.png")) else "ozadje.png"   # napisi v sliki
+        self.bg = temni(odpri(ozadje, "RGB").resize((self.w, self.h), Image.LANCZOS))
+        self.lucka_kos = {}
+        for ime, (x, y) in T.get("lucke", {}).items():
+            self.lucka_kos[ime] = (int(round(x * self.kx)), int(round(y * self.ky)), temni(mer(odpri("l_%s.png" % ime, "RGBA"))))
+        self.odo = None
+        if T.get("odo"):
+            cw, ch = T["odo"]["celica"]
+            at = odpri("odo.png", "RGB")
+            self.odo = [[temni(mer(at.crop((d * cw, i * ch, d * cw + o[2], i * ch + o[3])))) for d in range(10)] for i, o in enumerate(T["odo"]["okna"])]
+            self.odo_xy = [(int(round(o[0] * self.kx)), int(round(o[1] * self.ky))) for o in T["odo"]["okna"]]
+        sl = {}
+        self.kaz = []
+        for z in T.get("kazalci", []):
+            if z["slika"] not in sl:
+                sl[z["slika"]] = temni(mer(odpri(z["slika"], "RGBA")))
+            im = sl[z["slika"]]
+            px_, py_ = z["os_slike"][0] * self.kx, z["os_slike"][1] * self.ky
+            cx, cy = z["os"][0] * self.kx, z["os"][1] * self.ky
+            r = max(math.hypot(a - px_, b - py_) for a in (0, im.size[0]) for b in (0, im.size[1])) * 1.08 + 3
+            obm = [max(0, int(cx - r)), max(0, int(cy - r)), min(self.w, int(cx + r) + 1), min(self.h, int(cy + r) + 1)]
+            izrez = z.get("izrez")
+            if izrez:
+                izrez = [int(round(izrez[0] * self.kx)), int(round(izrez[1] * self.ky)), int(round(izrez[2] * self.kx)), int(round(izrez[3] * self.ky))]
+                obm = [max(obm[0], izrez[0]), max(obm[1], izrez[1]), min(obm[2], izrez[2]), min(obm[3], izrez[3])]
+            nag = z.get("nagib")
+            if nag:
+                th = math.radians(nag["kot"])
+                O = (nag["izvor"][0] * self.kx, nag["izvor"][1] * self.ky)
+                Pm = [[math.cos(th), 0, 0], [0, 1, 0], [math.sin(th) / (nag["persp"] * k), 0, 1]]
+            else:
+                O, Pm = (cx, cy), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+            self.kaz.append({"kljuc": z["kljuc"], "deli": z["deli"], "im": im, "p": (px_, py_), "C": (cx, cy), "O": O, "Pm": Pm, "ref": z["ref"],
+                             "kot": z["kot"], "obm": obm, "pokrovi": [], "napisi": [], "vrsta": "kazalec"})
+        self.pokrovi = []
+        for z in T.get("pokrovi", []):
+            im = temni(mer(odpri(z["slika"], "RGBA")))
+            x, y = int(round(z["x"] * self.kx)), int(round(z["y"] * self.ky))
+            for kz in [q for q in self.kaz if q["vrsta"] == "kazalec"]:   # pokrov nariši čez tiste kazalce, ki jih prekriva
+                o = kz["obm"]
+                if x < o[2] and x + im.size[0] > o[0] and y < o[3] and y + im.size[1] > o[1]:
+                    kz["pokrovi"].append((x, y, im))
+            self.pokrovi.append((x, y, im))
+        self.napisi_t = [dict(z, f=pisava_s(z["px"] * self.ky, bool(z.get("krepko")), bool(z.get("lezece")))) for z in T.get("napisi", [])]
+        # --- digitalni deli: 7-segmentne celice, stolpci, velike številke ---
+        R4 = lambda o: [int(round(o[0] * self.kx)), int(round(o[1] * self.ky)), int(round((o[0] + o[2]) * self.kx)), int(round((o[1] + o[3]) * self.ky))]
+        for z in T.get("celice", []):
+            at = odpri(z["atlas"], "RGBA")
+            cw, ch = z["celica"]
+            okna = [R4(o) for o in z["okna"]]
+            kosi = [{c: temni(at.crop((j * cw, i * ch, j * cw + o[2], i * ch + o[3])).resize((okna[i][2] - okna[i][0], okna[i][3] - okna[i][1]), Image.LANCZOS))
+                     for j, c in enumerate(z["znaki"])} for i, o in enumerate(z["okna"])]
+            obm = [min(o[0] for o in okna), min(o[1] for o in okna), max(o[2] for o in okna), max(o[3] for o in okna)]
+            self.kaz.append({"vrsta": "celice", "kljuc": z["kljuc"], "okna": okna, "kosi": kosi, "obm": obm})
+        for z in T.get("stolpci", []):
+            im = odpri(z["slika"], "RGBA")
+            o = R4([z["x"], z["y"], im.size[0], im.size[1]])
+            im = temni(im.resize((o[2] - o[0], o[3] - o[1]), Image.LANCZOS))
+            self.kaz.append({"vrsta": "stolpci", "kljuc": z["kljuc"], "deli": z["deli"], "im": im, "meje": [int(round(m * self.kx)) for m in z["meje"]], "obm": o})
+        for z in T.get("stevilke", []):
+            f = pisava_s(z["px"] * self.ky, bool(z.get("krepko")))
+            fe = pisava_s(z["enota"]["px"] * self.ky, bool(z.get("krepko"))) if z.get("enota") else None
+            rob = int((z.get("sij") or [0])[0] * self.ky * 1.6) + 4
+            sir = int(z["px"] * self.ky * .62 * z.get("mest", 3) + (z["enota"]["px"] * self.ky * 2 if fe else 0)) + 2 * rob
+            cx, by = z["cx"] * self.kx, z["by"] * self.ky
+            lx = {"l": cx - rob, "d": cx - sir + rob}.get(z.get("por"), cx - sir / 2)
+            obm = [max(0, int(lx)), max(0, int(by - z["px"] * self.ky * .82) - rob), min(self.w, int(lx + sir) + 1), min(self.h, int(by + z["px"] * self.ky * .08) + rob)]
+            self.kaz.append(dict(z, vrsta="stevilka", f=f, fe=fe, obm=obm, cxp=cx, byp=by))
+        # --- loki: cela slika loka, odkrije se je toliko, kolikor kaže vrednost ---
+        def lok(z):
+            im = odpri(z["slika"], "RGBA")
+            o = R4([z["x"], z["y"], im.size[0], im.size[1]])
+            return dict(z, vrsta="lok", im=temni(im.resize((o[2] - o[0], o[3] - o[1]), Image.LANCZOS)), obm=o, S=(z["sredisce"][0] * self.kx, z["sredisce"][1] * self.ky))
+        for z in T.get("loki", []):
+            self.kaz.append(lok(z))
+        for q in self.kaz:
+            if q["vrsta"] == "kazalec":
+                q["lok"] = None
+        for z, q in zip(T.get("kazalci", []), [q for q in self.kaz if q["vrsta"] == "kazalec"]):
+            if z.get("lok"):
+                q["lok"] = lok(z["lok"])
+        # --- plasti: deli, ki se prekrivajo, se rišejo skupaj, po vrsti ---
+        if T.get("plasti"):
+            deli, self.kaz = self.kaz, []
+            sk = []
+            for z in sorted(deli, key=lambda q: q.get("red", {"lok": 0, "stolpci": 0, "celice": 1, "kazalec": 2, "stevilka": 3}[q["vrsta"]])):
+                zadete = [g for g in sk if any(z["obm"][0] < m["obm"][2] and z["obm"][2] > m["obm"][0] and z["obm"][1] < m["obm"][3] and z["obm"][3] > m["obm"][1] for m in g)]
+                nova = [m for g in zadete for m in g] + [z]
+                sk = [g for g in sk if g not in zadete] + [nova]
+            for g in sk:
+                if len(g) == 1:
+                    self.kaz.append(g[0])
+                else:
+                    self.kaz.append({"vrsta": "skupina", "clani": g, "prej": None, "st": 0.0,
+                                     "obm": [min(m["obm"][0] for m in g), min(m["obm"][1] for m in g), max(m["obm"][2] for m in g), max(m["obm"][3] for m in g)]})
+        self._velike = {}
+        # deli, ki so v brskalniku narisani NAD kazalcem (okenca z vrednostjo pri malih merilnikih)
+        for z in T.get("nad", []):
+            im = temni(mer(odpri(z["slika"], "RGBA")))
+            x, y = int(round(z["x"] * self.kx)), int(round(z["y"] * self.ky))
+            for kz in [q for q in self.kaz if q["vrsta"] == "kazalec"]:
+                o = kz["obm"]
+                if x < o[2] and x + im.size[0] > o[0] and y < o[3] and y + im.size[1] > o[1]:
+                    kz["pokrovi"].append((x, y, im))
+                    kz["napisi"] = [t for t in self.napisi_t if x <= t["cx"] * self.kx <= x + im.size[0] and y - im.size[1] <= t["by"] * self.ky <= y + 2 * im.size[1]]
+        self._bes = {}
+        self.f_trip = pisava(23 * self.sy, True)
+        self.f_opomba = pisava(max(15, 30 * self.sy))
+        self._napisi = {}
+        self.uvod = None
+        try:
+            u = Image.open(os.path.join(HERE, "splash.png")).convert("RGB")
+            kk = min(self.zw / u.size[0], self.zh / u.size[1], 1.0)
+            self.uvod = u.resize((max(1, int(u.size[0] * kk)), max(1, int(u.size[1] * kk))), Image.LANCZOS)
+        except OSError:
+            pass
+
+    def _temni(self, im):
+        if im.mode == "RGBA":
+            a = im.getchannel("A")
+            im = ImageEnhance.Brightness(im.convert("RGB")).enhance(self.svetlost).convert("RGBA")
+            im.putalpha(a)
+            return im
+        return ImageEnhance.Brightness(im).enhance(self.svetlost)
+
+    def _besedila(self, st):
+        poraba = st.get("cons") or 9.6
+        tis = "{:,}".format(int(st.get("odo", 0))).replace(",", "." if DEC == "," else ",")
+        sek = int(st.get("pot_sek") or 0)
+        info = st.get("info") or ""
+        zun = "—" if st.get("tOut") is None else fmt(st["tOut"]) + " °C"
+        dos = "—" if st.get("fuel_ni") else "%d km" % round(st.get("fuel", 0) * 90 / poraba * 100)
+        return {"trip_km": fmt(st.get("trip", 0)) + " km", "max": "%d km/h" % round(st["pot_max"]) if (st.get("pot_max") or 0) > 2 else "—",
+                "cas": "%d:%02d h" % (sek // 3600, sek // 60 % 60), "info34": info[:33] + "…" if len(info) > 34 else info,
+                "odo_t": tis + " km", "odo_s": tis, "zunaj": (st.get("zunaj") or "Zunaj") + " " + zun, "zunaj_v": zun,
+                "egt": "EGT " + ("—" if st.get("egt") is None else "%d °C" % round(st["egt"])),
+                "temp_v": "—" if st.get("temp_ni") else "%d" % round(40 + st.get("temp", 0) * 100),
+                "gorivo_v": "—" if st.get("fuel_ni") else "%d" % round(max(0.0, min(1.0, st.get("fuel", 0))) * 100),
+                "gorivo_p": "—" if st.get("fuel_ni") else "%d %%" % round(max(0.0, min(1.0, st.get("fuel", 0))) * 100),
+                "doseg_d": (st.get("doseg_b") or "doseg") + " " + dos,
+                "trip": (st.get("dnevni") or "dnevni") + " " + fmt(st.get("trip", 0)) + " km",
+                "tempC": "—" if st.get("temp_ni") else "%d °C" % round(40 + st.get("temp", 0) * 100),
+                "doseg": "—" if st.get("fuel_ni") else "%d km" % round(st.get("fuel", 0) * 90 / poraba * 100),
+                "info": st.get("info") or "",
+                "odo_trip": ("%06d" % int(st.get("odo", 0)))[-6:] + " km · " + (st.get("dnevni") or "dnevni") + " " + fmt(st.get("trip", 0)) + " km"}
+
+    @staticmethod
+    def vrednost(kljuc, st):
+        """Celo število, ki ga pokaže digitalni del (None = ni podatka)."""
+        if kljuc == "speed":
+            return int(round(st.get("speed", 0)))
+        if kljuc == "rpm":
+            return int(round(max(0.0, min(9.9, st.get("rpm", 0))) * 10) * 100)
+        if kljuc == "tempC":
+            return None if st.get("temp_ni") else int(round(40 + st.get("temp", 0) * 100))
+        if kljuc == "doseg":
+            return None if st.get("fuel_ni") else min(999, int(round(st.get("fuel", 0) * 90 / (st.get("cons") or 9.6) * 100)))
+        return 0
+
+    def _napis_razmik(self, besedilo, f, barva, razmik=0.0, sij=None):
+        """Besedilo z razmikom med znaki in sijem (text-shadow). Vrne (slika, odmik x do začetka besedila, osnovna črta)."""
+        kl = (besedilo, id(f), barva, razmik, tuple(sij or ()))
+        v = self._velike.get(kl)
+        if v is None:
+            if len(self._velike) > 60:
+                self._velike.clear()
+            rob = int(sij[0] * self.ky * 1.6) + 3 if sij else 2
+            sir = [f.getlength(c) for c in besedilo]
+            dol = sum(sir) + razmik * len(besedilo)
+            vis = f.getbbox("0Hg")
+            osn = f.getbbox("0")[3]
+            m = Image.new("L", (int(dol) + 2 * rob + 2, vis[3] + 2 * rob), 0)
+            d = ImageDraw.Draw(m)
+            x = float(rob)
+            if not razmik:                                      # brez razmika: cel niz naenkrat (pravilni presledki med pari črk)
+                d.text((x, rob), besedilo, font=f, fill=255)
+                dol = f.getlength(besedilo)
+            for c, w_ in zip(besedilo if razmik else "", sir):
+                d.text((x, rob), c, font=f, fill=255)
+                x += w_ + razmik
+            rgb = tuple(int(int(barva[i:i + 2], 16) * self.svetlost) for i in (1, 3, 5))
+            im = Image.new("RGBA", m.size, rgb + (0,))
+            if sij:
+                a = m.filter(ImageFilter.GaussianBlur(sij[0] * self.ky / 2.0)).point(lambda p: int(p * sij[1]))
+                im.putalpha(ImageChops.lighter(a, m))
+            else:
+                im.putalpha(m)
+            v = self._velike[kl] = (im, rob, rob + osn, dol)
+        return v
+
+    def _osnova(self, st, zdaj_ms):
+        utrip = int(zdaj_ms / 357) % 2 == 0
+        luci = tuple(sorted(k for k, v in st.get("lamps", {}).items()
+                            if v and k in self.lucka_kos and (k not in UTRIPA or utrip or st.get("test"))))
+        odo = ("%06d" % int(st.get("odo", 0)))[-6:]
+        bes = self._bes = self._besedila(st)
+        kl = (luci, odo, tuple(sorted(bes.items())), st.get("opomba") or "", st.get("alarm") or "", st.get("vrh") or "")
+        if kl == getattr(self, "_osn_kl", None):
+            return self._osn, False
+        im = self.bg.copy()
+        for k in luci:
+            x, y, kos = self.lucka_kos[k]
+            im.paste(kos, (x, y), kos)
+        if self.odo:
+            for i, c in enumerate(odo):
+                im.paste(self.odo[i][int(c)], self.odo_xy[i])
+        for z in self.napisi_t:
+            b = bes.get(z["kljuc"])
+            if b:
+                t, ox, osn, dol = self._napis_razmik(b, z["f"], z["barva"], z.get("razmik", 0) * self.kx)
+                lx = z["cx"] * self.kx - {"l": 0, "d": dol}.get(z.get("por"), dol / 2)
+                im.paste(t, (int(round(lx)) - ox, int(round(z["by"] * self.ky)) - osn), t)
+        self._trakovi(im, kl[3], kl[4], kl[5])
+        self._osn, self._osn_kl = im, kl
+        return im, True
+
+    def _koti(self, st):
+        out = []
+        for i, z in enumerate(self.kaz):
+            if z["vrsta"] == "skupina":
+                zdaj = [self._stanje_dela(m, st) for m in z["clani"]]
+                if z["prej"] is None or any(abs(a - b) >= .04 for a, b in zip(zdaj, z["prej"])):
+                    z["prej"], z["st"] = zdaj, z["st"] + 1.0
+                out.append((i, z, None, 0, 0, z["st"]))
+            else:
+                out.append((i, z, None, 0, 0, self._stanje_dela(z, st)))
+        return out
+
+    def _stanje_dela(self, z, st):
+        if z["vrsta"] == "kazalec":
+            v = max(0.0, min(z["kot"]["omeji"], st.get(z["kljuc"], 0) / z["deli"]))
+            return z["kot"]["a0"] + v * z["kot"]["razpon"]
+        if z["vrsta"] == "stolpci":
+            return float(max(0, min(len(z["meje"]) - 1, int(round(st.get(z["kljuc"], 0) / z["deli"] * (len(z["meje"]) - 1))))))
+        if z["vrsta"] == "lok":                                # delež 0..1 v korakih po 1/720; -1 = nič
+            if st.get(z["kljuc"] + "_ni") or st.get(z["kljuc"], 0) < z.get("prag", 0):
+                return -1.0
+            return round(max(z.get("najmanj", 0.0), min(1.0, st.get(z["kljuc"], 0) / z["deli"])) * 720) / 7.2
+        v = self.vrednost(z["kljuc"], st)
+        return -1.0 if v is None else float(v)
+
+    def _lok(self, kos, o, L, delez):
+        """Odkrije del loka od začetnega kota do deleža (0..1)."""
+        if delez <= 0:
+            return
+        a, b = L["a0"], L["a0"] + (L["a1"] - L["a0"]) * delez
+        w, h = L["im"].size
+        R = L.get("risan")
+        if R:                                                   # lok z zaobljenima koncema, prelivom po višini in sijem (kot v brskalniku)
+            sx, sy = (L["S"][0] - L["obm"][0]) * 2, (L["S"][1] - L["obm"][1]) * 2
+            r, pol = R["r"] * self.kx * 2, R["sirina"] * self.kx
+            m = Image.new("L", (w * 2, h * 2), 0)
+            d = ImageDraw.Draw(m)
+            d.arc((sx - r - pol, sy - r - pol, sx + r + pol, sy + r + pol), min(a, b), max(a, b), fill=255, width=max(1, int(round(pol * 2))))
+            konca = [(sx + r * math.cos(math.radians(k)), sy + r * math.sin(math.radians(k))) for k in (a, b)]
+            for x, y in konca:
+                d.ellipse((x - pol, y - pol, x + pol, y + pol), fill=255)
+            m = m.resize((w, h), Image.BILINEAR)
+            ys, yz = konca[0][1] / 2, konca[1][1] / 2          # preliv teče od začetka loka (0) do konca (1)
+            P = [(q[0], tuple(int(int(q[1][i:i + 2], 16) * self.svetlost) for i in (1, 3, 5))) for q in R["preliv"]]
+
+            def barva(u):
+                if u <= P[0][0]:
+                    return P[0][1]
+                for (u0, c0), (u1, c1) in zip(P, P[1:]):
+                    if u <= u1:
+                        f = (u - u0) / ((u1 - u0) or 1)
+                        return tuple(int(c0[i] + (c1[i] - c0[i]) * f) for i in range(3))
+                return P[-1][1]
+            stolp = Image.new("RGB", (1, h))
+            stolp.putdata([barva((y + .5 - ys) / ((yz - ys) or 1)) for y in range(h)])
+            sij = tuple(int(int(R["sij"][1][i:i + 2], 16) * self.svetlost) for i in (1, 3, 5))
+            kos.paste(sij, (L["obm"][0] - o[0], L["obm"][1] - o[1]), m.filter(ImageFilter.GaussianBlur(R["sij"][0] * self.kx / 2.0)))
+            kos.paste(stolp.resize((w, h)), (L["obm"][0] - o[0], L["obm"][1] - o[1]), m)
+            return
+        m = Image.new("L", (w * 2, h * 2), 0)
+        sx, sy, r = (L["S"][0] - L["obm"][0]) * 2, (L["S"][1] - L["obm"][1]) * 2, 4.0 * (self.w + self.h)
+        ImageDraw.Draw(m).pieslice((sx - r, sy - r, sx + r, sy + r), min(a, b), max(a, b), fill=255)
+        m = ImageChops.multiply(m.resize((w, h), Image.BILINEAR), L["im"].getchannel("A"))
+        kos.paste(L["im"], (L["obm"][0] - o[0], L["obm"][1] - o[1]), m)
+
+    def _merilnik(self, osnova, z, _pokrov, _cx, _cy, kot):
+        if z["vrsta"] != "skupina":
+            return self._del(osnova, z, kot, (0, 0))
+        o = z["obm"]
+        platno = osnova.crop(tuple(o))
+        for m, v in zip(z["clani"], z["prej"]):
+            x, y, k = self._del(platno, m, v, (o[0], o[1]))
+            platno.paste(k, (x - o[0], y - o[1]))
+        return o[0], o[1], platno
+
+    def _del(self, osnova, z, kot, odm):
+        """Izrez osnove v območju kazalca z narisanim kazalcem (zasuk + nagib v eni preslikavi) in pokrovčki."""
+        o = z["obm"]
+        kos = osnova.crop((o[0] - odm[0], o[1] - odm[1], o[2] - odm[0], o[3] - odm[1]))
+        if z["vrsta"] == "lok":
+            self._lok(kos, o, z, kot / 100.0)
+            return o[0], o[1], kos
+        if z["vrsta"] == "kazalec" and z.get("lok"):
+            L = z["lok"]
+            v = (kot - z["kot"]["a0"]) / z["kot"]["razpon"]
+            if v * z["deli"] >= L.get("prag", 0):
+                self._lok(kos, o, L, min(1.0, v))
+        if z["vrsta"] == "stolpci":
+            n = z["meje"][int(kot)]
+            if n > 0:
+                k = z["im"].crop((0, 0, n, z["im"].size[1]))
+                kos.paste(k, (0, 0), k)
+            return o[0], o[1], kos
+        if z["vrsta"] == "celice":
+            niz = ("-" if kot < 0 else str(int(kot))).rjust(len(z["okna"]))[-len(z["okna"]):]
+            for i, c in enumerate(niz):
+                k = z["kosi"][i].get(c)
+                if k is not None:
+                    kos.paste(k, (z["okna"][i][0] - o[0], z["okna"][i][1] - o[1]), k)
+            return o[0], o[1], kos
+        if z["vrsta"] == "stevilka":
+            niz = "—" if kot < 0 else str(int(kot))
+            t, ox, osn, dol = self._napis_razmik(niz, z["f"], z["barva"], z.get("razmik", 0) * self.kx, z.get("sij"))
+            e = z.get("enota")
+            if e:
+                te, oxe, osne, dole = self._napis_razmik(e["b"], z["fe"], z["barva"], 0)
+                x = z["cxp"] - (dol + e["dx"] * self.kx + dole) / 2
+                kos.paste(te, (int(round(x + dol + e["dx"] * self.kx)) - oxe - o[0], int(round(z["byp"])) - osne - o[1]), te)
+            else:
+                x = z["cxp"] - {"l": 0, "d": dol}.get(z.get("por"), dol / 2)
+            kos.paste(t, (int(round(x)) - ox - o[0], int(round(z["byp"])) - osn - o[1]), t)
+            return o[0], o[1], kos
+        fi = math.radians(kot - z["ref"])
+        c, s_ = math.cos(fi), math.sin(fi)
+        (px_, py_), (cx, cy), (ox, oy) = z["p"], z["C"], z["O"]
+        Tr = lambda x, y: [[1, 0, x], [0, 1, y], [0, 0, 1]]
+        F = _m3(Tr(ox, oy), _m3(z["Pm"], _m3(Tr(cx - ox, cy - oy), _m3([[c, -s_, 0], [s_, c, 0], [0, 0, 1]], Tr(-px_, -py_)))))
+        w, h = z["im"].size
+        xs, ys = [], []
+        for a, b in ((0, 0), (w, 0), (w, h), (0, h)):
+            ww = F[2][0] * a + F[2][1] * b + F[2][2]
+            xs.append((F[0][0] * a + F[0][1] * b + F[0][2]) / ww)
+            ys.append((F[1][0] * a + F[1][1] * b + F[1][2]) / ww)
+        bx0, by0 = max(o[0], int(math.floor(min(xs))) - 1), max(o[1], int(math.floor(min(ys))) - 1)
+        bx1, by1 = min(o[2], int(math.ceil(max(xs))) + 1), min(o[3], int(math.ceil(max(ys))) + 1)
+        if bx1 > bx0 and by1 > by0:
+            Mi = _m3(_inv3(F), Tr(bx0, by0))
+            n = Mi[2][2]
+            k = z["im"].transform((bx1 - bx0, by1 - by0), Image.PERSPECTIVE,
+                                  (Mi[0][0] / n, Mi[0][1] / n, Mi[0][2] / n, Mi[1][0] / n, Mi[1][1] / n, Mi[1][2] / n, Mi[2][0] / n, Mi[2][1] / n), Image.BICUBIC)
+            kos.paste(k, (bx0 - o[0], by0 - o[1]), k)
+        for x, y, im in z["pokrovi"]:
+            kos.paste(im, (x - o[0], y - o[1]), im)
+        for t in z["napisi"]:                                  # napis v okencu nad kazalcem
+            b = self._bes.get(t["kljuc"])
+            if b:
+                n_ = self._napis(b, t["f"], t["barva"])
+                kos.paste(n_, (int(round(t["cx"] * self.kx - n_.size[0] / 2)) - o[0], int(round(t["by"] * self.ky - n_.baseline)) - o[1]), n_)
+        return o[0], o[1], kos
+
+
+def naredi_risarja(zw, zh, n, svetlost, tema, jezik="sl"):
+    """Risar za izbrano temo; če paketa ni ali je pokvarjen, glavna retro podoba."""
+    m = mapa_teme(tema) if tema and tema != "retroskin" else None
+    if m:
+        try:
+            return RisarTema(zw, zh, n, svetlost, m, jezik)
+        except Exception as e:
+            log("Teme", tema, "ni mogoče naložiti, uporabljam glavno podobo:", e)
+    return Risar(zw, zh, n, svetlost)
+
+
+class Stanje:
+    def __init__(self, nast=None):
+        self.S = {"speed": 0.0, "rpm": 0.0, "fuel": 0.0, "temp": 0.0, "volt": 0.0, "odo": 0.0, "trip": 0.0, "cons": 9.6}
+        self.O = {}                              # sestavljeni podatki: house, water, cool, tpms, gps
+        self.D = {"speed": 0.0, "rpm": 0.0, "fuel": 0.0, "temp": 0.0}
+        self.V = {"speed": 0.0, "rpm": 0.0}
+        self.lamps, self.cas = {}, {}
+        self.zadnji_esp = 0.0
+        self.prvi = True
+        self.z = threading.Lock()
+        self.nast = nast or AppNast(os.path.join("/tmp", "hymer-app-%d" % os.getpid()))
+        self.ukazi = []                          # ukazi z daljinca, ki čakajo na glavno zanko
+        self.daljinec, self.daljinec_viden, self.daljinec_t = None, False, None
+        self.zagon_t = None                      # čas zahtevanega zagonskega preizkusa
+        self.sporocilo, self.sporocilo_do = "", 0.0
+        self.stran = "drive"
+        self.zavrnjen = ""
+        self.pot = {"sek": 0.0, "gorivo0": None, "odo0": None, "gorivo_prej": None, "odo_start": None, "max": 0.0}
+        self.zgod = Zgodovina(os.path.dirname(self.nast.pot))
+        self.ep = {"temp": [], "tp": [], "boostMax": 0.0, "nizkaV": 0.0, "tekel": False}
+        self.lucka_prej, self.alarm_prej, self.alarm_t, self.alarmi_zdaj, self.delni = {}, "", 0.0, [], ""
+        self.dnevnik = []                        # dogodki te vožnje (stran SERVIS)
+        self.govor = povej_glasno
+        self.radio = Radio(os.path.dirname(self.nast.pot), self.nast["radioI"])
+        self.stoji_od, self.varuje, self.varovanje_t = 0.0, False, -1e9
+        self.smer = str(nastavitve().get("smer", "") or "")
+        self.obvesti = poslji_obvestilo
+        self.nav, self.koda_smer, self._nav_k = Navigacija(), "", (None, None)
+        self.kamera, self.kam_samodejno, self.kam_prej, self.kam_pogled, self.kam_napaka = Kamera(nastavitve().get("kamera", 0)), False, "drive", "ZADAJ", ""
+        self.posod = None                        # Posodobitev (nastavi jo tek_zaslon)
+        self.posod_javljeno = ""
+
+    # ----- kamera (enako kot v3tick v index.html: vzvratna ali smernik pod 10 km/h) -----
+    def _kamera(self, t):
+        S, sv = self.S, self.svez
+        vzvratna = S.get("reverse") is True and sv("reverse", t)
+        stran = "LEVO" if sv("left", t) and S.get("left") is True else "DESNO" if sv("right", t) and S.get("right") is True else ""
+        sprozi = vzvratna or bool(stran and sv("speed", t) and S["speed"] < 10)
+        if not self.nast["auto"] and self.kam_samodejno:
+            self.kam_samodejno, self.stran = False, self.kam_prej
+        if self.nast["auto"] and sprozi and not self.kam_samodejno and self.stran != "cam":
+            self.kam_prej, self.kam_samodejno, self.stran = self.stran, True, "cam"
+        elif self.kam_samodejno and not sprozi:
+            self.kam_samodejno, self.stran = False, self.kam_prej
+        if self.stran == "cam" and sprozi:
+            self.kam_pogled = "ZADAJ" if vzvratna else stran
+        self.kamera.vklopi(self.stran == "cam")
+        if self.stran == "cam":
+            _, _, nap = self.kamera.stanje(t)
+            if nap and nap != "NI VIDEA" and nap != self.kam_napaka:
+                self.zgod.dodaj(tr(self.nast["lang"], "Izguba video signala"), S["odo"], t)
+            self.kam_napaka = nap
+
+    def _kam_stran(self, t, zivo):
+        J, S = self.nast["lang"], self.S
+        T = lambda b: tr(J, b)
+        slika, n, nap = self.kamera.stanje(t)
+        raz = "%d cm" % round(S["rearDistance"]) if self.svez("rearDistance", t) and "rearDistance" in S else "—"
+        return {"cam": {"n": n, "napaka": T(nap) if nap else "", "pogled": T(self.kam_pogled), "zadaj": self.kam_pogled == "ZADAJ",
+                        "hitrost": "%d km/h" % round(self.D["speed"]) if zivo else "—", "prestava": "R" if S.get("reverse") is True and self.svez("reverse", t) else "—",
+                        "razdalja": raz, "blizu": self.svez("rearDistance", t) and S.get("rearDistance", 999) < 50,
+                        "video": (T(nap) if nap else "USB · " + T("slika sveža")),
+                        "pomoc": T("USB zajemnik ni priklopljen ali manjka python3-opencv") if nap == "NI VIDEA" else T("Vodila so približna – niso umerjena na kamero."),
+                        "bes": {"naslov": T("KAMERA"), "ovira": T("Zadnja ovira"), "prestava": T("Prestava"), "video": T("Video")}},
+                "_slika": slika}
+
+
+    # ----- navigacija -----
+    def dogodek_nav(self, zacetek, ime, t):
+        J = self.nast["lang"]
+        with self.z:
+            if zacetek:
+                self.stran = "nav"
+                self.povej(tr(J, "Pot iz Smeri") + ": " + (ime or tr(J, "Cilj")), t, 4.0)
+            else:
+                if self.stran == "nav":
+                    self.stran = "drive"
+                self.povej(tr(J, "Navigacija končana"), t, 4.0)
+
+    def dogodek_seznanitve(self, t):
+        J = self.nast["lang"]
+        with self.z:
+            self.zgod.dodaj(tr(J, "Telefon povezan s števcem") + " (Smer)", self.S["odo"], t)
+            self.povej(tr(J, "Telefon povezan s števcem"), t, 4.0)
+
+    def _nav_stran(self, t, zivo):
+        """Stran NAVIGACIJA: hitrost ostane vidna, ker so merilniki skriti."""
+        J, S, D = self.nast["lang"], self.S, self.D
+        T = lambda b: tr(J, b)
+        g = self.O.get("gps") if self.svez("gps", t, 3.0) else None
+        d = self.nav.podatki(t, D["speed"], g is not None, T)
+        lucke = [tr(J, OPOZ[k]) for k in OPOZ if self._luc(k, t)]
+        return {"nav": d, "naslov": T("NAVIGACIJA"), "hitrost": int(round(D["speed"])) if zivo else None,
+                "gorivo": "%d %%" % round(D["fuel"] * 100) if self.svez("fuel", t, 5.0) else "—",
+                "temp": "%d °C" % round(40 + D["temp"] * 100) if self.svez("temp", t, 5.0) else "—", "lucke": lucke,
+                "bes": {k: T(b) for k, b in (("nipoti", "Ni poti"), ("poslji", "Pot pošlji iz aplikacije Smer na telefonu."), ("prihod", "Prihod"),
+                                             ("radar", "Radar"), ("izven", "IZVEN POTI"), ("ocena", "ni signala GPS – lega je ocena"),
+                                             ("brez", "samo pot, brez zemljevida"), ("cez", "čez "))}}
+
+    def cas_za_posodobitev(self, t):
+        """True, ko je nova različica pripravljena in avtodom stoji vsaj 30 s na strani števca."""
+        P = self.posod
+        if P is None or not P.pripravljena:
+            return False
+        J = self.nast["lang"]
+        if self.posod_javljeno != P.pripravljena:
+            self.posod_javljeno = P.pripravljena
+            b = tr(J, "Nova različica števca") + " " + P.pripravljena
+            self.zgod.dodaj(b, self.S["odo"], t)
+            self.povej(b + " – " + tr(J, "namestila se bo, ko bo avtodom parkiran"), t, 6.0)
+        zivo = bool(self.zadnji_esp) and t - self.zadnji_esp < 3.0
+        stoji = (self.stoji_od and t - self.stoji_od >= 30) or not zivo
+        return bool(stoji and self.stran == "drive" and t >= self.sporocilo_do)
+
+    # ----- varovanje ob parkiranju (enako kot sentryTick v index.html) -----
+    def _dogodek_varovanja(self, besedilo, t):
+        if t - self.varovanje_t < 60:
+            return False
+        self.varovanje_t = t
+        J = self.nast["lang"]
+        b = tr(J, "Varovanje") + ": " + tr(J, besedilo)
+        self.zgod.dodaj(b, self.S["odo"], t)
+        self.dnevnik.insert(0, time.strftime("%H:%M:%S", time.localtime(t)) + " " + b)
+        poslano = self.obvesti(self.smer, self.nast["ckey"], tr(J, besedilo))
+        self.povej(b + ("" if poslano else " – " + tr(J, "telefon ni povezan (Smer)")), t, 5.0)
+        if self.nast["voice"]:
+            self.govor(b, J)
+        return True
+
+    def _varovanje(self, t):
+        S, sv = self.S, self.svez
+        if sv("speed", t) and S["speed"] < 1:
+            self.stoji_od = self.stoji_od or t
+        else:
+            self.stoji_od = 0.0
+        self.varuje = bool(self.nast["sentry"] and sv("engine", t) and S.get("engine") is False and sv("handbrake", t)
+                           and S.get("handbrake") is True and self.stoji_od and t - self.stoji_od >= 10)
+        if self.varuje and S.get("motion") is True and sv("motion", t):
+            S["motion"] = False
+            self._dogodek_varovanja("zaznano gibanje ob avtodomu", t)
+
+    # ----- opozorila (enaka pravila kot v index.html: v3tick + engineAlerts) -----
+    def _luc(self, k, t):
+        return self.lamps.get(k) is True and self.svez("lamp:" + k, t)
+
+    def _alarmi(self, t):
+        S, O, J, sv, ep = self.S, self.O, self.nast["lang"], self.svez, self.ep
+        out = []
+        tece = sv("engine", t) and S.get("engine") is True
+        if tece and not ep["tekel"]:
+            ep.update(temp=[], tp=[], boostMax=0.0, nizkaV=0.0)
+        ep["tekel"] = tece
+        if tece and self._luc("olje", t):
+            out.append(tr(J, "NIZEK TLAK OLJA – varno ustavite in ugasnite motor"))
+        if self._luc("temp", t):
+            out.append(tr(J, "PREGREVANJE – varno ustavite"))
+        for k, b in (("door", "Odprta bivalna vrata"), ("step", "Izvlečena stopnica"), ("mains", "Priklopljen kabel 230 V")):
+            if sv(k, t) and S.get(k) is True:
+                out.append(tr(J, b))
+        nivo = self._luc("nivo", t)
+        if nivo:
+            out.append(tr(J, "NIZEK NIVO HLADILNE TEKOČINE – takoj ustavite"))
+        c = O.get("cool")
+        if sv("cool", t) and c:
+            if c.get("lvl") == 0 and not nivo:
+                out.append(tr(J, "NIZEK NIVO HLADILNE TEKOČINE – takoj ustavite"))
+            if c.get("h", 0) > MEJE["headMax"]:
+                out.append("%s %d °C – %s" % (tr(J, "GLAVA MOTORJA"), round(c["h"]), tr(J, "zmanjšajte obremenitev")))
+            for i in (1, 2):
+                if c.get("f%d" % i) == 1 and c.get("fu%d" % i) == 0:
+                    out.append("%s %d – %s" % (tr(J, "VAROVALKA VENTILATORJA"), i, tr(J, "ventilator nima napajanja")))
+            if tece and c.get("ok") == 0:
+                out.append(tr(J, "Krmilnik ventilatorjev ne odgovarja – deluje samo originalno termostikalo"))
+        if tece and sv("egt", t) and S["egt"] > MEJE["egtMax"]:
+            out.append("EGT %d °C – %s" % (round(S["egt"]), tr(J, "zmanjšajte obremenitev")))
+        if tece and sv("oilPressure", t) and sv("rpm", t):
+            meja = MEJE["oilIdle"] if S["rpm"] < 1.2 else MEJE["oilHi"]
+            if S["oilPressure"] < meja:
+                out.append("%s %s bar %s %s bar" % (tr(J, "TLAK OLJA"), fmt(S["oilPressure"]), tr(J, "pod mejo"), fmt(meja)))
+        if sv("temp", t):
+            st = 40 + S["temp"] * 100
+            h = ep["temp"]
+            h.append((t, st))
+            while h and t - h[0][0] > 15:
+                h.pop(0)
+            if len(h) > 4 and t - h[0][0] > 8:
+                r = (st - h[0][1]) / (t - h[0][0])
+                if r > MEJE["riseMax"] and st > 70:
+                    out.append("%s (%s °C/min)" % (tr(J, "TEMPERATURA HITRO NARAŠČA"), fmt(r * 60, 0)))
+        if tece and sv("volt", t) and sv("rpm", t) and S["rpm"] > 1.2 and S["volt"] < MEJE["voltMin"]:
+            ep["nizkaV"] = ep["nizkaV"] or t
+            if t - ep["nizkaV"] > 15:
+                out.append("%s (%s V)" % (tr(J, "ALTERNATOR NE POLNI"), fmt(S["volt"])))
+        else:
+            ep["nizkaV"] = 0.0
+        if sv("tpms", t) and "tpms" in O:
+            tp = ep["tp"]
+            tp.append((t, list(O["tpms"])))
+            while tp and t - tp[0][0] > 60:
+                tp.pop(0)
+            for i, ime in enumerate(("SL", "SD", "ZL", "ZD")):
+                if tp[0][1][i] - O["tpms"][i] >= .3:
+                    out.append("%s %s (%s bar)" % (tr(J, "HITRO PADA TLAK – pnevmatika"), ime, fmt(O["tpms"][i])))
+        if sv("boost", t) and S["boost"] > ep["boostMax"]:
+            ep["boostMax"] = S["boost"]
+        if sv("piTemp", t) and S["piTemp"] > 80:
+            out.append("%s (%d °C)" % (tr(J, "Raspberry Pi se pregreva"), round(S["piTemp"])))
+        return out
+
+    def _opozorila(self, t, zivo, bt):
+        """Osveži seznam opozoril (5x na sekundo), zgodovino, dnevnik in glas."""
+        if t - self.alarm_t < .2:
+            return
+        self.alarm_t = t
+        J = self.nast["lang"]
+        self.alarmi_zdaj = self._alarmi(t) if zivo else []
+        manjka = [tr(J, b) for k, b in (("temp", "temperatura"), ("fuel", "gorivo")) if zivo and not self.svez(k, t)]
+        self.delni = (tr(J, "NI PODATKA") + ": " + ", ".join(manjka) + " – " + tr(J, "preveri tipalo")) if manjka else ""
+        besedilo = " · ".join(self.alarmi_zdaj)
+        if besedilo != self.alarm_prej:
+            if besedilo:
+                self.dnevnik.insert(0, time.strftime("%H:%M:%S", time.localtime(t)) + " " + besedilo)
+                del self.dnevnik[300:]
+                if self.nast["voice"]:
+                    self.govor(besedilo, J)
+            self.alarm_prej = besedilo
+        for k, ime in OPOZ.items():                      # zgodovina: lučka se prižge med tekom motorja
+            on = self._luc(k, t)
+            if on and not self.lucka_prej.get(k) and bt >= 6 and self.S.get("engine") is True:
+                self.zgod.dodaj(tr(J, "Opozorilo") + ": " + ime, self.S["odo"], t)
+            self.lucka_prej[k] = on
+
+    # ----- sprejem -----
+    def sprejmi(self, o, t=None):
+        """Paket z mostu. Neznane ali napačne vrednosti preskoči (enaka stroga preverba kot v brskalniku)."""
+        if not isinstance(o, dict):
+            return
+        t = time.time() if t is None else t
+        st = lambda v: not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v)
+        with self.z:
+            esp = False
+            for k, v in o.items():
+                if k in NUMR:
+                    if not st(v) or not NUMR[k][0] <= v <= NUMR[k][1]:
+                        continue
+                    self.S[k] = float(v)
+                elif k in BOOLK:
+                    if not isinstance(v, bool):
+                        continue
+                    self.S[k] = v
+                elif k == "lamps" and isinstance(v, dict):
+                    for i, on in v.items():
+                        if i in LUCKE and isinstance(on, bool):
+                            self.lamps[i] = on
+                            self.cas["lamp:" + i] = t
+                elif k in OBJR and isinstance(v, dict):
+                    if not all(i in OBJR[k] and st(x) and OBJR[k][i][0] <= x <= OBJR[k][i][1] for i, x in v.items()):
+                        continue
+                    self.O[k] = dict(v) if k == "gps" else dict(self.O.get(k, {}), **v)
+                elif k == "tpms":
+                    if not (isinstance(v, list) and len(v) == 4 and all(st(x) and 0 <= x <= 10 for x in v)):
+                        continue
+                    self.O[k] = list(v)
+                elif k == "remote" and isinstance(v, dict) and isinstance(v.get("cmd"), str):
+                    self.ukazi.append((v["cmd"], v.get("arg")))
+                    self.daljinec_viden = True
+                    continue
+                elif k == "remoteInfo" and isinstance(v, dict):
+                    self.daljinec = {i: str(v.get(i, "")) for i in ("pin", "url", "host")}
+                    self.daljinec_t = self.daljinec_t or t
+                    continue
+                elif k == "glas" and isinstance(v, dict) and isinstance(v.get("b"), str):
+                    J = self.nast["lang"]                    # mikrofon v kabini: kaj je slišal
+                    self.povej((tr(J, "Poslušam …") if v.get("kaj") == "poslusam" else tr(J, "Glasovni ukaz") + ": " + v["b"][:60]), t, 4.0)
+                    continue
+                elif k == "remoteHello":
+                    self.daljinec_viden = True
+                    self.ukazi.append(("_stanje", None))
+                    continue
+                else:
+                    continue
+                self.cas[k] = t
+                if k not in ("piTemp", "ign", "gps"):
+                    esp = True
+            if esp:
+                self.zadnji_esp = t
+
+    def svez(self, k, t, s=2.0):
+        return k in self.cas and t - self.cas[k] < s
+
+    def vozi(self, t):
+        return bool(self.zadnji_esp) and t - self.zadnji_esp < 3.0 and self.S["speed"] > 2
+
+    def povej(self, besedilo, t, s=2.5):
+        self.sporocilo, self.sporocilo_do = besedilo, t + s
+
+    # ----- ukazi z daljinca -----
+    def ukaz(self, cmd, arg, t):
+        """Izvede ukaz z daljinca. Vrne True, če je treba podobo sestaviti znova (svetlost)."""
+        J = self.nast["lang"]
+        if cmd == "_stanje":
+            return False
+        if self.vozi(t):
+            ok = MOVING_OK.get(cmd)
+            if not ok or (isinstance(ok, tuple) and arg not in ok):
+                self.zavrnjen = cmd + (":" + arg if isinstance(arg, str) else "")
+                self.povej(tr(J, "Med vožnjo ni dovoljeno"), t)
+                return False
+        if cmd == "night" and isinstance(arg, bool):
+            self.nast.nastavi("night", arg)
+            return True
+        if cmd == "lang" and arg in ("sl", "en"):
+            if self.nast["lang"] != arg:
+                self.nast.nastavi("lang", arg)
+                return self.nast["tema"] != "retroskin"         # teme imajo napise v sliki ozadja: podobo sestavi znova
+        elif cmd == "boot":
+            self.zagon_t = t
+        elif cmd in ("sentry", "voice", "auto") and isinstance(arg, bool):
+            self.nast.nastavi(cmd, arg)
+        elif cmd == "service" and isinstance(arg, str):
+            for i, ime, _ in SERV:
+                if i == arg and self.svez("odo", t, 5.0):
+                    d = dict(self.nast["servis"])
+                    d[i] = int(self.S["odo"])
+                    self.nast.nastavi("servis", d)
+                    self.povej(tr(J, "Servis zabeležen") + ": " + tr(J, ime), t)
+        elif cmd == "page" and arg in ("drive", "nav", "park", "cam", "service", "settings", "cool"):
+            if arg in ("drive", "park", "service", "settings", "cool", "nav", "cam"):
+                self.kam_samodejno = False
+                self.stran = arg
+            else:
+                self.povej(tr(J, "Ta stran v aplikaciji še ni narejena"), t, 3.5)
+        elif cmd == "radio":
+            R = self.radio
+            if arg == "play":
+                R.predvajaj(True, t)
+            elif arg == "stop":
+                R.predvajaj(False, t)
+            elif arg == "next":
+                R.naslednja(t)
+            elif isinstance(arg, int) and not isinstance(arg, bool) and 0 <= arg < len(R.postaje):
+                R.izberi(arg, t)
+            else:
+                return False
+            if self.nast["radioI"] != R.i:
+                self.nast.nastavi("radioI", R.i)
+            self.povej("Radio: " + R.ime() + (" – " + tr(J, R.napaka) if R.napaka else "") if (R.on or R.napaka or arg == "next") else tr(J, "Radio ustavljen"), t, 3.0)
+        elif cmd == "sentrytest":
+            self._dogodek_varovanja("preizkus – zaznano gibanje", t)
+        elif cmd == "theme":
+            if arg == "retroskin" or mapa_teme(arg):
+                if self.nast["tema"] != arg:
+                    self.nast.nastavi("tema", arg)
+                    return True                                  # podobo je treba sestaviti znova
+            else:
+                self.povej(tr(J, "Te teme v aplikaciji ni"), t, 3.5)
+        elif cmd == "side":
+            self.povej(tr(J, "Ta stran v aplikaciji še ni narejena"), t, 3.5)
+        return False
+
+    def za_daljinec(self, t):
+        """Stanje, ki ga pričakuje daljinec na telefonu (enaka polja kot localState() v index.html)."""
+        J = self.nast["lang"]
+        return {"theme": self.nast["tema"] if self.nast["tema"] == "retroskin" or mapa_teme(self.nast["tema"]) else "retroskin", "page": self.stran, "sentry": self.nast["sentry"], "voice": self.nast["voice"],
+                "auto": self.nast["auto"], "night": self.nast["night"], "ver": APPV, "speed": int(round(self.D["speed"])),
+                "demo": False, "moving": self.vozi(t), "lang": J, "side": {"a": "", "b": "", "list": []},
+                "radio": {"on": self.radio.on, "i": self.radio.i, "list": [x["n"] for x in self.radio.postaje]}, "themes": [[k, tr(J, ime)] for k, ime in TEME if k == "retroskin" or mapa_teme(k)], "sideL": [],
+                "serv": [[i, tr(J, ime)] for i, ime, _ in SERV], "rej": self.zavrnjen}
+
+    # ----- cele strani: SERVIS, HLAJENJE, KAMP, NASTAVITVE -----
+    def stran_podatki(self, t):
+        """Vsebina izbrane strani: {"naslov", "kartice": [(naslov, [vrstice])], "noga"}.
+        Vrstica: (oznaka, vrednost) | (oznaka, vrednost, "slabo") | ("_crta", oznaka, delež, barva) | ("_libela", roll, pitch) | ("_besedilo", niz)."""
+        J, S, O, D = self.nast["lang"], self.S, self.O, self.D
+        T = lambda b: tr(J, b)
+        sv = lambda k: self.svez(k, t, 5.0)
+        v = lambda k, f: f(S[k]) if sv(k) and k in S else "—"
+        dane = lambda b: T("DA") if b else T("NE")
+        zivo = bool(self.zadnji_esp) and t - self.zadnji_esp < 3.0
+        if self.stran == "service":
+            k1 = [(T("Hitrost"), v("speed", lambda x: fmt(x) + " km/h")), (T("Obrati"), v("rpm", lambda x: "%d /min" % round(x * 1000))),
+                  (T("Hladilna tekočina"), v("temp", lambda x: "%d °C" % round(40 + x * 100))),
+                  (T("Napetost / polnjenje"), v("volt", lambda x: fmt(x) + " V")), ("EGT", v("egt", lambda x: "%d °C" % round(x))),
+                  (T("Tlak olja"), v("oilPressure", lambda x: fmt(x) + " bar")), (T("Temperatura olja"), v("oilTemp", lambda x: "%d °C" % round(x))),
+                  ("Turbo", v("boost", lambda x: fmt(x) + " bar")),
+                  (T("Turbo – največ ta vožnja"), fmt(self.ep["boostMax"]) + " bar" if self.ep["boostMax"] else "—"),
+                  ("TPMS", " / ".join(fmt(x) for x in O["tpms"]) + " bar" if sv("tpms") and "tpms" in O else "—")]
+            h, w = O.get("house", {}), O.get("water", {})
+            k2 = [(T("Baterija"), "%d %% · %s V" % (round(h["soc"] * 100), fmt(h["v"])) if sv("house") and "soc" in h and "v" in h else "—"),
+                  (T("Voda"), "%d / %d %%" % (round(w["fresh"] * 100), round(w["grey"] * 100)) if sv("water") and "fresh" in w and "grey" in w else "—"),
+                  (T("Plin"), v("gas", lambda x: "%d %%" % round(x * 100))), (T("Bočni naklon"), v("roll", lambda x: fmt(x) + "°")),
+                  (T("Vzdolžni naklon"), v("pitch", lambda x: fmt(x) + "°")), (T("Hladilnik"), v("tFr", lambda x: fmt(x) + " °C"))]
+            for i, ime, razmik in SERV:
+                if i not in self.nast["servis"]:
+                    k2.append((T(ime), T("ni zabeležen")))
+                elif sv("odo"):
+                    se = self.nast["servis"][i] + razmik - S["odo"]
+                    k2.append((T(ime), T("ZAMUJEN"), "slabo") if se < 0 else (T(ime), "%s %d km" % (T("čez"), se)))
+                else:
+                    k2.append((T(ime), "—"))
+            k3 = [(T("Podatki"), T("ŽIVI") if zivo else T("NI PODATKOV")) + (() if zivo else ("slabo",)),
+                  (T("Starost podatkov"), "%d ms" % round((t - self.zadnji_esp) * 1000) if zivo else "—"),
+                  (T("Pi temperatura"), v("piTemp", lambda x: fmt(x) + " °C")), (T("Različica"), APPV)]
+            dog = self.zgod.v[:3] + self.dnevnik[:2]
+            k3.append(("_besedilo", T("ZGODOVINA OPOZORIL")))
+            k3 += [("_besedilo", x) for x in dog] or [("_besedilo", T("Brez dogodkov"))]
+            return {"naslov": T("SERVIS"), "kartice": [(T("Motor · živi vhodi"), k1), (T("Bivalni del in servis"), k2), (T("Sistem in dogodki"), k3)],
+                    "noga": T("Nazaj na števec: v daljincu izberi Vožnja.")}
+        if self.stran == "cool":
+            c = O.get("cool") if sv("cool") else None
+            if not c:
+                st = round(40 + D["temp"] * 100) if sv("temp") else None
+                k1 = [(T("Hladilna tekočina"), "%d °C" % st if st is not None else "—")]
+                if st is not None:
+                    k1.append(("_crta", "40 · 88 · 96 · 130 °C", (st - 40) / 90, "rdeca" if st >= 96 else "rumena" if st >= 88 else "zelena"))
+                return {"naslov": T("HLAJENJE"), "kartice": [(T("Temperatura in nivo"), k1), (T("Ventilatorja"), [("_besedilo", T("Krmilnik hlajenja ni priklopljen"))]),
+                                                             (T("Stanje in varnost"), [("_besedilo", T("Originalni termostikali ostaneta priklopljeni."))])],
+                        "noga": T("Nazaj na števec: v daljincu izberi Vožnja.")}
+            st_ = lambda x: "—" if x is None or x < -50 else "%d °C" % round(x)
+            cc = c.get("c", -99)
+            k1 = [(T("Hladilna tekočina"), st_(c.get("c"))), (T("Glava motorja"), st_(c.get("h")))]
+            k1.append((T("Nivo v posodi"), T("NIZEK!"), "slabo") if c.get("lvl") == 0 else (T("Nivo v posodi"), T("V redu") if c.get("lvl") == 1 else "—"))
+            k1.append(("_crta", "40 · 88 · 96 · 130 °C", 0 if cc < -50 else (cc - 40) / 90, "rdeca" if cc >= 96 else "rumena" if cc >= 88 else "zelena"))
+            nacin = ("AUTO", T("VKLOP"), T("IZKLOP"))
+            k2 = [("%s %d" % (T("Ventilator"), i), (T("VRTI SE") if c.get("f%d" % i) == 1 else T("miruje")) + " · " + nacin[int(c.get("m%d" % i, 0)) % 3]) for i in (1, 2)]
+            k2.append(("_besedilo", T("Originalni termostikali ostaneta priklopljeni.")))
+            var = lambda x: (T("PREGORELA / ni napetosti"), "slabo") if x == 0 else (T("V redu") if x == 1 else "—",)
+            k3 = [("%s %d" % (T("Varovalka ventilator"), i),) + var(c.get("fu%d" % i)) for i in (1, 2)]
+            k3.append((T("Čas delovanja V1 / V2"), "%d min / %d min" % (c.get("r1", 0) // 60, c.get("r2", 0) // 60)))
+            k3.append((T("Krmilnik"), T("Odziva se")) if c.get("ok") else (T("Krmilnik"), T("NE ODGOVARJA"), "slabo"))
+            return {"naslov": T("HLAJENJE"), "kartice": [(T("Temperatura in nivo"), k1), (T("Ventilatorja"), k2), (T("Stanje in varnost"), k3)],
+                    "noga": T("Nazaj na števec: v daljincu izberi Vožnja.")}
+        if self.stran == "park":
+            h = O.get("house", {}) if sv("house") else {}
+            k1 = []
+            if "soc" in h:
+                k1 += [(T("Napolnjenost"), "%d %%" % round(h["soc"] * 100)), ("_crta", "", h["soc"], "rdeca" if h["soc"] < .2 else "zelena")]
+            k1.append((T("Napetost"), fmt(h["v"]) + " V" if "v" in h else "—"))
+            if "a" in h:
+                k1.append((T("Tok"), ("−" if h["a"] < 0 else "+") + fmt(abs(h["a"])) + " A"))
+                if "soc" in h:
+                    k1.append(("", T("Polni se") if h["a"] >= 0 else "%s ~%s %s" % (T("Zdrži še"), fmt(h["soc"] * 150 / -h["a"] / 24, 0), T("dni"))))
+            if "solar" in h:
+                k1.append((T("Sončne celice"), "%d W" % round(h["solar"])))
+            w = O.get("water", {}) if sv("water") else {}
+            k2 = []
+            for kl, ime, slabo in (("fresh", "Čista voda", lambda x: x < .15), ("grey", "Odpadna voda", lambda x: x > .85)):
+                if kl in w:
+                    k2 += [(T(ime), "%d %%" % round(w[kl] * 100)), ("_crta", "", w[kl], "rdeca" if slabo(w[kl]) else "modra")]
+                else:
+                    k2.append((T(ime), "—"))
+            if sv("gas"):
+                k2 += [(T("Plin"), "%d %%" % round(S["gas"] * 100)), ("_crta", "", S["gas"], "rdeca" if S["gas"] < .15 else "rumena")]
+            else:
+                k2.append((T("Plin"), "—"))
+            k2 += [(T("Zunaj"), v("tOut", lambda x: fmt(x) + " °C")), (T("Znotraj"), v("tIn", lambda x: fmt(x) + " °C")), (T("Hladilnik"), v("tFr", lambda x: fmt(x) + " °C"))]
+            if sv("roll") and sv("pitch"):
+                r, pt = S["roll"], S["pitch"]
+                k3 = [("_libela", round(r, 1), round(pt, 1)),
+                      (T("Bočno"), "%s° · %s %d cm" % (fmt(r), T("razlika"), round(abs(math.tan(math.radians(r))) * 180))),
+                      (T("Vzdolžno"), "%s° · %s %d cm" % (fmt(pt), T("razlika"), round(abs(math.tan(math.radians(pt))) * 345)))]
+                if abs(r) < .3 and abs(pt) < .3:
+                    k3.append(("", T("RAVNO")))
+            else:
+                k3 = [("_besedilo", T("Ni tipala nagiba"))]
+            return {"naslov": T("KAMP"), "kartice": [(T("Bivalna baterija"), k1), (T("Voda, plin, temperature"), k2), (T("Libela"), k3)],
+                    "noga": T("Nazaj na števec: v daljincu izberi Vožnja.")}
+        if self.stran == "settings":
+            N = self.nast
+            k1 = [(T("Jezik"), T("slovenščina") if J == "sl" else T("angleščina")), (T("Nočni način"), dane(N["night"])),
+                  (T("Glasovna opozorila"), dane(N["voice"])), (T("Varovanje ob parkiranju"), dane(N["sentry"])),
+                  (T("Samodejni prikaz kamer"), dane(N["auto"]))]
+            k2 = [(T("Glava motorja"), "%d °C" % MEJE["headMax"]), (T("EGT opozorilo"), "%d °C" % MEJE["egtMax"]),
+                  (T("Tlak olja v prostem teku"), fmt(MEJE["oilIdle"]) + " bar"), (T("Tlak olja nad 1200 /min"), fmt(MEJE["oilHi"]) + " bar"),
+                  (T("Najmanjša napetost polnjenja"), fmt(MEJE["voltMin"]) + " V"), (T("Najhitrejši dvig temperature"), fmt(MEJE["riseMax"]) + " °C/s")]
+            k3 = [(T("Različica"), APPV), (T("Daljinec"), T("povezan") if self.daljinec_viden else T("ni povezan"))]
+            if self.daljinec:
+                k3 += [("PIN", self.daljinec["pin"])] + ([("_besedilo", self.daljinec["url"])] if self.daljinec["url"] else [])
+            k3.append(("_besedilo", T("Spremembe nastavitev: v daljincu na telefonu.")))
+            return {"naslov": T("NASTAVITVE"), "kartice": [(T("Prikaz"), k1), (T("Zaščita motorja – meje"), k2), (T("Aplikacija"), k3)],
+                    "noga": T("Nazaj na števec: v daljincu izberi Vožnja.")}
+        return None
+
+    # ----- strani s podatki -----
+    def _info(self, t):
+        J, S, O = self.nast["lang"], self.S, self.O
+        sv = lambda k: self.svez(k, t, 5.0)
+        v = [time.strftime("%H:%M", time.localtime(t)) + ("   ·   " + tr(J, "akumulator") + " " + fmt(S["volt"]) + " V" if sv("volt") and S["volt"] > 1 else "")]
+        if self.varuje:
+            v.append("● " + tr(J, "Varovanje vklopljeno"))
+        if self.radio.on:
+            v.append("♪ %s · %s" % (self.radio.ime(), tr(J, self.radio.napaka or "predvaja")))
+        if sv("house") and "v" in O.get("house", {}):
+            v.append("%s %s V · %s %s V" % (tr(J, "Zagonski"), fmt(S["volt"]), tr(J, "bivalni"), fmt(O["house"]["v"])))
+        if sv("temp"):
+            v.append("%s %d °C" % (tr(J, "Motor"), round(40 + self.D["temp"] * 100)) + (" · %s %d °C" % (tr(J, "izpuh"), round(S["egt"])) if sv("egt") else ""))
+        if sv("tpms") and "tpms" in O:
+            v.append(tr(J, "Pnevmatike") + " " + " / ".join(fmt(x) for x in O["tpms"]) + " bar")
+        if sv("fuel"):
+            v.append("%s %s l/100 km · %s %d km" % (tr(J, "Poraba"), fmt(S["cons"]), tr(J, "doseg"), round(S["fuel"] * 90 / (S["cons"] or 9.6) * 100)))
+        if sv("alt"):
+            v.append("%s %d m" % (tr(J, "Višina"), round(S["alt"])) + (" · %s %s %%" % (tr(J, "naklon"), fmt(S.get("incline", 0), 0)) if sv("incline") else ""))
+        P = self.pot
+        if sv("trip"):
+            # povprečje iz kilometrov TE vožnje: dnevni števec se ohrani čez ponovni zagon, čas vožnje pa ne
+            # največja hitrost te vožnje (namesto povprečne – Danielova odločitev 18. 12.)
+            najv = "%d" % round(P["max"]) if P["max"] > 2 else "—"
+            v.append("%s %s km · max %s km/h · %d:%02d h" % (tr(J, "Vožnja"), fmt(S["trip"]), najv, P["sek"] // 3600, P["sek"] % 3600 // 60))
+        if P["odo0"] is not None and sv("odo"):
+            km, l = S["odo"] - P["odo0"], (P["gorivo0"] - S["fuel"]) * 90
+            v.append("%s %s km · %s l · %s l/100" % (tr(J, "Od tankanja"), fmt(km, 0), fmt(l), fmt(l / km * 100)) if km > 2 and l > 0
+                     else "%s %s km" % (tr(J, "Od tankanja"), fmt(max(0, km))))
+        if sv("odo"):
+            for i, ime, razmik in SERV:
+                if i in self.nast["servis"]:
+                    se = self.nast["servis"][i] + razmik - S["odo"]
+                    if se < 2000:
+                        v.append("%s: %s" % (tr(J, ime), tr(J, "ZAMUJEN") if se < 0 else "%s %d km" % (tr(J, "čez"), se)))
+        return v[int(t / 6) % len(v)]
+
+    # ----- korak prikaza -----
+    def korak(self, dt, t=None):
+        nastavi_jezik(self.nast["lang"])
+        """Premakne kazalce proti izmerjenim vrednostim in vrne slovar za izris."""
+        t = time.time() if t is None else t
+        dt = min(.1, max(0.0, dt))
+        with self.z:
+            S, D, V, J = self.S, self.D, self.V, self.nast["lang"]
+            zivo = bool(self.zadnji_esp) and t - self.zadnji_esp < 3.0
+            if self.prvi and zivo:                       # prvi podatki: gorivo in temperatura takoj na mesto
+                D["fuel"], D["temp"], self.prvi = S["fuel"], S["temp"], False
+            # zagonski preizkus (samo prikaz, meritve ostanejo nedotaknjene) – le ob potrjenem mirovanju
+            bt = 99.0 if self.zagon_t is None else t - self.zagon_t
+            miruje = (not zivo) or (S["speed"] < 1 and S["rpm"] < 1.2)
+            pomet = (1.0 if .3 < bt < 1.2 else 0.0) if bt < 2.2 and miruje else None
+            test = bt < 1.8 and miruje
+            for k, mx, polno in (("speed", 186.0, 180.0), ("rpm", 5.15, 5.0)):
+                cilj = polno * pomet if pomet is not None else (S[k] if zivo else 0.0)
+                prej = cilj - D[k]
+                V[k] += (prej * 81 - 18 * V[k]) * dt      # kritično dušeno (w = 9), brez prekoračitve
+                D[k] += V[k] * dt
+                if prej * (cilj - D[k]) < 0:
+                    D[k], V[k] = cilj, 0.0
+                D[k] = min(max(D[k], 0.0), mx)
+            for k in ("fuel", "temp"):
+                D[k] += (S[k] - D[k]) * min(1.0, dt * .8)
+            # dnevni računalnik
+            P = self.pot
+            if zivo:
+                if P["odo_start"] is None and self.svez("odo", t, 5.0):
+                    P["odo_start"] = S["odo"]
+                if P["max"] < D["speed"] <= 180:
+                    P["max"] = D["speed"]
+                if S["speed"] > 2:
+                    P["sek"] += dt
+                if P["gorivo_prej"] is None or S["fuel"] > P["gorivo_prej"] + .05:      # tankanje
+                    P["gorivo0"], P["odo0"] = S["fuel"], S["odo"]
+                P["gorivo_prej"] = S["fuel"]
+            self._opozorila(t, zivo, bt)
+            self.radio.preveri(t)
+            self._varovanje(t)
+            g = self.O.get("gps") if self.svez("gps", t, 3.0) else None
+            self.nav.korak(dt, g, D["speed"] if zivo else 0.0)
+            self._kamera(t)
+            if self.stran not in ("drive", "nav") and not (self.stran == "cam" and self.kam_samodejno) and zivo and S["speed"] > 2:
+                self.stran = "drive"
+            lamps = {k: True for k in LUCKE} if test else {k: (v and self.svez("lamp:" + k, t)) for k, v in self.lamps.items()}
+            opomba = ""
+            if t < self.sporocilo_do:
+                opomba = self.sporocilo
+            elif not zivo:
+                opomba = tr(J, "NI PODATKOV SENZORJEV" if self.zadnji_esp else "ČAKAM NA PODATKE …")
+            elif S.get("spdEst") is True and self.svez("spdEst", t):
+                opomba = tr(J, "NI SIGNALA GPS – HITROST JE OCENA")
+            elif S.get("odoUnset") is True and self.svez("odoUnset", t) and S["speed"] < 2:
+                opomba = tr(J, "KILOMETRI NISO VNESENI – vpiši jih v daljincu")
+            vrh = self.delni
+            if not vrh and self.koda_smer and S["speed"] < 2:
+                vrh = tr(J, "KODA ZA SMER") + "  " + self.koda_smer[:3] + " " + self.koda_smer[3:]
+            if not vrh and self.daljinec and not self.daljinec_viden and self.daljinec_t and t - self.daljinec_t < 180:
+                vrh = tr(J, "DALJINEC") + "  " + (self.daljinec["url"] + "   " if self.daljinec["url"] else "") + "PIN " + self.daljinec["pin"]
+            return {"speed": D["speed"], "rpm": D["rpm"], "fuel": D["fuel"], "temp": D["temp"], "odo": S["odo"], "trip": S["trip"],
+                    "cons": S["cons"], "lamps": lamps, "info": self._info(t), "opomba": opomba, "vrh": vrh, "test": test,
+                    "dnevni": tr(J, "dnevni"), "alarm": self._alarm_vrstica(t),
+                    "temp_ni": zivo and not self.svez("temp", t), "fuel_ni": zivo and not self.svez("fuel", t),
+                    "tOut": S.get("tOut") if self.svez("tOut", t) else None, "egt": S.get("egt") if self.svez("egt", t) else None,
+                    "pot_max": self.pot["max"], "pot_sek": self.pot["sek"], "zunaj": tr(J, "Zunaj"), "doseg_b": tr(J, "doseg"),
+                    "stran": self._stran(t, zivo)}
+
+    def _stran(self, t, zivo):
+        if self.stran == "drive":
+            return None
+        if self.stran == "cam":
+            return self._kam_stran(t, zivo)
+        if self.stran != "nav":
+            return self.stran_podatki(int(t * 2) / 2.0)
+        k = int(t * 5)                                   # navigacija: nova slika največ 5-krat na sekundo
+        if self._nav_k[0] != k:
+            self._nav_k = (k, self._nav_stran(t, zivo))
+        return self._nav_k[1]
+
+    def _alarm_vrstica(self, t):
+        """Vsa opozorila v eni vrstici; če jih je preveč, se menjajo vsake 3 s."""
+        a = self.alarmi_zdaj
+        if not a:
+            return ""
+        vse = " · ".join(a)
+        if len(vse) <= 78:
+            return vse
+        return "%s   (%d/%d)" % (a[int(t / 3) % len(a)], int(t / 3) % len(a) + 1, len(a))
+
+
+def poslusaj(stanje, ustavi, izhod=None):
+    """Nit: bere pakete z mostu in pošilja stanje za daljinec; ob prekinitvi se znova poveže."""
+    import asyncio
+    try:
+        import websockets
+    except ImportError:
+        log("Manjka python3-websockets – podatkov ne bo")
+        return
+
+    async def tek():
+        while not ustavi.is_set():
+            try:
+                async with websockets.connect(WS_URL, max_size=65536) as ws:
+                    log("Povezan z mostom")
+                    while not ustavi.is_set():
+                        while izhod is not None:
+                            try:
+                                await ws.send(json.dumps(izhod.get_nowait(), separators=(",", ":")))
+                            except queue.Empty:
+                                break
+                        try:
+                            msg = await asyncio.wait_for(ws.recv(), timeout=.25)
+                        except asyncio.TimeoutError:
+                            continue
+                        try:
+                            stanje.sprejmi(json.loads(msg))
+                        except ValueError:
+                            pass
+            except Exception:
+                await asyncio.sleep(1.0)
+    asyncio.run(tek())
+
+
+# ---------------- zaslon (pygame) ----------------
+def tek_zaslon():
+    if not os.environ.get("WAYLAND_DISPLAY") and not os.environ.get("DISPLAY"):
+        os.environ.setdefault("SDL_VIDEODRIVER", "kmsdrm")      # brez namizja: naravnost na zaslon
+    os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+    import pygame
+    pygame.display.init()
+    info = pygame.display.Info()
+    zaslon = pygame.display.set_mode((info.current_w, info.current_h), pygame.FULLSCREEN | pygame.NOFRAME)
+    pygame.mouse.set_visible(False)
+    zw, zh = zaslon.get_size()
+    log("Zaslon %d×%d, gonilnik %s" % (zw, zh, pygame.display.get_driver()))
+    zaslon.fill((0, 0, 0))
+    pygame.display.flip()
+    try:                                                       # radio, ki je ostal od prejšnjega zagona
+        subprocess.run(["pkill", "-f", "force-media-title=hymer-radio"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    n = nastavitve()
+    nast = AppNast()
+    stanje, ustavi, izhod = Stanje(nast), threading.Event(), queue.Queue()
+    stanje.zagon_t = time.time()
+    threading.Thread(target=poslusaj, args=(stanje, ustavi, izhod), daemon=True).start()
+    if n.get("smer"):
+        zveza = Smer(n["smer"], stanje)
+
+        def smer_nit():
+            while not ustavi.wait(1.0):
+                zveza.tik(time.time())
+        threading.Thread(target=smer_nit, daemon=True).start()
+        stanje.posod = Posodobitev(n["smer"], HERE, najdi_index())
+
+        def posodabljaj():
+            while not ustavi.wait(20):
+                stanje.posod.preveri(time.time())
+        threading.Thread(target=posodabljaj, daemon=True).start()
+    # napis HYMERMOBIL takoj, podoba števca se medtem pripravi
+    try:
+        u = Image.open(os.path.join(HERE, "splash.png")).convert("RGB")
+        k = min(zw / u.size[0], zh / u.size[1], 1.0)
+        u = u.resize((max(1, int(u.size[0] * k)), max(1, int(u.size[1] * k))))
+        zaslon.blit(pygame.image.frombuffer(u.tobytes(), u.size, "RGB"), ((zw - u.size[0]) // 2, (zh - u.size[1]) // 2))
+        pygame.display.flip()
+        log("Napis HYMERMOBIL na zaslonu")
+    except Exception as e:
+        log("Uvodne slike ni:", e)
+    svetlost = lambda: .55 if nast["night"] else 1.0
+    risar = naredi_risarja(zw, zh, n, svetlost(), stanje.nast["tema"], stanje.nast["lang"])
+    log("Podoba pripravljena (%d×%d na %d,%d)" % (risar.w, risar.h, risar.x0, risar.y0))
+    ura = pygame.time.Clock()
+    zadnji = time.time()
+    prva = True
+    stevec, t_izris, t_porocilo, t_stanje = 0, 0.0, time.time(), 0.0
+    try:
+        while True:
+            for e in pygame.event.get():
+                if e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and e.key in (pygame.K_ESCAPE, pygame.K_q)):
+                    return
+            zdaj = time.time()
+            if stanje.ukazi:                                       # ukazi z daljinca
+                with stanje.z:
+                    cakajo, stanje.ukazi = stanje.ukazi, []
+                for cmd, arg in cakajo:
+                    if stanje.ukaz(cmd, arg, zdaj):
+                        risar = naredi_risarja(zw, zh, n, svetlost(), stanje.nast["tema"], stanje.nast["lang"])   # nočni način, nova tema ali jezik
+                        prva = True
+                izhod.put({"state": stanje.za_daljinec(zdaj)})
+                t_stanje = zdaj
+            elif zdaj - t_stanje > 3:                              # kot localPush v brskalniku: daljinec vidi tudi samodejne spremembe
+                t_stanje = zdaj
+                while izhod.qsize() > 5:                           # most ni povezan: ne kopiči
+                    try:
+                        izhod.get_nowait()
+                    except queue.Empty:
+                        break
+                izhod.put({"state": stanje.za_daljinec(zdaj)})
+            st = stanje.korak(zdaj - zadnji, zdaj)
+            zadnji = zdaj
+            if stanje.cas_za_posodobitev(zdaj):
+                log("Nameščam različico", stanje.posod.pripravljena, "– ponovni zagon")
+                return                                             # zagon_stevca.sh aplikacijo zažene znova
+            t0 = time.time()
+            kosi = risar.kosi(st)
+            if prva:
+                zaslon.fill((0, 0, 0))
+            okna = []
+            for x, y, im in kosi:
+                zaslon.blit(pygame.image.frombuffer(im.tobytes(), im.size, "RGB"), (risar.x0 + x, risar.y0 + y))
+                okna.append((risar.x0 + x, risar.y0 + y, im.size[0], im.size[1]))
+            if prva:
+                pygame.display.flip()
+                prva = False
+                log("Števec na zaslonu")
+            elif okna:
+                pygame.display.update(okna)
+            t_izris += time.time() - t0
+            stevec += 1
+            if zdaj - t_porocilo > 30:
+                log("izris %.1f ms na sliko, %.0f slik/s" % (1000 * t_izris / stevec, stevec / (zdaj - t_porocilo)))
+                stevec, t_izris, t_porocilo = 0, 0.0, zdaj
+            ura.tick(30)
+    finally:
+        ustavi.set()
+        stanje.radio.ustavi()
+        stanje.kamera.vklopi(False)
+        pygame.quit()
+
+
+def main(argv):
+    def arg(ime):
+        return argv[argv.index(ime) + 1] if ime in argv and argv.index(ime) + 1 < len(argv) else None
+    vel = (arg("--zaslon") or "1920x720").lower().split("x")
+    zw, zh = int(vel[0]), int(vel[1])
+    n = nastavitve()
+    if "--tovis" in argv:
+        n = dict(n, tovis=True)
+    demo = {}
+    for kos in (arg("--demo") or "").split(","):
+        if "=" in kos:
+            k, v = kos.split("=", 1)
+            demo[k.strip()] = [x for x in v.split("+") if x] if k.strip() == "lamps" else float(v)
+    if "--png" in argv or "--hitrost" in argv:
+        t0 = time.time()
+        r = naredi_risarja(zw, zh, n, 1.0, arg("--tema"), "en" if "--en" in sys.argv else "sl")
+        priprava = time.time() - t0
+        st = Stanje()
+        if "--noc" in argv:
+            r = naredi_risarja(zw, zh, n, .55, arg("--tema"), "en" if "--en" in sys.argv else "sl")
+        if "--en" in argv:
+            st.nast.d["lang"] = "en"
+        o = {k: v for k, v in demo.items() if k != "lamps"}
+        o["lamps"] = {k: True for k in demo.get("lamps", [])}
+        st.sprejmi(o, 1000.0)
+        for _ in range(400):
+            d = st.korak(.033, 1000.5)
+        if "opomba" in demo or arg("--opomba"):
+            d["opomba"] = arg("--opomba") or ""
+        if "--hitrost" in argv:
+            r.zaplate(d, 0.0)
+            t0 = time.time()
+            for i in range(120):
+                d["speed"] = 30 + i * 1.0; d["rpm"] = 1 + i * .02; d["fuel"] = .3 + i * .002
+                for x, y, im in r.zaplate(d, 0.0):
+                    im.tobytes()
+            t1 = (time.time() - t0) / 120 * 1000
+            t0 = time.time()
+            for i in range(20):
+                d["trip"] = i * .1
+                for x, y, im in r.zaplate(d, 0.0):
+                    im.tobytes()
+            t2 = (time.time() - t0) / 20 * 1000
+            t0 = time.time()
+            for i in range(200):
+                r.zaplate(d, 0.0)
+            t3 = (time.time() - t0) / 200 * 1000
+            print("priprava %.2f s · gibanje kazalcev %.1f ms na sliko · sprememba napisa %.1f ms · mirovanje %.2f ms  (%d×%d)" % (priprava, t1, t2, t3, r.w, r.h))
+        if "--png" in argv:
+            cela = Image.new("RGB", (zw, zh), (0, 0, 0))
+            cela.paste(r.uvodna() if "--uvod" in argv else r.narisi(d, 0.0), (r.x0, r.y0))
+            cela.save(arg("--png"))
+            print("shranjeno", arg("--png"), "polje", r.x0, r.y0, r.w, r.h)
+        return
+    tek_zaslon()
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
