@@ -15,6 +15,8 @@ Kaj dela:
   Brez signala (predor) števec 60 s kaže zadnjo hitrost kot OCENO, potem nič; ko se signal vrne,
   se manjkajoča pot prišteje iz razdalje med zadnjo in prvo točko.
 * GORIVO IN TEMPERATURA: popravek po točkah (»zdaj je poln«, »zdaj je rezerva«, »zdaj je 85 °C«).
+* UMERITEV GORIVA OB TOČENJU: med točenjem od rezerve do vrha beleži plovec. Črpalka toči približno
+  enakomerno, zato čas pove, koliko goriva je že v rezervoarju; iz enega točenja nastane cela krivulja.
 """
 import csv, hashlib, json, math, os, time
 from collections import deque
@@ -31,6 +33,10 @@ UM_MIN_GPS, UM_MIN_ESP = 30.0, 15.0     # km/h: umerjanje samo pri vožnji
 UM_VZORCEV = 60           # toliko enakomernih vzorcev za prvo umeritev
 ESP_SVEZ = 3.0            # s: po tem času brez hitrosti z ESP32 velja, da pletenice ni
 SHRANI_S, SHRANI_KM = 60.0, 0.5
+TOC_MIN_S = 30.0          # s: krajše točenje ni dovolj za krivuljo
+TOC_MAX_S = 1500.0        # s: po 25 minutah se snemanje samo prekliče
+TOC_MIN_DVIG = 0.15       # plovec se mora dvigniti vsaj za toliko (delež skale)
+TOC_TOCK = 8              # toliko točk ima krivulja (kot Popravek)
 
 
 def razdalja_km(a, b):
@@ -96,6 +102,9 @@ class Merilnik:
         self.k_umerjen = bool(s.get("k_umerjen", False))
         self.samo_gps = bool(s.get("samo_gps", False))
         self.gorivo = Popravek(0.0, 1.0, s.get("gorivo"))
+        r = s.get("rezervoar")
+        self.rezervoar = float(r) if isinstance(r, (int, float)) and not isinstance(r, bool) and 20 <= r <= 300 else None
+        self.toc = None                   # snemanje točenja: {"vz": [(aktivni čas, plovec)], "akt": s, "t": zadnji čas, "premor": bool}
         self.temp = Popravek(0.0, 1.2, s.get("temp"))
         # tekoče stanje (se ne shranjuje)
         self.t_esp = None; self.v_esp_sur = 0.0; self.v_esp_prej = None
@@ -139,7 +148,8 @@ class Merilnik:
     def shrani(self):
         d = {"odo": round(self.odo, 3), "odo_vnesen": self.odo_vnesen, "trip": round(self.trip, 3),
              "k": round(self.k, 5), "k_umerjen": self.k_umerjen, "samo_gps": self.samo_gps,
-             "gorivo": [list(p) for p in self.gorivo.tocke], "temp": [list(p) for p in self.temp.tocke]}
+             "gorivo": [list(p) for p in self.gorivo.tocke], "temp": [list(p) for p in self.temp.tocke],
+             "rezervoar": self.rezervoar}
         obj = {"podatki": d, "vsota": self._vsota(d)}
         try:
             self._pisi(self.f_glavna, obj)
@@ -189,12 +199,102 @@ class Merilnik:
             obj["trip"] = round(min(self.trip, 99999.0), 2)
         if isinstance(obj.get("fuel"), (int, float)) and not isinstance(obj.get("fuel"), bool):
             self.sur_gorivo = float(obj["fuel"])
+            self._toc_vzorec(t)
             obj["fuel"] = round(min(max(self.gorivo(self.sur_gorivo), 0.0), 1.0), 3)
         if isinstance(obj.get("temp"), (int, float)) and not isinstance(obj.get("temp"), bool):
             self.sur_temp = float(obj["temp"])
             obj["temp"] = round(min(max(self.temp(self.sur_temp), 0.0), 1.2), 3)
         self._po_potrebi_shrani(t)
         return obj
+
+    # ---------------- umeritev goriva ob točenju ----------------
+    def _toc_vzorec(self, t):
+        """Med snemanjem vsako sekundo zabeleži plovec. Čas teče samo, ko ni premora."""
+        T = self.toc
+        if T is None:
+            return
+        dt = t - T["t"]
+        T["t"] = t
+        if T["premor"] or dt <= 0 or dt > 5.0:          # premor ali luknja v podatkih: čas se ne šteje
+            return
+        T["akt"] += dt
+        if T["akt"] > TOC_MAX_S:
+            self.toc = None
+            self._dnevnik("umeritev ob točenju", "preklicano", "predolgo")
+            return
+        if not T["vz"] or T["akt"] - T["vz"][-1][0] >= 1.0:
+            T["vz"].append((T["akt"], self.sur_gorivo))
+
+    def _toc_dvig(self):
+        vz = self.toc["vz"] if self.toc else []
+        return (max(v for _, v in vz) - vz[0][1]) if vz else 0.0
+
+    def _toc_krivulja(self, litri=None):
+        """Iz posnetka izračuna točke (plovec, delež rezervoarja). Vrne (točke, sporočilo)."""
+        T = self.toc
+        vz = T["vz"]
+        if T["akt"] < TOC_MIN_S or len(vz) < 20:
+            return None, "prekratko"
+        cas = [c for c, _ in vz]
+        sur = [v for _, v in vz]
+        gl = []                                          # mediana petih (pljuskanje), nato nikoli navzdol
+        for i in range(len(sur)):
+            okno = sorted(sur[max(0, i - 2):i + 3])
+            gl.append(okno[len(okno) // 2])
+        rep = sorted(sur[-max(5, len(sur) // 10):])      # vrh: mediana zadnje desetine (šum ga ne sme dvigniti)
+        vrh = rep[len(rep) // 2]
+        gl = [min(v, vrh) for v in gl]
+        for i in range(1, len(gl)):
+            gl[i] = max(gl[i], gl[i - 1])
+        r0, r1 = gl[0], gl[-1]
+        if r1 - r0 < TOC_MIN_DVIG:
+            return None, "ni dviga"
+        konec = cas[-1]
+        # začetno stanje: iz litrov in prostornine, sicer velja, da se je začelo pri lučki rezerve
+        if litri is not None and self.rezervoar:
+            f0 = min(max(1.0 - litri / self.rezervoar, 0.0), 0.9)
+        else:
+            f0 = RES_DELEZ
+        delez = lambda c: f0 + (1.0 - f0) * c / konec
+        i_vrh = next(j for j, v in enumerate(gl) if v >= r1 - 1e-9)      # trenutek, ko plovec pride do vrha
+        tocke = [(round(r0, 4), round(f0, 4))]
+        for k in range(1, TOC_TOCK - 1):                 # točke enakomerno po času (= po litrih) do vrha plovca
+            c = cas[i_vrh] * k / (TOC_TOCK - 1)
+            i = next(j for j, x in enumerate(cas) if x >= c)
+            if gl[i] - tocke[-1][0] > 0.01 and r1 - gl[i] > 0.01:
+                tocke.append((round(gl[i], 4), round(delez(cas[i]), 4)))
+        tocke.append((round(r1, 4), 1.0))                # plovec na vrhu = poln (zadnjih litrov ne zazna)
+        return tocke, "ok"
+
+    def _toc_ukaz(self, arg):
+        if arg == "start":
+            if self.sur_gorivo is None:
+                return False, "ni meritve"
+            t = self.ura()
+            self.toc = {"vz": [(0.0, self.sur_gorivo)], "akt": 0.0, "t": t, "premor": False}
+            return True, "ok"
+        if self.toc is None:
+            return False, "ni snemanja"
+        if arg in ("pause", "resume"):
+            self.toc["premor"], self.toc["t"] = arg == "pause", self.ura()
+            return True, "ok"
+        if arg == "cancel":
+            self.toc = None
+            return True, "ok"
+        if isinstance(arg, dict) and set(arg) == {"stop"}:
+            litri = arg["stop"]
+            if litri is not None and not (isinstance(litri, (int, float)) and not isinstance(litri, bool) and 1 <= litri <= 300):
+                return False, "vrednost"
+            tocke, kaj = self._toc_krivulja(litri)
+            if tocke is None:
+                return False, kaj                         # snemanje ostane, da se lahko nadaljuje ali prekliče
+            stare = len(self.gorivo.tocke)
+            self.gorivo.tocke = tocke
+            self._dnevnik("umeritev ob točenju", "%d točk, %d s%s" % (stare, int(self.toc["akt"]), "" if litri is None else ", %s l" % litri),
+                          " ".join("%.2f>%.2f" % p for p in tocke))
+            self.toc = None
+            return self.shrani(), "ok"
+        return False, "vrednost"
 
     def pletenica(self, t):
         return self.t_esp is not None and t - self.t_esp < ESP_SVEZ
@@ -292,7 +392,9 @@ class Merilnik:
     def stanje(self):
         return {"odo": int(self.odo), "vnesen": self.odo_vnesen, "trip": round(self.trip, 1),
                 "k": round(self.k, 4), "umerjen": self.k_umerjen, "samoGps": self.samo_gps,
-                "gorivoT": len(self.gorivo.tocke), "tempT": len(self.temp.tocke),
+                "gorivoT": len(self.gorivo.tocke), "tempT": len(self.temp.tocke), "rezervoar": self.rezervoar,
+                "toc": None if self.toc is None else {"s": int(self.toc["akt"]), "premor": self.toc["premor"],
+                                                      "dvig": round(self._toc_dvig(), 2)},
                 "gorivo": None if self.sur_gorivo is None else round(self.gorivo(self.sur_gorivo), 2),
                 "temp": None if self.sur_temp is None else round(40 + self.temp(self.sur_temp) * 100)}
 
@@ -346,6 +448,16 @@ class Merilnik:
             self.temp.dodaj(self.sur_temp, (arg - 40) / 100.0)
             self._dnevnik("umeritev temperature", round(self.sur_temp, 3), arg)
             return self.shrani(), "ok"
+        if cmd == "tank":                              # prostornina rezervoarja v litrih (za umeritev z litri)
+            if arg is None:
+                self.rezervoar = None
+            elif cel(arg) and 20 <= arg <= 300:
+                self.rezervoar = float(arg)
+            else:
+                return False, "vrednost"
+            return self.shrani(), "ok"
+        if cmd == "fuelrec":
+            return self._toc_ukaz(arg)
         if cmd == "calreset":
             if arg == "fuel":
                 self.gorivo.tocke = []
@@ -361,4 +473,4 @@ class Merilnik:
         return False, "ukaz"
 
 
-UKAZI = ("odoset", "odofix", "trip0", "gpsonly", "fuelcal", "tempcal", "calreset")
+UKAZI = ("odoset", "odofix", "trip0", "gpsonly", "fuelcal", "tempcal", "calreset", "tank", "fuelrec")

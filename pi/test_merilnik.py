@@ -168,5 +168,58 @@ for o in ({"speed": "x"}, {"speed": True}, {"fuel": None}, {}, {"speed": -5}, {"
     if not ok: break
 preveri("Napačni paketi ne povzročijo napake", ok and m.odo < 1e-6, m.odo)
 
+# 12. umeritev goriva ob točenju: nelinearen plovec, pljuskanje, plovec pride do vrha pred koncem točenja
+def plovec(f):                       # pravi delež rezervoarja -> kar kaže plovec (ukrivljeno, nad 93 % se ne premakne več)
+    return 0.05 + 0.9 * min(f, 0.93) ** 1.7 / 0.93 ** 1.7
+
+def toci(m, u, f0, sek, premor=None, sum_=0.006):
+    for i in range(int(sek * 5) + 1):
+        c = i / 5.0
+        if premor and abs(c - premor[0]) < 0.11:
+            m.ukaz("fuelrec", "pause"); u.t += premor[1]; m.esp({"fuel": plovec(f0 + (1 - f0) * c / sek)}, u.t); m.ukaz("fuelrec", "resume")
+        m.esp({"fuel": plovec(f0 + (1 - f0) * c / sek) + rnd.uniform(-sum_, sum_)}, u.t)
+        u.t += 0.2
+
+m, u = nov()
+preveri("Točenje: brez meritve plovca se snemanje ne začne", m.ukaz("fuelrec", "start") == (False, "ni meritve") and m.ukaz("fuelrec", {"stop": None}) == (False, "ni snemanja"))
+m.esp({"fuel": plovec(0.10)}, u.t)
+preveri("Točenje: začetek snemanja", m.ukaz("fuelrec", "start") == (True, "ok") and m.stanje()["toc"]["s"] == 0)
+toci(m, u, 0.10, 10)
+preveri("Točenje: prekratko snemanje se ne shrani, snemanje teče naprej", m.ukaz("fuelrec", {"stop": None}) == (False, "prekratko") and m.toc is not None and m.gorivo.tocke == [])
+m.ukaz("fuelrec", "cancel")
+m.esp({"fuel": plovec(0.10)}, u.t); m.ukaz("fuelrec", "start")
+toci(m, u, 0.10, 140)
+ok_, kaj = m.ukaz("fuelrec", {"stop": None})
+nap = max(abs(m.gorivo(plovec(f)) - f) for f in (0.10, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8))
+nap9 = abs(m.gorivo(plovec(0.9)) - 0.9)             # tik pod vrhom kaže nekaj več, ker plovec na vrhu velja za poln
+preveri("Točenje od rezerve do vrha: od 10 do 80 % na 3 % natančno, pri 90 % na 7 %", ok_ and kaj == "ok" and nap < 0.03 and nap9 < 0.07 and 6 <= len(m.gorivo.tocke) <= 8 and m.toc is None, (round(nap, 3), round(nap9, 3)))
+preveri("Točenje: plovec na vrhu pomeni poln, pod rezervo gre proti nič", m.gorivo(plovec(1.0)) > 0.995 and m.gorivo(plovec(0.05)) < 0.10 and m.gorivo(0.0) == 0.0, (m.gorivo(plovec(1.0)), m.gorivo(plovec(0.05))))
+m2 = M.Merilnik(m.mapa, ura=u)
+preveri("Točenje: krivulja preživi ponovni zagon in je v dnevniku", m2.gorivo.tocke == m.gorivo.tocke and "umeritev ob točenju" in open(m.f_dnevnik, encoding="utf-8").read())
+# premor med točenjem (ročica spuščena 40 s) ne pokvari krivulje
+m, u = nov(); m.esp({"fuel": plovec(0.10)}, u.t); m.ukaz("fuelrec", "start")
+toci(m, u, 0.10, 120, premor=(50.0, 40.0))
+ok_, kaj = m.ukaz("fuelrec", {"stop": None})
+nap = max(abs(m.gorivo(plovec(f)) - f) for f in (0.2, 0.4, 0.6, 0.8))
+preveri("Točenje s premorom: čas premora se ne šteje", ok_ and nap < 0.04, round(nap, 3))
+# z litri in prostornino: točenje se lahko začne kjerkoli (tu pri 35 %)
+m, u = nov()
+preveri("Rezervoar: prostornina se shrani, nesmiselna se zavrne", m.ukaz("tank", 80) == (True, "ok") and m.ukaz("tank", 5)[0] is False and m.stanje()["rezervoar"] == 80)
+m.esp({"fuel": plovec(0.35)}, u.t); m.ukaz("fuelrec", "start")
+toci(m, u, 0.35, 100)
+ok_, kaj = m.ukaz("fuelrec", {"stop": 52})          # 65 % od 80 l
+nap = max(abs(m.gorivo(plovec(f)) - f) for f in (0.35, 0.5, 0.65, 0.8, 0.9))
+preveri("Točenje z litri: začetek ni pri rezervi, krivulja vseeno prava", ok_ and nap < 0.04 and abs(m.gorivo.tocke[0][1] - 0.35) < 0.001, round(nap, 3))
+# plovec se ne premakne (pokvarjen ali kontakt ugasnjen): nič se ne shrani
+m, u = nov(); m.esp({"fuel": 0.3}, u.t); m.ukaz("fuelrec", "start")
+for i in range(300): m.esp({"fuel": 0.3 + rnd.uniform(-.004, .004)}, u.t); u.t += 0.2
+preveri("Točenje: brez dviga plovca se umeritev zavrne", m.ukaz("fuelrec", {"stop": None}) == (False, "ni dviga") and m.gorivo.tocke == [])
+m.v = 30.0
+preveri("Točenje: med vožnjo ukazi niso dovoljeni", m.ukaz("fuelrec", "cancel") == (False, "vozi"))
+m.v = 0.0; u.t += 3000; m.esp({"fuel": 0.3}, u.t); u.t += 1; m.esp({"fuel": 0.3}, u.t)
+for i in range(1600): m.esp({"fuel": 0.3}, u.t); u.t += 1.0
+preveri("Točenje: pozabljeno snemanje se po 25 minutah samo prekliče", m.toc is None)
+preveri("Točenje: napačni ukazi", m.ukaz("fuelrec", "x")[0] is False and m.ukaz("fuelrec", {"stop": "a"})[0] is False and m.ukaz("tank", True)[0] is False)
+
 print("\n%d od %d preverb uspešnih" % (sum(izidi), len(izidi)))
 sys.exit(0 if all(izidi) else 1)
