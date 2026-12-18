@@ -2661,7 +2661,7 @@ def tek_zaslon():
     nit = threading.Thread(target=pripravi, daemon=True)
     nit.start()
     uvod = 0
-    if n.get("uvod", True) and os.path.isfile(os.path.join(HERE, "uvod.zip")):
+    if n.get("uvod", False) and os.path.isfile(os.path.join(HERE, "uvod.zip")):    # privzeto brez videa: najhitreje do števca ("uvod": true v nastavitve.json ga vklopi)
         try:
             log("Uvodni video se začne")
             uvod = predvajaj_uvod(zaslon, zw, zh, n, stanje, svetlost())
