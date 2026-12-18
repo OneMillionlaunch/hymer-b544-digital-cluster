@@ -57,7 +57,8 @@ def DIODE(ref,val,lcsc,x,y,nk,na,smb=False):   # vodoravno, katoda levo (pin1)
 # ---------- jezički ----------
 # V5.6e (18. 12.): vrstni red obrnjen po meritvi v vozilu. Z voznikovega sedeža (jezički stran od voznika, deli gor) so vtiči
 # od leve proti desni K4, K3, K2, K1, kontakti pa tečejo od desne proti levi (K1-1 skrajno desno).
-# Na risbi (pogled od zgoraj, jezički proti sebi = pogled s strani motorja) je zato K1 LEVO in kontakt 1 levo.
+# Plošča stoji POKONCI za zaslonom, jezički gledajo DOL, stran z deli gleda NAZAJ (proti motorju).
+# Na risbi (stran z deli, jezički spodaj = pogled z zadnje strani) je zato K1 LEVO in kontakt 1 levo.
 TONG=[('K1',18.0,25.0,['NC_K11','NC_K12','NC_K13','K1_4','K1_5']),
       ('K2',58.0,30.0,['FUEL','NC_K22','NC_K23','K2_4','K2_5','K2_6']),
       ('K3',118.0,30.0,['TEMP','K3_2','P15','K3_4','K35','K3_6']),
