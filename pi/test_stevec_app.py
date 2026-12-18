@@ -125,7 +125,7 @@ def tek(sek, pkt, korak=.1):
 tek(8, {"speed": 60.0, "rpm": 2.5, "fuel": .5, "temp": .45, "volt": 14.1, "engine": True, "lamps": {"olje": False, "temp": False, "nivo": False, "bat": False}})
 preveri("Brez napak ni opozoril", d["alarm"] == "" and s.zgod.v == [])
 tek(1, {"speed": 60.0, "rpm": 2.5, "fuel": .5, "temp": .45, "volt": 14.1, "engine": True, "lamps": {"olje": True}})
-preveri("Lučka olja med tekom motorja: opozorilo čez vrh", "NIZEK TLAK OLJA" in d["alarm"], d["alarm"])
+preveri("Lučka olja med tekom motorja: samo lučka, brez napisa čez števec", "NIZEK TLAK OLJA" not in d["alarm"], d["alarm"])
 preveri("Opozorilo gre v zgodovino s kilometri in v dnevnik", len(s.zgod.v) == 1 and "Tlak olja" in s.zgod.v[0] and len(s.dnevnik) == 1 and A.Zgodovina(mapa).v == s.zgod.v, s.zgod.v)
 preveri("Glas je izklopljen, dokler ga ne vklopiš", izreceno == [])
 tek(.5, {"speed": 60.0, "rpm": 2.5, "fuel": .5, "temp": .45, "engine": True, "lamps": {"olje": False}})
