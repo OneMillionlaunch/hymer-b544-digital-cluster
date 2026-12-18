@@ -94,6 +94,10 @@ EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PO
       "NE ODGOVARJA": "NOT RESPONDING", "Krmilnik hlajenja ni priklopljen": "Cooling controller not connected",
       "Originalni termostikali ostaneta priklopljeni.": "The original thermoswitches stay connected.",
       "Bivalna baterija": "Leisure battery", "Napolnjenost": "Charge", "Napetost": "Voltage", "Tok": "Current",
+      "Libela – ravnanje vozila": "Level – levelling the van", "Bivalni akumulator": "Leisure battery", "Temperature": "Temperatures",
+      "Plin (LPG)": "Gas (LPG)", "Nevarnost zmrzali": "Frost risk", "Menjava olja čez": "Oil change in", "Menjava olja": "Oil change",
+      "levo–desno": "left–right", "spredaj–zadaj": "front–rear", "Vozilo je ravno": "The van is level", "Podloži označena kolesa": "Raise the marked wheels",
+      "Ni podatka o bateriji": "No battery data",
       "Sončne celice": "Solar", "Polni se": "Charging", "Zdrži še": "Lasts about", "dni": "days",
       "Voda, plin, temperature": "Water, gas, temperatures", "Čista voda": "Fresh water", "Odpadna voda": "Grey water",
       "Zunaj": "Outside", "Znotraj": "Inside", "Libela": "Level", "Bočno": "Sideways", "Vzdolžno": "Lengthwise",
@@ -921,6 +925,34 @@ def pisava(vel, lezeca=False):
     return ImageFont.load_default()
 
 
+# Ikone in tloris avtodoma strani KAMP, izrisani iz risb v index.html (tam so SVG; Pi jih ne zna risati, zato so tu kot PNG).
+# Ikone so samo prosojnost (L), obarvajo se ob risanju.
+KAMP_PNG = {
+    "fresh-water": "iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAAAAACN7WTCAAAC/ElEQVR42tWWS0xTQRSG/9aSFkltoQpFCAgbExPDQ4hYiwsSFySKJoQFlUVloYku8IUbY2AhhkgiS3BjujANGxbErZKYQEzQGCBgoqHFmEArqLwKfdH+Lvq6vV7a6ZKzmvPP+WbOzJx7Z4BDYyq5cKwlTyEsPLmdbaB5Ktq8KgtYyAOsUBaokflqAHP78qCaWEcmM5E0iYiSGY0qAEYAxqgsKClyUz6m+sZkkAIWeN+ZlrNpksL2rijF6T4yB5vWJtd4vwmYGPoe28yjewp7Fhc1p3vbYOl5kVigl3ytEqw0B7maWGYtGT4hWqPFYbImfuDlgHtdISZPqWrXloHyOKgFggohDR5Pg4IcAHTIVEnqUZNpJEP3gT03zgENttxB4yAADBpzBodPIhRC2ctcwTY7MDAA3GzLcDTt5LxMKl8nZ/M0n8m/lbKuebL9wBk1zuPwd4X37X4UvtHkkGp/M9CzACzcA6x94qleipBjseYYGWlWSlUJ1LtJlyHWNrhIl15wjU+rELVvxdpbXRFUPxFLtcJPDqbcQdJfITTjbR3WBlLuMw90t0R2VWUDhnZSvm8YsKkEwPJToFMqOIGqMgGwElhflQorv4FKAdAAbKUrm4BBAPQC5jRVXQp4BUB3BPpGqXC+APtuAXBjGrgjFe4CU5siRe4AulpS7uVOwJG5cjQ1ra21GhxZJP9cTHRaN8gf2kxFbnFuk+SO09K4RwaeFwGAxRmKiweB5vHUrTL+KEgy/MHhmJKI1QDQ3m+WgRMkGVpaCpGk/5PkckqIweESXCUn/gdnOgqAgo6ZtDvtV58+Ke67wuRbear9tvgGq7s9SczTnRDtP2PK7plMf4CeuSjJ6FyP5NPPf7xC8tsF6eZcJxfll5n1irVY/r2dba1XA1/Ja3HFQvq0ovejbpdsSmThIx+Igr3kji7hvCJDD3VC8/WGyZHk69H8pRTYXQ5m5bRVBcBK/VpSqFsVf62s1EmHKhn1iWG+kWLZQze/1qzJmmrYOxvAobN/C8CVVP/K3uYAAAAASUVORK5CYII=",
+    "grey-water": "iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAAAAACN7WTCAAAClklEQVR42u1WXUiTYRR+Pl3t8yeZraaC0OzGm2zOUYjhKKHoIrKaEdFFlxEEZuJV15L9QJdWF6XdlkZdheUiKLpKa5JQgqJzY6iF5Daniz1d+O3726d786aEnqu9zznP+573nPOdvcCWgWQmylq2Wbilgz/zbRSiJUJSHmE510G5ydFmWhcA+PzL7ORZM2wEJ0mnCKk70SEBcABwZExOKslF854FF4IrFEBq+LwhZmeQwni9U9PJH/gHeG9X79jRCDy//W0tmcVJi5wppK226ySa2m9lLxgjH0qCndZHRrPXrCfTu0V71JUmPUrBq4HJeVHh3BRQrQjtwIr4Z5EC5JyWK63blZyZMHlakgCAABkCUHgumCbJ6J0azZZLhsiAQXhgVOuPnh2Kya8nS33dvlyh7TtJLn0NkySjnVWA7cgA9WT4Bxe2WwkzT5oLAdfVWZJkZCJJ0kTyaG6ovu5D2WzcSKkBjjRnyZ4VkrySK9Rjz80wSa6+atN9C7XPUpx2bywEsPfwiYPF5sK0lKnJsa1X58nJXC4eNM6YTWHTQn2okv+415kKvx1YyEcakxMYV0qw/KBCsxnIEquWe6ybDoudMgDAM6wn2/v5SBVKAAJPMbZfXgb4ZmimuKHNBWB+8GPCfcwvGUgA7ulQHdoG9Cf2cWgfAMDesagfakbykkUDlGjjoTepyMZOq2Rlf4Zkq0UDJLTxcPn6Gb9bnh99+U4zxy7ePds8+MIiq4JQTvy7nfN/WP0Tw+oU+UV8WI2Trcq6iYzbRQsvJ8hG5XdRnLwmKuwil+Ts4j652ikLndeVJnvV12PlSBWQmMr/72qvKQEiDXMq4Y2Kv1YiXv1WFffiYrJ4r8v00C2qr7TlDTUd+5TClsNvr9RTPNJFOhkAAAAASUVORK5CYII=",
+    "lpg": "iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAAAAACN7WTCAAADDElEQVR42tWWTWhUVxTHf5lknJloolGTqTF+N4uKukhG0wQk1S5bFaNIQVpEcFEsRPEjqKholiG4aAuCRYVAIUbFIHUjrUSIGHE1aBY20RRtRsW0TkbMzLwk/y6m0Td5901ewI1ndc//3v+55513Pi58NJLnhJasc0D3/vJganFCDkksdhzzOZDqWU5js6odUIHJ1AghHv8LQMlyRggZ7DtlmxSNSttMWk5XPcoHJlqQzqzSYE2DeNaKdmVWXVHrrPGIMarhSNtoy//q3fuRsJcvKj4dl0Hip4py8+pfyEVi63Pl6o62GTD29N7rLHROTUU+pHdedr2vZkQaaS5xbpQ0J6W3ETdeQa80VGveqxuSHuS7EHdLoxvcrH45Ju1y2euSLtpU/759fpvaJt0y8+aOSvYaPiAdtKmfS9YcIzEiDduD3C712hMjIVUZU+4TiMl28lP4zFbA4zFYYCQGIEU2keM2PQlBL2UVLga2bJh+PVYC8Eux2093wSNbZ8JQiW/5T99Ni1h/oxD4vf8I3/b8PA1X114vBPjzZA+cWe+dWH4tU3191vbn+DsqvBIDV8sziz6ebU8TvlTgkXiiBpreAI+gez/UHpq6EwMsS0vnaZfiAPwqJRcBZPdlw42H/TxrpB0eAvBDjECjlxsLXknfQ/6Pt+syeKP02u+40UlcI6Vm2/GiVKYspnK1Ap7G7UBiAMo9RPUthCb1Whj2QByE8Dw7UFoGgx6IfTHyG+xAg4/Bfg/E8U44anN25jG4Ji+Z02qx9Pw73HdhEenWnGWVgCLYs8dn+fmmKjERmUqwLo2fO2eOEcBqKRkMpM0zJx0IpaRVRmIwIX2dFzUTo3mbpUTAPK2uNNBTW7TRD1QenBg9/7T0A9Yfw911dOxw6ReSDkzMp703X0ovb+6dMNAkaaNbmv8mjdq6fuC9Z3mHx6RO1/ooG5DUvSk4GQ9tviPpSan7RF55YwmQev4qC52/YAYw8FVvjposu+72BugsneLZ8UWH6dnZUe/hoRtcsTCrkIn/3Z/kI5b/AHlXs2lpW3nTAAAAAElFTkSuQmCC",
+    "outside-temperature": "iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAAAAACN7WTCAAAD10lEQVR42rWUf0zUdRjHX3fcxY8MDdaEDAtvtTEQCFizWrLWXJkb1SgyGlvOUbSkUeOPQ7ciV0ROTUCvMWVzmbWKNin7x42dq2VgZzuIZjM2pmaGgcWvAw+5d398byfHAd8vbr3/+T7f59nr83w+z/P5PDbm6MEX8hIunzgyxtKU3C5J0mBJTMjpXIS79YzCmtk8J1Q4NFS4MHhAUte28qZxaSIjOrRH2rMglx6UPDYgZ1hqio41S82z/+2zf550cqlGQF89PG34SuvToldIqy+NydggHTasNVIoHqBA6s+YnTGjXyqYm3EZjBrWCNiWhb0ubzowAANAutc1zxlvnCNVUioAdZJ2As7aWiewU1KdJRB3KFTK6pYL0vnmDEpDIbe1jFBURHnA6O7EZoqKDK/D/Db5eOZIuBRJRwNfYwrunSJ48isgudXO8Nvf2ja9k2I/6B0zLY4ko/KvSePZADkT0qtY2+ongYB7Axz6FaCvrZoNPY1JEHDPA9oSAwB8PFWSRhY0JsJpI9RdzV2NjwA02mNflv/fSgDefOVLAPwTkBI+AUz4DWdsxuJcqg4a5hvHl8NI595iKjwhwF4B/lrDGVucUqk3qo+sk/RRPCS0SnoAy32kq/1Zqko6bY+lw+enlwCyNbOQOysAfJXzvsdodfp8vpY4VnV0JK5vmQYINq1P6uhYZZYxDyg8ds7rouet19/bdC+/H79CXQnZj1403+r4Za8LemGwZxePX4FecHkLRhfd6taysrKc1S7Y0Q6Up6aWA+07wPXQ4hk7hoF/erO27wZwghOgIdhw9pSFqo7mhy9gRLs9k7LSDgXmegJm7YhWeFhF5LAK7hcHbgqc3hf9b+cmNRtMzo0KPWwVTPuxODLJA9NwbJu13Mt/k9S90niPVE1JoUpL4BeSdjkIg+RdkCbzLHAbJb0PEZDMQemUBbBb+i4OyPVJk9sd4aWeMOWyJK0DXrwmSepOAk5In5mCbskP3DManuBNxqZH4szAT40TNkhXpb+kYCLcFpJcZn3MhHNAIby7//vnhnHmw9glWLMQ6LixwJRhhapx2AwzCDazjAFjzJ+Buo2u1hSu+4EVkdUWlkc6BNw9Ei7Oh0CGpDvMwC3SoAMoN9rRlQTUSOdN25FyTdoCsPabv6f9bgdwS7/0gfnNOSr9udIw441PvTR9nzmYOSn9kDzL8fyM5LHyOmok/ZwVaVPdjNR/u6V31SZpypNvA1a89Iukq2stTpF9kqSh7pNnr0vSxWzLA+ipPxRR6HDqEkZX4ss/zRhp28y2GXMXU+5PSxga6Avxf+k/+ij1dLUd0+0AAAAASUVORK5CYII=",
+    "inside-temperature": "iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAAAAACN7WTCAAACt0lEQVR42u2WTUhUURTHf29G8SsxkUGosElBgtKgNCT8CCIrCAnMTUFQoZUubOemoE2BK1sUWLqKIiqkEKkMJrKIIsGFhh8tNHQzWGlOJOPHzL/FOM6MzYxXoSDorO459/we5573P+8++AOWmLg+rnpysnodmL3ZL/mb7WvlHC5JklyOtXHF45KGhiSNF6+FOzUrqTNjw0NJ3kZjLOm2pMUrNrAa5yXdSTHjtryX9PVgwKlwS+rbZsIFUp2Rj6lcFbMaF1YUl3QrWHg8S38UpR2BVm2Mx+V/lDRRsjK8e0zSyM7YXNV3Sa+yf9/IeiHpR42ZyJzXuruvOg0E6HBJ8izL+qRHkjwnliXviSHAwDl2BN1dcwGtzhWucv5ar6SO9GW/S3I3XnRLnaGOd0jy1kZgye2SFpusUOSLdBiOSJNh77hpUVJ7ciiS0ytJDWFPypTkAIekzLBwgyT15gDYgIoPRQDusAwb4Af/0jJoboCivspAuMGVDT7T0fFB1tMGsJHUYmeubtAUHKybw96ShI35YSbK2syHvK1sguF5ElBp+ZuZqClFjEUL9xaUvRYJ4OmK8Xls5XzUjZkuICF2TeUW5bF348ynBda6wPj2H/yLoBV1uTqYeg8QCLibag5aDyphYBqmB+DQfcsYPHsUHlcItP8JVJ02BW2X4FnNNMDU8W64bDMES7eyWL/0LfHV+3CWGILF8PZz0Bl9B3sNwU0wAozBGDAMm6MkRRvkBUgBboibQAosGIIjsM8SC9cBrBL4ZFiqy09eVdA5lof/pSE43g238pfuqFZ4Ph5Hs/1S6I+vwCt9O5cMKRemJG/oDq+W+uOBnPFLmu3rm5XkDxNOGBjUYX8Bo9OhjO1py8ufw2GXWC4DhZFdFeRGP0TanghXK5rTYzrAPStKtR/IMOJmXD7+NfsFBrpSiVwRrAEAAAAASUVORK5CYII=",
+    "fridge": "iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAAAAACN7WTCAAACHklEQVR42tWWwWsTQRTGvyS7YFZJQtNLIlQKksJqhBIv7cVbe+mpxaM9JOYP8KZtr+m1KApCaA+JJw9ePOlNCNoWUtKlLRhKAwVzqiURMcJO+npY0mzWndnpkkJ9p3k785t575vlzQN8WsDh3whzFnb+CnZRlw2TOGYaSwqPu7lNQtvSOOBr8rCX7jlqbQXF1TZn19jSU5jRjtvUFNGJwhdAOSGa6rvB/jAJNBny3/LuIGsCSds+junwGzXzriNxj0GHr6lQNfgApe0/BtunOG3LgM7rYDPzH5gfENWqXKiDYPSxYGmUB44CY+/Fx4y6ipPwji/heuI+0DkQUHoY+67gGXD4UAAaaZxdq18uMhe5GIdm7kiDgcrHykUdWvu0NyYLxtJIx3rOI9zKyIJB+7eAQINhq6oF+J4IzLfqWbXnpEqtWkQSzKp3179baKp08ER9MC2KeoHIQJyI4sgzIqKjn0Q7jIhoLwLAIFrwOrGol7vA+AgwGQIauclfsuLUF/Vy1xo2chMb5hCLlTNHZAoZAKkS6z+LR5ZMgzn+A1rX4VecbAho5CZ+AAW93AXuTUuKs2Ee9iSpL+pl0/jqnaP9J+sFN+hxCrJlfwTeVdYcgr2uXQL8gt9VX+Cz2fvH0q+V3bqfr+lT3gSSopbsNtB0zXGXKfG3hRavCVwZAau5z73yajvXOJtqW2Juk9urKS92+a117bky/Gb+MnYO5pNx9Kkxl24AAAAASUVORK5CYII=",
+    "frost": "iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAAAAACN7WTCAAACz0lEQVR42s1WMUgbYRT+LskRi4JDkNAlQlXQYJE2oVRwE5Iti0JEqFCla1uyROkmFhE01HMVCkoXwUEz6BZwUCnYgrWmDhViXAoGAkEzJLmvw38575IYwzVC33T3//f99/73vfe9BzyAybI1nO/qynf3ru3urXGXa9wSUAZkS8D61kSgfWUvYF4J7K3YGzhqmCxGJQAKqQCQokVyuAGgJ0dyo7UMbN0gmfPch7IHOuFLkTzuEsCuY5IpHzoD9b1VmPOgI0EyE1RIJZghmeiAJ0elLvCQnAQcyySL5+R5keSyA5gkD+sC18kYAEzkqVl+AgBi5HotOtxbcT8A4BTwAsDa0IXYvxhaAwAvcAoA8Me33Ab4LFladQMIkWmx1JGguB4AIE2GALhXS+SsATiiksxGZHSTartYc+yQOw7x3K6S3ZAjWZLqiNHjYJIkk0HbDTmoR1iP5CB5Yyt/U1EKkSxJbqfJqWrgFJnepuZVpbmWiyKOS9XAmNhR19w1kjzz7uUBAOC5VHmm9AwAcPBi4k9tFlsWVZLc95v/6N8nSXWxpVa1D4zNbZ4VNNIFNRrQvVrSlgtnm3NjA7JZl2i2bEQWQC1oBtMUTBA16hIHFM9Pkj/yC71oX3rzHgCCn3oB/Io+etrX/0R86xo9Mv5RuOE0UpMls0YKnOI6Zs2UnaYr395Lu++tOe9RaRFJPcJNVLl/dNVycOYNFIdDWhUopKJVRChsSI/5ZiTA0WNvX79OMdTPH8rZXIh9+fjadpseJ8nTQlOS3MhdQqqsRylRzanNUMiHQjS+sfJEfhcC8rVGIcuR32/tQPyyrIMm+wlcxgHp1VmldFgVK8vyaFmQ9RYwQ+6KlEgJulOC7l1yplYLsNB0mtXmLDdWy6288eGhWjp62lCaDl+XX6/D0yW09TSgIvqApGdOgwOSIVD1AvI/DIG6FYDCA4zWDzHM17e/j4/GsMbxSJ8AAAAASUVORK5CYII=",
+    "oil-service": "iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAAAAACN7WTCAAACaklEQVR42u2WTUhUURTH/zNaOBVFFprFDGmFUTCLlDYWkVCbMBcRERbUQoMiCQozixatKhCMFlFCUBOCkEVJhIlJJIREREbZYqAiosQotBhJx/drMfNm3ryZ53wQLcKzuvfc+ztf997znjQrs/JPxZUwK9nhNoc/uowszLwkLsdn3upOmOU7jNOG6tudr8Imfbwijd4MZ5l1KQxksM2da1Xdf++AVmGT/oLYabV97XQ5cZ5HdpDNJhYCShyK7rm3TcaYRTF/ruZIUsnJBo9E+xcHf70QrrNqAlAtFZ0PAUZ3hTLlFIDqdJg8vTC1R3awZwIwuvz2S1ZTZU42VSm8rzPJ3naJO+eG7OqyaUsB7f6kAGDc9qeIrzgU5yaTOAXgQQyr/XTdHQt1pLFduvxUkvT2TarUW80ofTcWHRxqiy/cgs9FTgWLHEfkJfUBobXxtQXvoMedHmwEYNByZ/whOJ0WLP0FZ79Bk2W1HsJb0oE98NC1F0KrlUmaMbAWxn3SfbirTNKMgU/gmKQVP5m2unRM0wT9MFIgSZegVRmkaYKNcEGStB5eWFtHe4fyOoqcG4NPehW5JL/lS3jIhyrKl/cNJwEb480p2toN5SVu8YdILVsl6ShcizwheG4zfsBIyY0ulaTSMFM1kopfwxl7Jy9bHB0s2RV8HNO+/y5JutogugeX1RVqpHzMoRDeIGywK+cNRCMYr9IMXDKogosTAP3rbAZdCdypVBYX7jyyf41NVz855LVwLRk3/mcQ9ObA6TARMltOOgF8WOkNEjmmLKQFCGbtzyRz4aJkDpzUbBjNuX2NKyv/x5/AP6ikrk/kWzUnAAAAAElFTkSuQmCC",
+    "mot": "iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAAAAACN7WTCAAACXElEQVR42t2Wy2sTURTGvzRpSBMRK4K4sEnBuvJRiYjdRCESRGotjSAqtK4U3YgrX/+AXYhUCoJuXCgIUbBMsSAUNAWprXGRXWmRurE+ArbUTGIS+rmYOJN53hsfC/1WZ+7c3z3nnnPmzgV+UT7n4VCbbpbK0ou1Xs9XqauavxaQ4yIztOh1WAocpU0jMly4St6NtevqvEdW2iTAHrJg2lSgQPbYphlTIuf3xwCgHQhPm2MAHnwFgMXpO0XbCnsWKKGFblsq5ymld+ssoV7YhsqttwQQv4yli6ZFR7ZgOAfAF7/U2nnuptnjY/KGZsXI2q7GV7trZFQzh8mMxWMX8EazFue7/FOKkYTwMT/m3mv2LLDdAvoA1s0zWf/606Zw1s7WDRrN3WIv5Kvjn8wDHwey8KijoacvD+7dpD8VZl8sI1J065c8mXZtpuAj3gcApMm8e6h27skJDIUsgy0yXC+QKTcNBjO9wMQgmgWDmT5gYqDcLOjGiUBXTgC6c1bQn4qa8tkHjPd7no/1BrjNb0mDU0gqwYZZ7g3QjYiSbKzfeLrinYW6xwMqqSZd/Jk8Wns1sUqqhwAEx0g+szSaB/iTdOQ8QSRVUj3iEKcIRGJVO9Bs/kSfVba/BAjr59Q5k0dL4jo4ttzk4alRUf2c/5nZhPAzlTk6/nXQlpz4YMhhWvFhTgAGnm90dDC0ufaXQq2lXEKtifaYy/13dfxtcAnYKp7dAXywZDWXwtW5mTVvJ/uu6HcTXdEVuZvVSod1uVPfZbjySXsgO5UvIuzz2A7ny/wGn+ceuYw/oB+BG9RNc8XGpAAAAABJRU5ErkJggg==",
+    "campsite": "iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAAAAACN7WTCAAACvUlEQVR42u2WT0gUYRjG33V3UELMiNYkSFCTBDskJnTpooiCePaQkl0tlhTyuh02rUOH6pYmdOsSpJcuXVbYg6CHAgWhQ6jZH6k1DadtZ38dvpnv2z+uO3MMei/77Xw8O+/3Pr99ZkT+8Qr3NXnLpr5wAOFjDjrUquOAxwGESVixwrFY2FqBZADhIBBPQCIODAY55DxkbLAzMB9oOic/4tbWqWBz7ckpXa4/oCHWphJuWgGFk16rE8F0DWlPmG4IJJxF12wQXadjhE63f10oBUAmA0Aq5Fs4qu4Vj6vPEb+62m0AVq3IMgCf63wKZwCwL4m0HwIw7U/XYgNwV0RkCoDfbb6Ei2okYRGRqiQAC350vQD8cm/SvA/AgA9I1wEY977fAmCj2iekb7V3oTf+kI2mAfbOmyvnvgP8bKwgnANgLP/STT/IdjkAiyojY7GwGbPTVRnSXdVWAhIiItK4WxHZEQCGRUSk1Qa7VUREhishqyB9lceB6/zLCsjOAHyN5nHgOn9651hkW22AIc1BKgXrKqyGQDdeBtLnmgOnu9PRzs8fg2xvXv5G0/BMZFY7rxJ6oCykXv7Owd5ZkegP7XxPrhyykwBPTFjdERGZMGH1tAyy0TTwoVZxsARrlohI5L12/sTG0cjOAc41E1b95uCu81ezRyHb6QAPDAevvY0F4/zDI1I2tASs1WgOTMq0HGrnq9+VIjsK/Lliwuq+2Zo2P3M5U4xs7TYQNxzs1BXuec7Hi5GdAVYtM47rxX8Z1/nIciGyLbbKXw1pwTlCSeN8+2FByi56+etBWjpxz/mpfGR7df5qSEuelp7zVUnTuLVu8teDtIgqg6w076vGIyK3L4psTbqnvyGyc68Eqy/1MhbKqvWnNrkw/khCEvlWH/glMX0mWyWSC/52mROJSLZvtCagzn6Rlf91TP0FD/teYvgcZvwAAAAASUVORK5CYII=",
+    "habitation-battery": "iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAAAAACN7WTCAAACZ0lEQVR42u2WT0hUURTGf29mNLUc7WURQS0Mo8yinE1ErYQ2IUmTFLQpIQadWrRJauEm2qVQMBhMQS5qoRDVrn2YSFmaGBLZIuifM434byZs3mnhzHvX4b3xPVcRfpt37nfvd9857557zoN1/A/QVLs6b80vKXTJprw1I7Z7BEclj0TIokMJkx4N2gqbxUK3RXcrdLNF+yyzVHXP1lSX+Fa8dELXdV2PF/oS13Vd1ydWcIEVo2wKIFMozKQAsnZf9XjroYrNtaQnAHZu4+cXc4U5qi9nKrX4rv+lou7Jimtke6wjbBdPiORdDSSDvO6dY+uO9wYAu/mkRJMf+Q58naayI8RMTS7cBpEF3W2qbVkUacgdRx18/uVWmJyCupzQB4b77DZMUTFEXl1ymCkURr7dVy7M6d4jsQ3O24ZFxvL2D5F6c2L/rMi4VrB6TCRs88ZyKDfv2UAl8+fEnavq1ON9SNu4w6ya5OEmP2VwI2FMxpbg5km4NQBsv1KTW7Hw6I1NjI1KVl2FFkPkhR/gmcUnA04xmtjbp/HxbNYxEMXVkTNNfi6W8CRhTMaqnwfJtGmaAJFxy9U/TscxKxICeOpYnoq7WnZq+XnwKC4zJw1pINO3PJwedCvs+v7gA8CFKv08cH22WCarMSqlcFJk2CaS1Y6Dzj0Yl52vm6NwVyfcG8a78M5Gkl14F55ogWtJ70LtLgw9xLuwtJZs1FiD8Hd0qGOkaDUKOPDx+CrFzmcVPJdQiumaKrkG+JNVjMTmXOkqo41W7yDirVtZNVrr9tIfb2tKRz7WerjClasLb/sH1/8O/z38Be0HtZZniO1CAAAAAElFTkSuQmCC",
+    "solar-panel": "iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAAAAACN7WTCAAACnUlEQVR42u2WP0xTURTGv74/4Z+xyGuChVAHrMXNBOLkgpODY2VgBhNidDKQMBlGlYGIgnE3btpojAMJbCQmGhOWog3BkoAmRQhRsS3lc+C29953Lbw2mDh4pnfOvb93z7nneycP+AvmuvVxvblcb/VVq/rSoOcN1gW6gFsXeLgdAzi8OHLU5pHFYTPYUCDHtcgUOaUFxslCgwGGlqiS3q25HXJn7mabynEpZB7ZlZGkPbZFYd9u25LLdP2pgq4MySQAhF9TsVcnASBZlTsgJwC48yS37/XHYpfvb5OccwBMVOeAzlSqHcAkyeeeqPUFybsA2lOpziMuPV4gn1baZD0j892BWjtLrjRKt3mVfBRIEhvkkBq4Tq4HEViC3PPUQKRExgNotQP4sqkGcl+BzgCgBazqkRXANraZkWxbfmxNi6TPvZzlsQ0kIVr3RGDie1GbSwxsYoIdXM6QFzxHb0gBz9dSXY/yvE4mT1VsgRyV3ii5IL0kuQ4AcAAgHAXebVVe0wpkpbcGhKX3Hoi2bpdTTQD5rFIFkFOEAyg3sPoLiEMBP5Y0UNHcJhCR3n5GFFkGl+VaS5P/xKZm6S4DiQrYo4ER+EH1yLQKJvzg7q50f+5qYPlEB4B9Fhi4VFmKAnist+7OhvrVxW1xIX2s0fpEqh21fhkdItVuIPtGhi9ewKd5ZVt/HB/eSvdKDN1yrM0oGx+SD9T3T5PT+hCcEanq3fD13y8dLB8owDK6gYjWRr90yv2wgPBpIH0ImNPBNBBtBSxD4j6NG6kKmVuGxI0afakKmVtGiT6NGyoXRVrGpfo0bqhcyNwBEoB3TcbPAHtXNaHsORj4rJXSA4Rg/WiseRrnW0oWbLuOvyMLDoo3hmv9vdp/UsR/+6fsN2rfYeyUwsNRAAAAAElFTkSuQmCC",
+    "levelling": "iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAAAAACN7WTCAAAEKklEQVR42tWWS0xUVxjH/8yMoAIRrY1aK5ZHfSy09iFVoIqPRbUJKK40JkZqE2OIQhOTJrbRxNh0qYNKrEqUtglRi1VBqE3bhY5RNHWU1GhBEJB2U1lUSBk6nF8X87j3zgygS8/qfo/fPed+93/Od6SXZiSNFEjPmrpQ9/7ufPYiYO7aFXmvhZ97W369/Oi51pDyyXWcw/i2pYyJjavoDacPPoP+wbDxZOe40bllvwPw4GBJtssLXnf2ukMPAWgtHAVz7x8GAscXS5K84JUkvX8iAAzvc49YyCuAOTEzbEZBaVaNAZrTEnNTbwHt+VHbBkqFHUDL1ITz3QLqJykxqIwLQEuCOd1XgKMujQTKXQ00xX/nfqDa4YkBpUPA3rj/MAz1LoerEirl3vCtz/fNBpckuS9CsMDJee5C+6RYLVSMm38vJAD/PEnK6IBWpxIqwOTHf/j8vojs+uZK0jID5Q599sKJeG7BH2DObN161oDfJUmnoMeu220wONPBrD7funE3YA5I0iYD6yUpMwBltrTrcNyOTW8GehoA2C5J5+C0JOkkXLPy3jSw2MaldgDUFQwA1ElSGfgkSUvAZEuSS5I+TNLDW/aNnCX5ijf77kr3/Y/+uT3NCt1oU9KaKLhSarJxqwrOPdlVeCmodun+23np757UR1JbKNgsFUUze6HE4lYavg49bQCzqRz4MlIcqRR6ovI2kGWBP8CZsDz9YM61A/BbWFa5YCJSXwSDlngnDEBx+HmeJYA5Ea0HYKEkj6TJUvCoJMk8PPLfnIka+imc9SC/7i1J0p2NnZ/ODfmCycqw9BYdlcqHDmvdrtLTvqfwniptSbsiVXWM2z8PfmVZpn5LQb8Uv/U9kvzSwHeRpWpo+55JSdhSJs6Q/tThpPBSN0/UnYTFUSOstb+7GPrHWzOFi+OS9AilZFqJ/0p7HHtL+nEwar2RLKsGvbDOJhxgt2XmrG9tf8cyS6E7atTDQdsUlyGQHmlKnwUd+0hVcDZqlMMDW2xaF39tOVIyQdKqG8BRe3drgx3Wagzk2aIzPl5lYKjrcJEBHufaQkvA2OTpiz05ZoTaVBVw6VV7oAauOo+OwCwHmf99P/S9fqC2yOGePQRb7YfVE6iJkcb4Baunx+mlFrqT7Y6dYArH7tbLjb00kuTxQ9eU+APZ6ZncAfdifIXDcMEd3wIcfakBgktjV7EPODZ606kCPo9vc81AtXuUNncMaIzfhkprAS5mjAROaQBupiZs5S1A5weJweWPgZuvJC52WhNgTmXGg7NrDdCYOuJ1ZW8QCJxc4gSX1gwBwS9co/zhglAjbfOW5ri94PXkllaFzlX/0tG14SnvCR9lgX7oD4SN7h2eMWWVXHbNxFwCr5YlP9+1M3vNirzIZulp+aWp80Uuuqk5UxbJ/7RjQC/9+B8km8GVOHfKdgAAAABJRU5ErkJggg==",
+    "_kamper": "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",
+}
+_KAMP_SL = {}
+
+
+def kamp_slika_vir(ime):
+    if ime not in _KAMP_SL:
+        _KAMP_SL[ime] = Image.open(io.BytesIO(base64.b64decode(KAMP_PNG[ime])))
+        _KAMP_SL[ime].load()
+    return _KAMP_SL[ime]
+
+
 # ---------------- lega na zaslonu ----------------
 def polje(zw, zh, n):
     """Lega polja števca 1240×400 na zaslonu (x, y, š, v) – enako pravilo kot fit() v index.html."""
@@ -1567,6 +1599,217 @@ class Risar:
                 d.text((px, yy), vrs, font=f_m, fill=B(255, 214, 120) if opomba else B(120, 130, 136))
         return im
 
+    def _ikona(self, ime, vel, barva):
+        """Ikona iz spletne različice v dani barvi in velikosti."""
+        kl = ("ik", ime, int(vel), barva)
+        im = self._napisi.get(kl)
+        if im is None:
+            a = kamp_slika_vir(ime).resize((max(4, int(vel)), max(4, int(vel))), Image.LANCZOS)
+            im = Image.new("RGBA", a.size, barva + (0,))
+            im.putalpha(a)
+            self._napisi[kl] = im
+        return im
+
+    def kamp_slika(self, p, alarm="", opomba=""):
+        """Stran KAMP, kot je v brskalniku: tri kartice – libela z risbo avtodoma, bivalni akumulator z vodo in plinom, temperature s servisom."""
+        sv = self.svetlost
+        B = lambda r, g, b: (int(r * sv), int(g * sv), int(b * sv))
+        w, h = self.w, self.h
+        K, bes = p["kamp"], p["bes"]
+        okv, label, rdeca, zelena, rum = B(255, 138, 30), B(234, 247, 255), B(255, 59, 42), B(61, 220, 90), B(255, 212, 59)
+        im = Image.new("RGB", (w, h), B(5, 7, 10))
+        d = ImageDraw.Draw(im)
+        y0 = max(4, int(h * .025))
+        if alarm:
+            fa = pisava(max(12, h / 20))
+            t = self._napis(alarm, fa, "#ffffff")
+            av = t.size[1] + y0
+            d.rectangle((0, 0, w, av), fill=B(168, 28, 20))
+            im.paste(t, (max(4, (w - t.size[0]) // 2), (av - t.size[1]) // 2), t)
+            y0 = av + y0 // 2
+        u = (h - y0 - max(4, int(h * .025))) / 372.0            # enota: v brskalniku so kartice visoke 372 pik
+        rob = max(4, int(8 * u))
+        sir = w - 2 * rob
+        raz = (400, 400, 318)
+        x = rob
+        polja = []
+        for i, r_ in enumerate(raz):
+            ww = int((sir - 2 * rob) * r_ / 1118.0)
+            polja.append((x, y0, x + ww if i < 2 else w - rob, h - max(4, int(h * .025))))
+            x += ww + rob
+        if not hasattr(self, "_fk"):
+            self._fk = {}
+        def F(vel, krepka=False):
+            kl = (round(vel * u), krepka)
+            if kl not in self._fk:
+                self._fk[kl] = pisava_s(max(8, vel * u), True) if krepka else pisava(max(8, vel * u))
+            return self._fk[kl]
+        vis = lambda f: f.getbbox("Ág")[3]
+        pad_x, pad_y = int(18 * u), int(12 * u)
+        def kartica(b, naslov):
+            x1, y1, x2, y2 = b
+            gr = Image.new("RGB", (1, y2 - y1))
+            for j in range(y2 - y1):
+                t_ = j / max(1, y2 - y1 - 1)
+                gr.putpixel((0, j), B(int(16 - 11 * t_), int(21 - 14 * t_), int(27 - 17 * t_)))
+            gr = gr.resize((x2 - x1, y2 - y1))
+            m = Image.new("L", gr.size, 0)
+            ImageDraw.Draw(m).rounded_rectangle((0, 0, gr.size[0] - 1, gr.size[1] - 1), radius=int(8 * u), fill=255)
+            im.paste(gr, (x1, y1), m)
+            d.rounded_rectangle(b, radius=int(8 * u), outline=okv, width=max(1, int(1.5 * u)))
+            f = F(19, True)
+            d.text((x1 + pad_x, y1 + pad_y), naslov.upper(), font=f, fill=okv)
+            yy = y1 + pad_y + vis(f) + int(5 * u)
+            d.line((x1 + pad_x, yy, x2 - pad_x, yy), fill=okv, width=max(1, int(1.5 * u)))
+            return x1 + pad_x, yy + int(8 * u), x2 - pad_x, y2 - pad_y
+        def podnaslov(x1, y, x2, besedilo):
+            f = F(17, True)
+            y += int(9 * u)
+            d.text((x1, y), besedilo.upper(), font=f, fill=okv)
+            y += vis(f) + int(4 * u)
+            d.line((x1, y, x2, y), fill=okv, width=max(1, int(1.5 * u)))
+            return y + int(5 * u)
+        def merilo(x1, y, x2, vis_, delez, slabo):
+            d.rounded_rectangle((x1, y, x2, y + vis_), radius=vis_ // 2, fill=B(21, 22, 23))
+            if delez is not None and delez > 0:
+                d.rounded_rectangle((x1, y, x1 + max(vis_, int((x2 - x1) * min(1.0, delez))), y + vis_), radius=vis_ // 2, fill=rdeca if slabo else okv)
+        def vrstica(x1, y, x2, ikona, oznaka, vrednost, f, barva_v=None, krepka_v=True):
+            iv = int(22 * u)
+            xo = x1
+            if ikona:
+                ik = self._ikona(ikona, iv, label)
+                im.paste(ik, (x1, y + (vis(f) - iv) // 2 + 2), ik)
+                xo = x1 + iv + int(10 * u)
+            d.text((xo, y), oznaka, font=f, fill=label)
+            fv = F(17, True) if krepka_v else f
+            d.text((x2 - d.textlength(vrednost, font=fv), y), vrednost, font=fv, fill=barva_v or label)
+            return y + vis(f) + int(7 * u)
+
+        # ---------- 1. libela ----------
+        x1, y1, x2, y2 = kartica(polja[0], bes["libela"])
+        L = K.get("libela")
+        if L is None:
+            f = F(19)
+            d.text(((x1 + x2) / 2 - d.textlength(bes["ni"], font=f) / 2, (y1 + y2) / 2 - vis(f)), bes["ni"], font=f, fill=okv)
+        else:
+            g = min((x2 - x1) / 364.0, (y2 - y1) / 306.0)        # risba v brskalniku je 364 × 306
+            ss = 2
+            G = g * ss
+            sl = Image.new("RGBA", (int(364 * G), int(306 * G)), (0, 0, 0, 0))
+            ds = ImageDraw.Draw(sl)
+            sc, ox, oy = .92, 182 - 70 * .92, 8
+            X, Y = (lambda v: (ox + v * sc) * G), (lambda v: (oy + v * sc) * G)
+            kam = kamp_slika_vir("_kamper").convert("RGBA").resize((int(140 * sc * G), int(240 * sc * G)), Image.LANCZOS)
+            if sv != 1.0:
+                al = kam.getchannel("A")
+                kam = ImageEnhance.Brightness(kam.convert("RGB")).enhance(sv).convert("RGBA")
+                kam.putalpha(al)
+            sl.paste(kam, (int(ox * G), int(oy * G)), kam)
+            fl_ = pisava_s(22 * G, True)
+            for kk, stran, wy in (("fl", -1, 70), ("fr", 1, 70), ("rl", -1, 172), ("rr", 1, 172)):
+                stanje, nap = L["kolesa"][kk]
+                col = zelena if stanje == "ok" else okv if stanje == "gor" else B(85, 85, 85)
+                bc = okv if stanje == "gor" else zelena if stanje == "ok" else label
+                wx = X(8) if stran < 0 else X(118)
+                ww, wh = 14 * sc * G, 36 * sc * G
+                my = Y(wy) + wh / 2
+                bxx, bw = (6 if stran < 0 else 276) * G, 82 * G
+                ds.rounded_rectangle((wx, Y(wy), wx + ww, Y(wy) + wh), radius=5 * G, fill=col, outline=label, width=max(1, int(1.5 * G)))
+                ds.line(((bxx + bw if stran < 0 else bxx), my, (wx - 6 * G if stran < 0 else wx + ww + 6 * G), my), fill=bc, width=max(1, int(1.5 * G)))
+                cxp = wx - 2 * G if stran < 0 else wx + ww + 2 * G
+                ds.ellipse((cxp - 2.5 * G, my - 2.5 * G, cxp + 2.5 * G, my + 2.5 * G), fill=bc)
+                ds.rounded_rectangle((bxx, my - 17 * G, bxx + bw, my + 17 * G), radius=6 * G, fill=(0, 0, 0, 140), outline=bc, width=max(2, int(2 * G)))
+                if stanje == "ok":                                # kljukica (pisava na Pi-ju znaka ✓ nima)
+                    mxk = bxx + bw / 2
+                    ds.line((mxk - 9 * G, my, mxk - 2 * G, my + 7 * G, mxk + 10 * G, my - 8 * G), fill=bc, width=max(2, int(3.2 * G)), joint="curve")
+                else:
+                    ds.text((bxx + bw / 2 - ds.textlength(nap, font=fl_) / 2, my - fl_.getbbox("0")[3] / 2 - fl_.getbbox("0")[1] / 2), nap, font=fl_, fill=bc)
+            cx, cy = 182 * G, Y(128)
+            R_ = 44 * G
+            for q in range(int(R_), 0, -1):                       # krožni preliv libele (temno zelena proti robu)
+                t_ = q / R_
+                ds.ellipse((cx - q, cy - q, cx + q, cy + q), fill=B(int(79 - 67 * t_), int(122 - 102 * t_), int(16 - 12 * t_)) + (235,))
+            ds.ellipse((cx - R_, cy - R_, cx + R_, cy + R_), outline=label, width=max(1, int(1.5 * G)))
+            kriz = B(207, 216, 176) + (140,)
+            ds.line((cx - R_, cy, cx + R_, cy), fill=kriz, width=max(1, int(1.2 * G)))
+            ds.line((cx, cy - R_, cx, cy + R_), fill=kriz, width=max(1, int(1.2 * G)))
+            for kot in range(0, 360, 30):                         # črtkan krog na sredini
+                ds.arc((cx - 14 * G, cy - 14 * G, cx + 14 * G, cy + 14 * G), kot, kot + 16, fill=kriz, width=max(1, int(1.2 * G)))
+            bx = cx - max(-1.0, min(1.0, L["roll"] / 3.0)) * 30 * G      # mehurček gre na višjo stran
+            by = cy - max(-1.0, min(1.0, L["pitch"] / 3.0)) * 30 * G
+            c1, c2 = (zelena, B(22, 122, 42)) if L["ravno"] else (okv, B(168, 68, 10))
+            rb = 12 * G
+            for q in range(int(rb), 0, -1):
+                t_ = q / rb
+                ds.ellipse((bx - q, by - q, bx + q, by + q), fill=tuple(int(c1[i] + (c2[i] - c1[i]) * t_ * t_) for i in range(3)) + (255,))
+            ds.ellipse((bx - rb * .55, by - rb * .6, bx - rb * .1, by - rb * .15), fill=B(255, 208, 138) + (200,))
+            f1, f2 = pisava(18 * G), pisava_s(19 * G, True)
+            ds.text((182 * G - ds.textlength(L["vrstica"], font=f1) / 2, Y(240) + 26 * G - f1.getbbox("0")[3]), L["vrstica"], font=f1, fill=label)
+            ds.text((182 * G - ds.textlength(L["nasvet"], font=f2) / 2, Y(240) + 50 * G - f2.getbbox("0")[3]), L["nasvet"], font=f2, fill=zelena if L["ravno"] else okv)
+            sl = sl.resize((int(364 * g), int(306 * g)), Image.LANCZOS)
+            im.paste(sl, (int((x1 + x2) / 2 - sl.size[0] / 2), y1 + max(0, (y2 - y1 - sl.size[1]) // 2)), sl)
+
+        # ---------- 2. bivalni akumulator, voda, plin ----------
+        x1, y1, x2, y2 = kartica(polja[1], bes["aku"])
+        fb = F(72, True)
+        y = y1 + int(2 * u)
+        d.text((x1, y - fb.getbbox(K["soc_b"])[1] + int(2 * u)), K["soc_b"], font=fb, fill=label)
+        vb = fb.getbbox("0")[3] - fb.getbbox("0")[1]
+        xs = x1 + d.textlength(K["soc_b"], font=fb) + int(16 * u)
+        if K["v"] or K["a"] or K["solar"]:
+            d.line((xs, y, xs, y + vb + int(4 * u)), fill=okv, width=max(2, int(2 * u)))
+        yy = y - int(2 * u)
+        for bz, vel in ((K["v"], 20), (K["a"], 18), (K["solar"], 16)):
+            if bz:
+                f = F(vel)
+                d.text((xs + int(14 * u), yy), bz, font=f, fill=label)
+                yy += vis(f) + int(2 * u)
+        y += vb + int(14 * u)
+        merilo(x1, y, x2, int(16 * u), K["soc"], K["soc"] is not None and K["soc"] < .2)
+        y += int(16 * u) + int(6 * u)
+        if K["dni"]:
+            f = F(17)
+            d.text((x1, y), K["dni"], font=f, fill=label)
+            y += vis(f) + int(7 * u)
+        d.line((x1, y, x2, y), fill=okv, width=max(1, int(1.5 * u)))
+        y += int(8 * u)
+        f = F(17)
+        for ikona, ime, vred, delez, slabo in K["voda"]:
+            iv = int(26 * u)
+            ik = self._ikona(ikona, iv, label)
+            im.paste(ik, (x1, y + int(4 * u)), ik)
+            xo = x1 + int(40 * u)
+            d.text((xo, y), ime, font=f, fill=label)
+            d.text((x2 - d.textlength(vred, font=f), y), vred, font=f, fill=rdeca if slabo else label)
+            y += vis(f) + int(4 * u)
+            merilo(xo, y, x2, int(12 * u), delez, slabo)
+            y += int(12 * u) + int(8 * u)
+
+        # ---------- 3. temperature, servis ----------
+        x1, y1, x2, y2 = kartica(polja[2], bes["temp"])
+        y = y1
+        for ikona, ime, vred in K["temp"]:
+            y = vrstica(x1, y, x2, ikona, ime, vred, f)
+        if K["zmrzal"]:
+            fz = F(16, True)
+            vv = vis(fz) + int(8 * u)
+            d.rounded_rectangle((x1, y + int(3 * u), x2, y + int(3 * u) + vv), radius=int(6 * u), fill=B(52, 38, 10), outline=B(140, 100, 24))
+            ik = self._ikona("frost", int(22 * u), rum)
+            im.paste(ik, (x1 + int(10 * u), y + int(3 * u) + (vv - ik.size[1]) // 2), ik)
+            d.text((x1 + int(42 * u), y + int(3 * u) + int(4 * u) - 1), K["zmrzal"], font=fz, fill=rum)
+            y += vv + int(8 * u)
+        if K["servis"]:
+            y = podnaslov(x1, y, x2, bes["servis"])
+            fm_ = F(15)
+            for ikona, ime, vred, slabo in K["servis"]:
+                y = vrstica(x1, y, x2, ikona, ime, vred, fm_, rdeca if slabo else None)
+        if opomba:
+            fo = F(17)
+            sr = d.textlength(opomba, font=fo)
+            d.rounded_rectangle(((w - sr) / 2 - rob, h - vis(fo) - 3 * rob, (w + sr) / 2 + rob, h - rob), radius=rob, fill=B(30, 30, 20), outline=rum)
+            d.text(((w - sr) / 2, h - vis(fo) - 2 * rob), opomba, font=fo, fill=rum)
+        return im
+
     def stran_slika(self, p, alarm="", opomba="", st=None):
         """Cela stran s tremi karticami v velikosti podobe."""
         if "nav" in p:
@@ -1575,6 +1818,8 @@ class Risar:
             return self.nav_slika(p, alarm, opomba)
         if "cam" in p:
             return self.kam_slika(p, alarm, opomba)
+        if "kamp" in p:
+            return self.kamp_slika(p, alarm, opomba)
         sv = self.svetlost
         B = lambda r, g, b: (int(r * sv), int(g * sv), int(b * sv))
         hx = lambda c: "#%02x%02x%02x" % c
@@ -2559,39 +2804,43 @@ class Stanje:
             return {"naslov": T("HLAJENJE"), "kartice": [(T("Temperatura in nivo"), k1), (T("Ventilatorja"), k2), (T("Stanje in varnost"), k3)],
                     "noga": T("Nazaj na števec: v daljincu izberi Vožnja.")}
         if self.stran == "park":
+            # enaka razporeditev kot v brskalniku: libela z risbo avtodoma, bivalni akumulator z vodo in plinom, temperature in servis
             h = O.get("house", {}) if sv("house") else {}
-            k1 = []
-            if "soc" in h:
-                k1 += [(T("Napolnjenost"), "%d %%" % round(h["soc"] * 100)), ("_crta", "", h["soc"], "rdeca" if h["soc"] < .2 else "zelena")]
-            k1.append((T("Napetost"), fmt(h["v"]) + " V" if "v" in h else "—"))
-            if "a" in h:
-                k1.append((T("Tok"), ("−" if h["a"] < 0 else "+") + fmt(abs(h["a"])) + " A"))
-                if "soc" in h:
-                    k1.append(("", T("Polni se") if h["a"] >= 0 else "%s ~%s %s" % (T("Zdrži še"), fmt(h["soc"] * 150 / -h["a"] / 24, 0), T("dni"))))
-            if "solar" in h:
-                k1.append((T("Sončne celice"), "%d W" % round(h["solar"])))
+            k = {"soc": round(h["soc"], 3) if "soc" in h else None, "soc_b": "%d %%" % round(h["soc"] * 100) if "soc" in h else "—",
+                 "v": fmt(h["v"]) + " V" if "v" in h else "", "a": ("−" if h["a"] < 0 else "+") + fmt(abs(h["a"])) + " A" if "a" in h else "",
+                 "solar": "%s %d W" % (T("Sončne celice"), round(h["solar"])) if "solar" in h else "", "dni": ""}
+            if "a" in h and "soc" in h:
+                k["dni"] = T("Polni se") if h["a"] >= 0 else "%s ~%s %s" % (T("Zdrži še"), fmt(h["soc"] * 150 / -h["a"] / 24, 0), T("dni"))
+            elif not h:
+                k["dni"] = T("Ni podatka o bateriji")
             w = O.get("water", {}) if sv("water") else {}
-            k2 = []
-            for kl, ime, slabo in (("fresh", "Čista voda", lambda x: x < .15), ("grey", "Odpadna voda", lambda x: x > .85)):
-                if kl in w:
-                    k2 += [(T(ime), "%d %%" % round(w[kl] * 100)), ("_crta", "", w[kl], "rdeca" if slabo(w[kl]) else "modra")]
-                else:
-                    k2.append((T(ime), "—"))
-            if sv("gas"):
-                k2 += [(T("Plin"), "%d %%" % round(S["gas"] * 100)), ("_crta", "", S["gas"], "rdeca" if S["gas"] < .15 else "rumena")]
-            else:
-                k2.append((T("Plin"), "—"))
-            k2 += [(T("Zunaj"), v("tOut", lambda x: fmt(x) + " °C")), (T("Znotraj"), v("tIn", lambda x: fmt(x) + " °C")), (T("Hladilnik"), v("tFr", lambda x: fmt(x) + " °C"))]
+            k["voda"] = [("fresh-water", T("Čista voda"), "%d %%" % round(w["fresh"] * 100) if "fresh" in w else "—", round(w["fresh"], 2) if "fresh" in w else None, "fresh" in w and w["fresh"] < .15),
+                         ("grey-water", T("Odpadna voda"), "%d %%" % round(w["grey"] * 100) if "grey" in w else "—", round(w["grey"], 2) if "grey" in w else None, "grey" in w and w["grey"] > .85),
+                         ("lpg", T("Plin (LPG)"), "%d %%" % round(S["gas"] * 100) if sv("gas") else "—", round(S["gas"], 2) if sv("gas") else None, sv("gas") and S["gas"] < .15)]
+            k["temp"] = [("outside-temperature", T("Zunaj"), v("tOut", lambda x: fmt(x) + " °C")), ("inside-temperature", T("Znotraj"), v("tIn", lambda x: fmt(x) + " °C")),
+                         ("fridge", T("Hladilnik"), v("tFr", lambda x: fmt(x) + " °C"))]
+            k["zmrzal"] = T("Nevarnost zmrzali") if sv("tOut") and S["tOut"] < 3 else ""
+            k["servis"] = []
+            if sv("odo") and "olje" in self.nast["servis"]:
+                se = self.nast["servis"]["olje"] + 10000 - S["odo"]
+                k["servis"].append(("oil-service", T("Menjava olja čez") if se >= 0 else T("Menjava olja"), "%d km" % se if se >= 0 else T("ZAMUJEN"), se < 0))
             if sv("roll") and sv("pitch"):
                 r, pt = S["roll"], S["pitch"]
-                k3 = [("_libela", round(r, 1), round(pt, 1)),
-                      (T("Bočno"), "%s° · %s %d cm" % (fmt(r), T("razlika"), round(abs(math.tan(math.radians(r))) * 180))),
-                      (T("Vzdolžno"), "%s° · %s %d cm" % (fmt(pt), T("razlika"), round(abs(math.tan(math.radians(pt))) * 345)))]
-                if abs(r) < .3 and abs(pt) < .3:
-                    k3.append(("", T("RAVNO")))
+                dR, dP = 180.0 * math.tan(math.radians(r)), 345.0 * math.tan(math.radians(pt))          # cm: kolotek 1,80 m, medosje 3,45 m
+                vis_ = {"fl": dR / 2 + dP / 2, "fr": -dR / 2 + dP / 2, "rl": dR / 2 - dP / 2, "rr": -dR / 2 - dP / 2}
+                naj = max(vis_.values())
+                ravno = abs(r) < .5 and abs(pt) < .5
+                kolesa = {}
+                for kk, vv in vis_.items():
+                    dvig = max(0.0, naj - vv)
+                    kolesa[kk] = ("ok", "✓") if ravno else ("gor", "+%d cm" % round(dvig)) if dvig > .5 else ("nic", "0 cm")
+                k["libela"] = {"roll": round(r, 1), "pitch": round(pt, 1), "ravno": ravno, "kolesa": kolesa,
+                               "vrstica": "%s %s° · %s %s°" % (T("levo–desno"), fmt(abs(r)), T("spredaj–zadaj"), fmt(abs(pt))),
+                               "nasvet": T("Vozilo je ravno") if ravno else T("Podloži označena kolesa")}
             else:
-                k3 = [("_besedilo", T("Ni tipala nagiba"))]
-            return {"naslov": T("KAMP"), "kartice": [(T("Bivalna baterija"), k1), (T("Voda, plin, temperature"), k2), (T("Libela"), k3)],
+                k["libela"] = None
+            return {"naslov": T("KAMP"), "kamp": k,
+                    "bes": {"libela": T("Libela – ravnanje vozila"), "aku": T("Bivalni akumulator"), "temp": T("Temperature"), "servis": T("Servis"), "ni": T("Ni tipala nagiba")},
                     "noga": T("Nazaj na števec: v daljincu izberi Vožnja.")}
         if self.stran == "settings":
             N = self.nast

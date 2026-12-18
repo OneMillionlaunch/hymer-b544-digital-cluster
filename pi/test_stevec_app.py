@@ -163,7 +163,7 @@ tek(1, poln)
 preveri("Na števcu ni strani", d["stran"] is None)
 r = A.Risar(1920, 720, {}); r.kosi(d)
 for ime, iskano in (("service", ("850 /min", "72 % · 12,9 V", "3,4 / 3,5 / 4,1 / 4,0 bar")), ("cool", ("91 °C", "NIZEK!", "VRTI SE · AUTO", "PREGORELA / ni napetosti", "14 min / 0 min")),
-                    ("park", ("72 %", "−6,5 A", "Zdrži še ~1 dni", "1,4° · razlika 4 cm")), ("settings", ("slovenščina", "650 °C", A.APPV))):
+                    ("park", ("72 %", "−6,5 A", "Zdrži še ~1 dni", "levo–desno 1,4° · spredaj–zadaj 0,8°", "Podloži označena kolesa", "+9 cm")), ("settings", ("slovenščina", "650 °C", A.APPV))):
     s.ukaz("page", ime, t); tek(.6, poln)
     vse = repr(d["stran"])
     preveri("Stran %s ima prave podatke" % ime, d["stran"] is not None and all(x in vse for x in iskano), [x for x in iskano if x not in vse])
@@ -184,6 +184,12 @@ for ime in ("service", "cool", "park", "settings"):
 s.nast.d["lang"] = "en"; s.ukaz("page", "park", t); d = s.korak(.1, t)
 preveri("Strani v angleščini", d["stran"]["naslov"] == "CAMP" and "Leisure battery" in repr(d["stran"]))
 r2 = A.Risar(800, 480, {}); preveri("Stran na majhnem zaslonu", r2.stran_slika(d["stran"]).size == (r2.w, r2.h))
+_sk = A.Stanje(A.AppNast(tempfile.mkdtemp())); _sk.sprejmi({"speed": 0.0, "roll": .2, "pitch": -.1, "tOut": 1.5, "water": {"fresh": .1}}, 50.0); _sk.ukaz("page", "park", 50.0); _dk = _sk.korak(.1, 50.1)
+_K = _dk["stran"]["kamp"]
+preveri("Kamp: ravno vozilo je označeno kot ravno, vsa kolesa s kljukico", _K["libela"]["ravno"] and _K["libela"]["nasvet"] == "Vozilo je ravno" and all(v[0] == "ok" for v in _K["libela"]["kolesa"].values()))
+preveri("Kamp: zmrzal pod 3 °C, skoraj prazna čista voda je označena, manjkajoč podatek je črtica", _K["zmrzal"] == "Nevarnost zmrzali" and _K["voda"][0][4] is True and _K["voda"][1][2] == "—" and _K["soc"] is None)
+_sk2 = A.Stanje(A.AppNast(tempfile.mkdtemp())); _sk2.ukaz("page", "park", 1.0); _dk2 = _sk2.korak(.1, 1.0)
+preveri("Kamp: brez tipala nagiba to piše, stran se vseeno nariše", _dk2["stran"]["kamp"]["libela"] is None and r.stran_slika(_dk2["stran"]).size == (r.w, r.h) and r.stran_slika(_dk["stran"], "", "opomba").size == (r.w, r.h))
 
 # 4d. radio
 class LazniP:
