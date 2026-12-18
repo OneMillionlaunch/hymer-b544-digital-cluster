@@ -425,6 +425,14 @@ void loop() {
   // --- počasni senzorji (2× na sekundo) ---
   if ((int32_t)(now - nextSlow) >= 0) {
     nextSlow = now + 500;
+    // tipalo, ki se ob zagonu ali po motnji ni javilo, poskusimo znova (prej je do ponovnega zagona ostalo izklopljeno)
+    static uint8_t probe = 0;
+    if (++probe >= 4) {                                  // vsaki 2 s
+      probe = 0;
+      if (!adsOk) { adsOk = adsStart(0); adsT = now; }
+      if (!bhOk)  { Wire.beginTransmission(0x23); Wire.write(0x10); bhOk = Wire.endTransmission() == 0; }
+      if (!mpuOk) { uint8_t wk = 0; mpuOk = wr(0x68, 0x6B, &wk, 1); if (mpuOk && VIB_RPM) vibInit(); }
+    }
     uint8_t d[6];
     if (bhOk) { Wire.requestFrom((uint8_t)0x23, (uint8_t)2); if (Wire.available() >= 2) { uint16_t r = (Wire.read() << 8) | Wire.read(); lux = r / 1.2f; } }
     if (mpuOk && rd(0x68, 0x3B, d, 6)) {
