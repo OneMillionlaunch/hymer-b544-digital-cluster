@@ -1,0 +1,89 @@
+#!/bin/bash
+# Hymer števec – hiter zagon: aplikacija naravnost na zaslon, brez namizja.
+#   bash ~/cockpit/hiter_zagon.sh            vklopi, nato: sudo reboot
+#   bash ~/cockpit/hiter_zagon.sh --nazaj    vrne zagon z namizjem, nato: sudo reboot
+# Varovalka: če se aplikacija trikrat zapored ne zažene ali je izbran števec v brskalniku
+# (bash izberi_stevec.sh brskalnik), se zažene namizje kot prej.
+set -e
+UPORABNIK="$(id -un)"
+CILJ="$HOME/cockpit"
+ENOTA=/etc/systemd/system/hymer-stevec.service
+MOST=/etc/systemd/system/hymer-bridge.service
+ODVEC="NetworkManager-wait-online.service cups.service rpcbind.service nfs-blkmap.service e2scrub_reap.service rpi-eeprom-update.service"
+if [ "$UPORABNIK" = "root" ]; then echo "Poženi brez sudo:  bash hiter_zagon.sh"; exit 1; fi
+
+eeprom() {   # eeprom KLJUČ=VREDNOST ... (zapiše se ob naslednjem zagonu)
+  TMP=$(mktemp); sudo rpi-eeprom-config > "$TMP"; cp "$TMP" "$TMP.prej"
+  for par in "$@"; do sed -i "/^${par%%=*}=/d" "$TMP"; echo "$par" >> "$TMP"; done
+  cmp -s "$TMP" "$TMP.prej" || sudo rpi-eeprom-config --apply "$TMP" || echo "  ! zagonski program ni bil spremenjen"
+  rm -f "$TMP" "$TMP.prej"
+}
+
+if [ "$1" = "--nazaj" ]; then
+  sudo systemctl disable hymer-stevec.service 2>/dev/null || true
+  sudo systemctl set-default graphical.target
+  sudo rm -f /etc/cloud/cloud-init.disabled
+  for s in $ODVEC; do sudo systemctl enable "$s" 2>/dev/null || true; done
+  sudo sed -i 's/^After=local-fs.target$/After=network.target/' "$MOST" 2>/dev/null || true
+  sudo systemctl daemon-reload
+  eeprom NET_INSTALL_AT_POWER_ON=1 BOOT_UART=1
+  echo "Vrnjeno: zagon z namizjem. Ponovni zagon: sudo reboot"; exit 0
+fi
+
+[ -f "$CILJ/stevec_app.py" ] || { echo "Ni $CILJ/stevec_app.py – najprej namesti aplikacijo."; exit 1; }
+python3 -c "import pygame, PIL" || { echo "Manjka python3-pygame ali python3-pil."; exit 1; }
+touch "$CILJ/nacin_app"
+
+echo "== 1/5 Zagonska skripta z varovalko =="
+cat > "$CILJ/zagon_hitro.sh" <<EOF
+#!/bin/bash
+# Teče kot sistemska storitev (hymer-stevec). Aplikacijo riše naravnost na zaslon (KMS), brez namizja.
+for i in \$(seq 100); do ls /dev/dri/card* >/dev/null 2>&1 && break; sleep .1; done    # počakaj na grafični izhod (največ 10 s)
+n=0
+while [ -f $CILJ/nacin_app ] && [ \$n -lt 3 ]; do
+  /usr/bin/plymouth quit --retain-splash 2>/dev/null
+  echo "[zagon] \$(cut -d' ' -f1 /proc/uptime) s po zagonu jedra" >> $CILJ/stevec_app.log
+  if runuser -u $UPORABNIK -- env HOME=$HOME SDL_VIDEODRIVER=kmsdrm /usr/bin/python3 $CILJ/stevec_app.py >> $CILJ/stevec_app.log 2>&1; then n=0; else n=\$((n+1)); fi
+  sleep 1
+done
+echo "[zagon] namizje (števec v brskalniku ali varovalka po \$n neuspelih zagonih)" >> $CILJ/stevec_app.log
+systemctl start lightdm
+exec sleep infinity
+EOF
+chmod +x "$CILJ/zagon_hitro.sh"
+sudo chown "$UPORABNIK" "$CILJ/stevec_app.log" 2>/dev/null || true
+
+echo "== 2/5 Storitev, ki se zažene zgodaj =="
+sudo tee "$ENOTA" >/dev/null <<EOF
+[Unit]
+Description=Hymer števec – aplikacija naravnost na zaslon
+After=local-fs.target plymouth-start.service
+Conflicts=getty@tty1.service
+
+[Service]
+ExecStart=$CILJ/zagon_hitro.sh
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+EOF
+# most do ESP32 ne rabi omrežja – naj ne čaka nanj
+sudo sed -i 's/^After=network.target$/After=local-fs.target/' "$MOST"
+sudo systemctl daemon-reload
+sudo systemctl enable hymer-stevec.service
+
+echo "== 3/5 Zagon brez namizja (namizje ostane nameščeno) =="
+sudo systemctl set-default multi-user.target
+sudo loginctl enable-linger "$UPORABNIK"      # uporabniške storitve (oddaljeni dostop Raspberry Pi Connect) tečejo tudi brez prijave v namizje
+
+echo "== 4/5 Storitve, ki jih števec ne rabi =="
+sudo touch /etc/cloud/cloud-init.disabled
+for s in $ODVEC; do sudo systemctl disable "$s" 2>/dev/null || true; done
+
+echo "== 5/5 Zagonski program: brez čakanja na omrežno namestitev =="
+eeprom NET_INSTALL_AT_POWER_ON=0 BOOT_UART=0
+
+echo
+echo "Končano. Ponovni zagon:  sudo reboot"
+echo "Nazaj na zagon z namizjem:  bash $CILJ/hiter_zagon.sh --nazaj && sudo reboot"
