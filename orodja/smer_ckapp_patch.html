@@ -27,6 +27,13 @@
     var ver=document.getElementById("ckVer"),up=document.getElementById("ckUp");
     if(ver){kazi(ver.previousElementSibling,!app);kazi(ver,!app);kazi(document.getElementById("ckFile"),!app);}
     if(up){var r=up.closest(".row");kazi(r,!app);if(r)kazi(r.nextElementSibling,!app);}
+    /* daljinec (kilometri, umeritve): števec sporoči svoj naslov in PIN, tu je samo gumb */
+    var dal=ckS&&ckS.side&&ckS.side.remote,stat=document.getElementById("ckStat"),box=document.getElementById("ckDal");
+    if(!box&&stat){box=document.createElement("div");box.id="ckDal";box.style.margin="8px 0";
+      box.innerHTML='<a class="btn ghost" id="ckDalA" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Odpri daljinec (kilometri, umeritve)</a><div class="hint small" style="margin-top:4px">Telefon mora biti v istem omrežju Wi-Fi kot števec.</div>';
+      stat.parentNode.insertBefore(box,stat.nextSibling);}
+    var ok=!!(dal&&/^[\w.:\-\[\]]{3,60}$/.test(dal.url||"")&&/^\d{4,8}$/.test(dal.pin||""));
+    kazi(box,ok);if(ok)document.getElementById("ckDalA").href="http://"+dal.url+"/#pin="+dal.pin;
   }
   var stari=ckRender;
   ckRender=function(){var x=stari.apply(this,arguments);try{prilagodi()}catch(e){}return x};

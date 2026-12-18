@@ -198,6 +198,8 @@ function renderM(){if(!MS){$('mBox').style.display='none';return;}$('mBox').styl
   document.querySelectorAll('[data-ph]').forEach(e=>e.placeholder=T(e.dataset.ph));}
 const num=id=>{const v=$(id).value.replace(/\D/g,'');return v===''?null:+v;};
 let S=null,pin=localStorage.getItem('pin')||'',delay=1000,tt;
+// povezava iz aplikacije Smer: naslov#pin=1234 prijavi brez tipkanja
+{const hp=(location.hash.match(/pin=(\d{4,8})/)||[])[1];if(hp){pin=hp;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}}
 
 function toast(m){const e=$('toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1600);}
 function lang(){document.documentElement.lang=UL;document.querySelectorAll('[data-ul]').forEach(b=>b.classList.toggle('on',b.dataset.ul===UL));

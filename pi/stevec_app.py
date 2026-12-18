@@ -128,7 +128,7 @@ def tr(jezik, b):
 
 class AppNast:
     """Nastavitve aplikacije, ki morajo preživeti ponovni zagon (app_stanje.json)."""
-    PRIVZETO = {"night": False, "lang": "sl", "servis": {}, "sentry": False, "voice": False, "auto": True, "radioI": 0, "ckey": "", "cmdN": 0, "tema": "retroskin", "zaslon": []}
+    PRIVZETO = {"night": False, "lang": "sl", "servis": {}, "sentry": False, "voice": False, "auto": True, "radioI": 0, "ckey": "", "cmdN": 0, "tema": "retroskin", "zaslon": [], "daljinec_ok": False}
 
     def __init__(self, mapa=None):
         self.pot = os.path.join(mapa or HERE, "app_stanje.json")
@@ -536,6 +536,9 @@ class Smer:
 
     def _stanje(self, t):
         d = self.s.za_daljinec(t)
+        dal = self.s.daljinec or {}
+        if dal.get("url") and dal.get("pin"):                  # Smer s tem ponudi gumb »Odpri daljinec« (strežnik shrani polje side)
+            d["side"] = dict(d.get("side") or {}, remote={"url": dal["url"][:60], "pin": dal["pin"][:8]})
         self.http("/cluster/state", dict({k: d[k] for k in ("theme", "page", "sentry", "voice", "auto", "night", "ver", "speed", "demo", "moving", "lang", "side")},
                                          radio={"on": d["radio"]["on"], "i": d["radio"]["i"], "list": d["radio"]["list"][:20]}, k=self.s.nast["ckey"]))
 
@@ -1917,6 +1920,11 @@ class Stanje:
                     self.stran = "drive"
                 self.povej(tr(J, "Navigacija končana"), t, 4.0)
 
+    def _daljinec_tu(self):
+        self.daljinec_viden = True
+        if not self.nast["daljinec_ok"]:
+            self.nast.nastavi("daljinec_ok", True)
+
     def dogodek_seznanitve(self, t):
         J = self.nast["lang"]
         with self.z:
@@ -2103,7 +2111,7 @@ class Stanje:
                     self.O[k] = list(v)
                 elif k == "remote" and isinstance(v, dict) and isinstance(v.get("cmd"), str):
                     self.ukazi.append((v["cmd"], v.get("arg")))
-                    self.daljinec_viden = True
+                    self._daljinec_tu()
                     continue
                 elif k == "remoteInfo" and isinstance(v, dict):
                     self.daljinec = {i: str(v.get(i, "")) for i in ("pin", "url", "host")}
@@ -2114,7 +2122,7 @@ class Stanje:
                     self.povej((tr(J, "Poslušam …") if v.get("kaj") == "poslusam" else tr(J, "Glasovni ukaz") + ": " + v["b"][:60]), t, 4.0)
                     continue
                 elif k == "remoteHello":
-                    self.daljinec_viden = True
+                    self._daljinec_tu()
                     self.ukazi.append(("_stanje", None))
                     continue
                 else:
@@ -2420,7 +2428,9 @@ class Stanje:
             vrstice = [self.delni] if self.delni else []
             if self.koda_smer and S["speed"] < 2:
                 vrstice.append(tr(J, "KODA ZA SMER") + "  " + self.koda_smer[:3] + " " + self.koda_smer[3:])
-            if self.daljinec and not self.daljinec_viden and self.daljinec_t and t - self.daljinec_t < 180:
+            # naslov in PIN daljinca: 3 minute po zagonu; kdor nima Smeri in daljinca še nikoli ni povezal, ju vidi, dokler stoji
+            if self.daljinec and not self.daljinec_viden and S["speed"] < 2 and (
+                    (self.daljinec_t and t - self.daljinec_t < 180) or (not self.nast["ckey"] and not self.nast["daljinec_ok"])):
                 vrstice.append(tr(J, "DALJINEC") + "  " + (self.daljinec["url"] + "   " if self.daljinec["url"] else "") + "PIN " + self.daljinec["pin"])
             vrh = vrstice[int(t / 4) % len(vrstice)] if vrstice else ""
             return {"speed": D["speed"], "rpm": D["rpm"], "fuel": D["fuel"], "temp": D["temp"], "odo": S["odo"], "trip": S["trip"],
