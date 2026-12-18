@@ -1077,6 +1077,10 @@ class Risar:
             self._kot[ime] = kot
         return im
 
+    def vse_znova(self):
+        """Naslednji klic kosi() vrne celo sliko (obnovitev zaslona, če je kdo drug pisal nanj)."""
+        self._stran_k = "znova"
+
     def kosi(self, st, zdaj_ms=None):
         """Kar je treba narisati: zaplate števca ali cela stran (SERVIS, HLAJENJE, KAMP, NASTAVITVE)."""
         p = st.get("stran")
@@ -2372,8 +2376,8 @@ class Stanje:
             if zivo:
                 if P["odo_start"] is None and self.svez("odo", t, 5.0):
                     P["odo_start"] = S["odo"]
-                if P["max"] < D["speed"] <= 180:
-                    P["max"] = D["speed"]
+                if self.svez("speed", t) and P["max"] < S["speed"] <= 180:   # izmerjena hitrost, ne kazalec (preizkus kazalcev ne šteje)
+                    P["max"] = S["speed"]
                 if S["speed"] > 2:
                     P["sek"] += dt
                 if P["gorivo_prej"] is None or S["fuel"] > P["gorivo_prej"] + .05:      # tankanje
@@ -2711,7 +2715,7 @@ def tek_zaslon():
     threading.Thread(target=pocisti_radio, daemon=True).start()
     zadnji = time.time()
     prva = True
-    stevec, t_izris, t_porocilo, t_stanje = 0, 0.0, time.time(), 0.0
+    stevec, t_izris, t_porocilo, t_stanje, t_celo = 0, 0.0, time.time(), 0.0, time.time()
     try:
         while True:
             if zaslon.konec_zahtevan():
@@ -2740,7 +2744,17 @@ def tek_zaslon():
                 log("Nameščam različico", stanje.posod.pripravljena, "– ponovni zagon")
                 return                                             # zagon_stevca.sh aplikacijo zažene znova
             t0 = time.time()
+            obnovi = isinstance(zaslon, ZaslonFB) and not prva and zdaj - t_celo > 2.0
+            if obnovi:                                             # zaslonski pomnilnik si delimo s konzolo: vsaki 2 s nariši vse znova
+                risar.vse_znova()
             kosi = risar.kosi(st)
+            if obnovi or prva:
+                t_celo = zdaj
+            if obnovi:                                             # in počrni pasove okoli podobe
+                for bx, by, bw, bh in ((0, 0, zw, risar.y0), (0, risar.y0 + risar.h, zw, zh - risar.y0 - risar.h),
+                                       (0, risar.y0, risar.x0, risar.h), (risar.x0 + risar.w, risar.y0, zw - risar.x0 - risar.w, risar.h)):
+                    if bw > 0 and bh > 0:
+                        zaslon.narisi(bx, by, Image.new("RGB", (bw, bh), (0, 0, 0)))
             if prva:
                 zaslon.crno()
             okna = []
