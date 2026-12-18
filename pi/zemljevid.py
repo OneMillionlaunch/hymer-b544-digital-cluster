@@ -343,7 +343,7 @@ class Zemljevid:
                     p = None
             if p:
                 self.predloga = p
-            self.predloga_t = t if p else t - 86400 + 60            # po neuspehu nov poskus čez minuto
+            self.predloga_t = t if p else t - 86400 + 8             # po neuspehu (npr. Wi-Fi ob zagonu še ni povezan) nov poskus čez 8 s
         if not self.predloga:
             raise OSError("ni naslova ploščic")
         return self.predloga.replace("{z}", str(Z)).replace("{x}", str(x)).replace("{y}", str(y))
@@ -390,7 +390,7 @@ class Zemljevid:
                         self.verzija += 1
                 self.napaka.pop(k, None)
             except Exception as e:
-                self.napaka[k] = time.time() + (30 if self.splet else 5)
+                self.napaka[k] = time.time() + (10 if self.splet and self.predloga else 5)
                 self.zadnja_napaka = "%s: %s" % (type(e).__name__, str(e)[:80])
             finally:
                 self.v_vrsti.discard((x, y, razberi_))

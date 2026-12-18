@@ -579,6 +579,9 @@ _pk = [_im.getpixel((x, int(_im.size[1] * .6))) for x in range(_im.size[0] // 3,
 preveri("Navigacija brez poti: zemljevid okoli lege z GPS-a (cesta naprej je narisana)", _d["stran"]["nav"]["lega"] is not None and any(abs(c[0] - 195) < 30 and abs(c[2] - 34) < 40 for c in _pk), _d["stran"]["nav"])
 _v0 = _d["stran"]["zem"]; A.ZEM().verzija += 1; _d = _s.korak(.3, 5.3)
 preveri("Nova ploščica sproži novo sliko strani", _d["stran"]["zem"] != _v0, (_v0, _d["stran"]["zem"]))
+A.ZEM().stanje = "brez"; _a = _s.korak(.2, 9.0)["stran"]["zem"]; _b = _s.korak(.2, 13.0)["stran"]["zem"]
+A.ZEM().stanje = "ok"; _c = _s.korak(.2, 14.0)["stran"]["zem"]; _e2 = _s.korak(.2, 30.0)["stran"]["zem"]
+preveri("Dokler zemljevida ni, stran sama poskuša znova (tudi ko vozilo stoji); ko je, se ne riše po nepotrebnem", _a != _b and _c == _e2, (_a, _b, _c, _e2))
 N2 = A.Navigacija(); N2.nalozi(pot); N2.korak(.2, g(3, 100, 0), 36); a0 = N2.rs_p; N2.korak(.2, g(3, 100, 0), 36); N2.korak(.2, g(3, 100, 0), 36)
 preveri("Med dvema legama GPS-a vozilo na sliki teče naprej s svojo hitrostjo", 3.5 < N2.rs_p - a0 < 4.5 and abs(N2.rs - a0) < .5, (a0, N2.rs_p, N2.rs))
 for _ in range(30): N2.korak(.2, g(3, 100, 0), 36)

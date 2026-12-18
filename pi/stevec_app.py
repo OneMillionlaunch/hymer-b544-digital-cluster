@@ -2033,7 +2033,7 @@ class Stanje:
         d = self.nav.podatki(t, D["speed"], g is not None, T)
         lucke = [tr(J, OPOZ[k]) for k in OPOZ if self._luc(k, t)]
         return {"nav": d, "naslov": T("NAVIGACIJA"), "hitrost": int(round(D["speed"])) if zivo else None,
-                "zem": (_ZEM[0].verzija, len(_ZEM[0].napaka), bool(_ZEM[0].v_vrsti)) if _ZEM and _ZEM[0] else 0,   # nova ploščica -> nova slika
+                "zem": (_ZEM[0].verzija, bool(_ZEM[0].v_vrsti), 0 if _ZEM[0].stanje == "ok" else int(t / 3)) if _ZEM and _ZEM[0] else 0,   # nova ploščica -> nova slika; dokler zemljevida ni, nov poskus vsake 3 s (tudi ko vozilo stoji)
                 "gorivo": "%d %%" % round(D["fuel"] * 100) if self.svez("fuel", t, 5.0) else "—",
                 "temp": "%d °C" % round(40 + D["temp"] * 100) if self.svez("temp", t, 5.0) else "—", "lucke": lucke,
                 "bes": {k: T(b) for k, b in (("nipoti", "Ni poti"), ("poslji", "Pot pošlji iz aplikacije Smer na telefonu."), ("prihod", "Prihod"),

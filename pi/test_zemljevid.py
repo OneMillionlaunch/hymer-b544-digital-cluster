@@ -167,5 +167,21 @@ while (TX, TY) not in z3.plo and time.time() - t0 < 5:
     time.sleep(.02)
 preveri("Ploščica se prenese, shrani na kartico in nariše", (TX, TY) in z3.plo and os.path.isfile(z3._pot(TX, TY)) and any(u.endswith("/14/8816/5855.pbf") for u in prenosi), prenosi[:3])
 
+# Wi-Fi ob zagonu še ni povezan: prvi poskus pade, kasnejši uspe brez ponovnega zagona
+z4 = Z.Zemljevid(tempfile.mkdtemp(), splet=True)
+def ni_mreze(url, casovna=8):
+    raise OSError("Temporary failure in name resolution")
+z4._beri_splet = ni_mreze
+z4.narisi(W, H, LEGA, 0.0); time.sleep(.5); im, st = z4.narisi(W, H, LEGA, 0.0)
+prej = (st, z4.zadnja_napaka)
+z4._beri_splet = lambda url, casovna=8: b'{"tiles":["https://tiles.openfreemap.org/planet/x/{z}/{x}/{y}.pbf"]}' if url == Z.VIR else tile
+z4.predloga_t -= 9; z4.napaka = {k: 0 for k in z4.napaka}                # kot da je minilo 10 s
+z4.narisi(W, H, LEGA, 0.0)
+t0 = time.time()
+while (TX, TY) not in z4.plo and time.time() - t0 < 5:
+    time.sleep(.02)
+time.sleep(.3); im, st = z4.narisi(W, H, LEGA, 0.0)
+preveri("Brez mreže ob zagonu: najprej »brez«, po vzpostavitvi povezave se zemljevid naloži sam", prej[0] == "brez" and "ni naslova" in prej[1] and st == "ok", (prej, st, z4.zadnja_napaka))
+
 print("\n%d od %d preverb uspešnih" % (sum(izidi), len(izidi)))
 sys.exit(0 if all(izidi) else 1)
