@@ -2146,6 +2146,8 @@ class Stanje:
                 self.povej(tr(J, "Med vožnjo ni dovoljeno"), t)
                 return False
         if cmd == "night" and isinstance(arg, bool):
+            if self.nast["night"] == arg:
+                return False                              # že nastavljeno: podobe ni treba sestavljati znova
             self.nast.nastavi("night", arg)
             return True
         if cmd == "lang" and arg in ("sl", "en"):
@@ -2739,9 +2741,12 @@ def tek_zaslon():
                 with stanje.z:
                     cakajo, stanje.ukazi = stanje.ukazi, []
                 for cmd, arg in cakajo:
+                    if cmd != "_stanje":
+                        log("Ukaz:", cmd, repr(arg)[:40])
                     if stanje.ukaz(cmd, arg, zdaj):
                         risar = naredi_risarja(zw, zh, n, svetlost(), stanje.nast["tema"], stanje.nast["lang"])   # nočni način, nova tema ali jezik
-                        prva = True
+                        risar.vse_znova()                          # nova podoba čez staro, brez vmesne črnine
+                        t_celo = 0.0
                 izhod.put({"state": stanje.za_daljinec(zdaj)})
                 t_stanje = zdaj
             elif zdaj - t_stanje > 3:                              # kot localPush v brskalniku: daljinec vidi tudi samodejne spremembe
@@ -2758,7 +2763,7 @@ def tek_zaslon():
                 log("Nameščam različico", stanje.posod.pripravljena, "– ponovni zagon")
                 return                                             # zagon_stevca.sh aplikacijo zažene znova
             t0 = time.time()
-            obnovi = isinstance(zaslon, ZaslonFB) and not prva and zdaj - t_celo > 2.0
+            obnovi = not prva and (t_celo == 0.0 or (isinstance(zaslon, ZaslonFB) and zdaj - t_celo > 2.0))
             if obnovi:                                             # zaslonski pomnilnik si delimo s konzolo: vsaki 2 s nariši vse znova
                 risar.vse_znova()
             kosi = risar.kosi(st)
