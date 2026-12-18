@@ -154,6 +154,7 @@ class AppNast:
         except OSError as e:
             log("Nastavitev ni bilo mogoče shraniti:", e)
 
+VEL_STRANI = 16.5                            # višina strani / velikost besedila na straneh (manjše število = večje besedilo)
 # krepka ozka pisava: na zaslonu v vozilu se tanka slabo vidi
 PISAVE = {False: ["liberation/LiberationSansNarrow-Bold.ttf", "liberation2/LiberationSansNarrow-Bold.ttf",
                   "dejavu/DejaVuSansCondensed-Bold.ttf", "liberation/LiberationSans-Bold.ttf", "dejavu/DejaVuSans-Bold.ttf"],
@@ -1322,8 +1323,8 @@ class Risar:
         im = Image.new("RGB", (w, h), B(10, 13, 16))
         d = ImageDraw.Draw(im)
         if not hasattr(self, "_fs"):
-            e = max(11.0, h / 23.0)
-            self._fs = (pisava(e * 1.45), pisava(e * 1.12), pisava(e), pisava(e * .82))
+            e = max(11.0, h / VEL_STRANI)                       # večje besedilo: bere se z vozniškega sedeža
+            self._fs = (pisava(e * 1.35), pisava(e * 1.1), pisava(e), pisava(e * .86))
         fn, fk, fv, fm_ = self._fs
         vis = lambda f: f.getbbox("Ág")[3]
         rob = max(8, int(w * .012))
@@ -1350,6 +1351,15 @@ class Risar:
             y += vis(fk) + rob // 2
             dno = h - noga - rob
             sir = kw - 2 * rob
+            # več vrstic, kot jih gre na kartico pri velikem besedilu: listanje vsakih 5 s (oznaka 1/2 ob naslovu)
+            vr_h = vis(fv) + max(2, rob // 4)
+            na = max(1, (dno - y) // vr_h)
+            if len(vrstice) > na and all(not str(v[0]).startswith("_") for v in vrstice):
+                listov = -(-len(vrstice) // na)
+                li = int(p.get("_list", 0)) % listov
+                vrstice = vrstice[li * na:(li + 1) * na]
+                ozn = "%d/%d" % (li + 1, listov)
+                d.text((px + sir - d.textlength(ozn, font=fm_), y0 + rob // 2 + vis(fk) - vis(fm_)), ozn, font=fm_, fill=B(120, 214, 232))
             for v in vrstice:
                 if v[0] == "_crta":
                     if y + rob * 2 > dno:
@@ -2447,7 +2457,10 @@ class Stanje:
         if self.stran == "cam":
             return self._kam_stran(t, zivo)
         if self.stran != "nav":
-            return self.stran_podatki(int(t * 2) / 2.0)
+            pod = self.stran_podatki(int(t * 2) / 2.0)
+            if isinstance(pod, dict):
+                pod["_list"] = int(t / 5)                # listanje dolgih kartic
+            return pod
         k = int(t * 5)                                   # navigacija: nova slika največ 5-krat na sekundo
         if self._nav_k[0] != k:
             self._nav_k = (k, self._nav_stran(t, zivo))
