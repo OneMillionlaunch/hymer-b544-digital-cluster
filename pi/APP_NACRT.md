@@ -110,3 +110,8 @@ Popravek v `dashboard/index.html`: kazalca hitrosti in obratov sta bila v vseh t
 - Graditelji zajamejo tudi ozadje z `?lang=en`; če se razlikuje, ga shranijo kot `ozadje_en.png` (center, arcs). Aplikacija ga izbere po jeziku.
 - Menjava jezika z daljinca sestavi podobo teme znova.
 - V angleščini je decimalni znak pika in ločilo tisočic vejica (`nastavi_jezik`, velja za celo aplikacijo). Brskalniška verzija ima še vejico.
+
+### 18. 12., 11:30 – Smer: zaslon »Števec v Hymerju« za aplikacijo
+- Dodatek `orodja/smer_ckapp_patch.html` je vstavljen pred `</body>` v živo Smer (KV ključ `app:index`); prejšnja vsebina je v `app:index:bak-20261218`.
+- Ko se števec javi z različico, ki se začne z A (aplikacija), zaslon pokaže samo 6 tem (z »Retro (glavna)«), doda stran Hlajenje in skrije Desni pas ter Posodobitev števca. Za brskalniški števec ostane vse enako.
+- Če se Smer objavi znova iz druge mape, bo dodatek izginil – vstaviti ga je treba znova.

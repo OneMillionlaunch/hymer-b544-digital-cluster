@@ -1,0 +1,34 @@
+<script id="ckAppPatch">
+/* Zaslon »Števec v Hymerju«: ko je povezan števec kot samostojna aplikacija (različica A…),
+   pokaži samo to, kar aplikacija ima. Za števec v brskalniku ostane vse po starem. */
+(function(){
+  if(typeof ckRender!=="function"||typeof ckSend!=="function")return;
+  var TEME=["original","vfd","minimal","center","arcs"];
+  function jeApp(){try{return /^A/.test(String((ckS&&ckS.ver)||""))}catch(e){return false}}
+  function kazi(el,da){if(el)el.style.display=da?"":"none"}
+  function gumb(starsId,v,napis,ukaz,prvi){
+    var st=document.getElementById(starsId);if(!st)return null;
+    var b=st.querySelector('[data-v="'+v+'"]');
+    if(!b){b=document.createElement("button");b.dataset.v=v;b.textContent=napis;b.onclick=function(){ckSend(ukaz,v,b)};
+      if(prvi)st.insertBefore(b,st.firstChild);else st.appendChild(b);}
+    return b;
+  }
+  function prilagodi(){
+    var app=jeApp();
+    var glavna=gumb("ckTheme","retroskin","Retro (glavna)","theme",true);
+    var th=document.getElementById("ckTheme");
+    if(th)th.querySelectorAll("button").forEach(function(b){var v=b.dataset.v;
+      kazi(b,app?(v==="retroskin"||TEME.indexOf(v)>=0):v!=="retroskin");});
+    if(glavna)glavna.classList.toggle("on",!!ckS&&ckS.theme==="retroskin");
+    var hl=gumb("ckPage","cool","Hlajenje","page",false);
+    kazi(hl,app);if(hl)hl.classList.toggle("on",!!ckS&&ckS.page==="cool");
+    var sa=document.getElementById("ckSideA");
+    if(sa){var vr=sa.closest(".row");kazi(vr,!app);if(vr)kazi(vr.previousElementSibling,!app);}
+    var ver=document.getElementById("ckVer"),up=document.getElementById("ckUp");
+    if(ver){kazi(ver.previousElementSibling,!app);kazi(ver,!app);kazi(document.getElementById("ckFile"),!app);}
+    if(up){var r=up.closest(".row");kazi(r,!app);if(r)kazi(r.nextElementSibling,!app);}
+  }
+  var stari=ckRender;
+  ckRender=function(){var x=stari.apply(this,arguments);try{prilagodi()}catch(e){}return x};
+})();
+</script>
