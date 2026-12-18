@@ -19,6 +19,14 @@ eeprom() {   # eeprom KLJUČ=VREDNOST ... (zapiše se ob naslednjem zagonu)
   rm -f "$TMP" "$TMP.prej"
 }
 
+if [ "$1" = "--initramfs" ]; then      # zagon brez začetnega pomnilniškega diska (okoli 1 s); nazaj: --nazaj
+  grep -q '^root=PARTUUID=\|[ ]root=PARTUUID=' /boot/firmware/cmdline.txt || { echo "Korenski disk ni podan s PARTUUID – tega ne spreminjam."; exit 1; }
+  [ -f /boot/firmware/config.txt.hymer-hitro ] || sudo cp /boot/firmware/config.txt /boot/firmware/config.txt.hymer-hitro
+  sudo sed -i 's/^auto_initramfs=1/auto_initramfs=0/' /boot/firmware/config.txt
+  echo "Izklopljeno. Ponovni zagon: sudo reboot"
+  echo "Če se Pi ne zažene: kartico daj v računalnik in v datoteki config.txt vrni auto_initramfs=1 (kartice NE formatiraj)."; exit 0
+fi
+
 if [ "$1" = "--nazaj" ]; then
   sudo systemctl disable hymer-stevec.service 2>/dev/null || true
   sudo systemctl set-default graphical.target
@@ -26,7 +34,8 @@ if [ "$1" = "--nazaj" ]; then
   for s in $ODVEC; do sudo systemctl enable "$s" 2>/dev/null || true; done
   sudo sed -i 's/^After=local-fs.target$/After=network.target/' "$MOST" 2>/dev/null || true
   sudo systemctl daemon-reload
-  eeprom NET_INSTALL_AT_POWER_ON=1 BOOT_UART=1
+  eeprom NET_INSTALL_AT_POWER_ON=1 NET_INSTALL_ENABLED=1 BOOT_UART=1
+  sudo sed -i 's/^camera_auto_detect=0/camera_auto_detect=1/; s/^display_auto_detect=0/display_auto_detect=1/; s/^auto_initramfs=0/auto_initramfs=1/' /boot/firmware/config.txt
   echo "Vrnjeno: zagon z namizjem. Ponovni zagon: sudo reboot"; exit 0
 fi
 
@@ -38,7 +47,7 @@ echo "== 1/5 Zagonska skripta z varovalko =="
 cat > "$CILJ/zagon_hitro.sh" <<EOF
 #!/bin/bash
 # Teče kot sistemska storitev (hymer-stevec). Aplikacijo riše naravnost na zaslon (KMS), brez namizja.
-for i in \$(seq 100); do ls /dev/dri/card* >/dev/null 2>&1 && break; sleep .1; done    # počakaj na grafični izhod (največ 10 s)
+for i in \$(seq 200); do ls -d /sys/class/drm/card*-HDMI-A-* >/dev/null 2>&1 && break; sleep .05; done    # počakaj na grafični izhod HDMI (največ 10 s)
 n=0
 while [ -f $CILJ/nacin_app ] && [ \$n -lt 3 ]; do
   /usr/bin/plymouth quit --retain-splash 2>/dev/null
@@ -57,8 +66,11 @@ echo "== 2/5 Storitev, ki se zažene zgodaj =="
 sudo tee "$ENOTA" >/dev/null <<EOF
 [Unit]
 Description=Hymer števec – aplikacija naravnost na zaslon
-After=local-fs.target plymouth-start.service
-Conflicts=getty@tty1.service
+# brez privzetih odvisnosti: ne čaka na preostali zagon sistema, samo na datotečni sistem
+DefaultDependencies=no
+After=local-fs.target systemd-remount-fs.service plymouth-start.service
+Conflicts=getty@tty1.service shutdown.target
+Before=shutdown.target
 
 [Service]
 ExecStart=$CILJ/zagon_hitro.sh
@@ -82,7 +94,11 @@ sudo touch /etc/cloud/cloud-init.disabled
 for s in $ODVEC; do sudo systemctl disable "$s" 2>/dev/null || true; done
 
 echo "== 5/5 Zagonski program: brez čakanja na omrežno namestitev =="
-eeprom NET_INSTALL_AT_POWER_ON=0 BOOT_UART=0
+eeprom NET_INSTALL_AT_POWER_ON=0 NET_INSTALL_ENABLED=0 BOOT_UART=0
+# brez iskanja kamere in zaslona na ploščatih kablih (CSI/DSI) – uporabljata se HDMI in USB
+CFG=/boot/firmware/config.txt
+[ -f "$CFG.hymer-hitro" ] || sudo cp "$CFG" "$CFG.hymer-hitro"
+sudo sed -i 's/^camera_auto_detect=1/camera_auto_detect=0/; s/^display_auto_detect=1/display_auto_detect=0/' "$CFG"
 
 echo
 echo "Končano. Ponovni zagon:  sudo reboot"
