@@ -57,7 +57,7 @@ cat > "$CILJ/zagon_hitro.sh" <<EOF
 echo "[zagon] skripta teče \$(cut -d' ' -f1 /proc/uptime) s po zagonu jedra" >> $CILJ/stevec_app.log
 # na zaslon počaka aplikacija sama in medtem že pripravlja podobo
 # besedilna konzola ne sme risati po zaslonu števca: prvi navidezni zaslon v grafični način (kot to naredi namizje)
-( /usr/bin/python3 -c "import fcntl,os;fcntl.ioctl(os.open('/dev/tty1',os.O_RDWR),0x4B3A,1)" 2>/dev/null & )
+( /usr/bin/python3 -c "import fcntl,os;fcntl.ioctl(os.open('/dev/tty0',os.O_RDWR),0x4B3A,1)" 2>/dev/null & )
 n=0
 while [ -f $CILJ/nacin_app ] && [ \$n -lt 3 ]; do
   /usr/bin/plymouth quit 2>/dev/null &
@@ -66,7 +66,7 @@ while [ -f $CILJ/nacin_app ] && [ \$n -lt 3 ]; do
   sleep 1
 done
 echo "[zagon] namizje (števec v brskalniku ali varovalka po \$n neuspelih zagonih)" >> $CILJ/stevec_app.log
-/usr/bin/python3 -c "import fcntl,os;fcntl.ioctl(os.open('/dev/tty1',os.O_RDWR),0x4B3A,0)" 2>/dev/null
+/usr/bin/python3 -c "import fcntl,os;fcntl.ioctl(os.open('/dev/tty0',os.O_RDWR),0x4B3A,0)" 2>/dev/null
 systemctl start lightdm
 exec sleep infinity
 EOF
@@ -110,8 +110,10 @@ for s in $ODVEC; do sudo systemctl disable "$s" 2>/dev/null || true; done
 CMD=/boot/firmware/cmdline.txt
 [ -f "$CMD.hymer-hitro" ] || sudo cp "$CMD" "$CMD.hymer-hitro"
 sudo sed -i 's/ splash\b//; s/ plymouth.ignore-serial-consoles\b//' "$CMD"
-# sporočila sistema ne smejo na zaslon števca: konzola na tretji navidezni zaslon, brez izpisa stanja storitev
-sudo sed -i 's/console=tty1\b/console=tty3/' "$CMD"
+# sporočila sistema ne smejo na zaslon števca: brez konzole na zaslonu (ostane serijska), brez izpisa stanja storitev,
+# brez sistemske uvodne slike (ta preklaplja navidezne zaslone)
+sudo sed -i 's/ console=tty[0-9]\b//' "$CMD"
+grep -q 'plymouth.enable=' "$CMD" || sudo sed -i '1 s/$/ plymouth.enable=0/' "$CMD"
 grep -q 'systemd.show_status=' "$CMD" || sudo sed -i '1 s/$/ systemd.show_status=false rd.systemd.show_status=false/' "$CMD"
 # zaslon je vedno priklopljen: Linux naj ne preverja priklopa HDMI in slike ne nastavlja znova (zaslon bi vsakič za hip izgubil signal)
 grep -q 'drm_kms_helper.poll=' "$CMD" || sudo sed -i '1 s/$/ video=HDMI-A-1:1920x1080@60D drm_kms_helper.poll=0/' "$CMD"
