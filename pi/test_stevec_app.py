@@ -336,6 +336,14 @@ tek(1, {"speed": 60.0, "rpm": 2.5, "engine": True, "gps": g(3, 380, 0)})
 preveri("Navigacija ostane med vožnjo, hitrost je na strani", s.stran == "nav" and d["stran"]["hitrost"] == 60 and d["stran"]["nav"]["do"] == "220 m", (s.stran, d["stran"].get("hitrost")))
 r = A.Risar(1920, 720, {}); k = r.kosi(d)
 preveri("Navigacija: stran se nariše", len(k) == 1 and k[0][2].size == (r.w, r.h))
+preveri("Navigacija: nespremenjena slika se ne riše znova", r.kosi(d) == [])
+_n1 = k[0][2]; _k2 = r.kosi(dict(d, rpm=d["rpm"] + .6)); _n2 = _k2[0][2] if _k2 else _n1
+_okno = lambda im, cx: im.crop((int((cx - 124) * r.sx), int(239 * r.sy), int((cx + 124) * r.sx), int(487 * r.sy))).tobytes()
+preveri("Navigacija: merilnika ostaneta vidna – premik kazalca obratov nariše novo sliko, hitrost in zemljevid ostaneta",
+        len(_k2) == 1 and _okno(_n1, 1153) != _okno(_n2, 1153) and _okno(_n1, 346) == _okno(_n2, 346))
+_d3 = dict(d, lamps=dict(d.get("lamps") or {}, olje=True)); _k3 = r.kosi(_d3)
+preveri("Navigacija: lučka na desni se prižge tudi med navigacijo", len(_k3) == 1 and _k3[0][2].crop(r.lucka_okno["olje"]).tobytes() != _n2.crop(r.lucka_okno["olje"]).tobytes())
+r.kosi(d)
 streznik["cmd"] = {"last": 7, "list": [{"n": 6, "t": time.time() * 1000 - 300000, "cmd": "night", "arg": True}, {"n": 7, "t": time.time() * 1000, "cmd": "voice", "arg": True}]}
 t += 3; Z.tik(t)
 preveri("Smer: svež ukaz s telefona pride v vrsto, star se preskoči, števec ukazov se shrani", s.ukazi == [("voice", True)] and A.AppNast(mapa)["cmdN"] == 7, s.ukazi)

@@ -869,7 +869,7 @@ def slike():
     st = os.stat(src)
     znak = "%d-%d" % (st.st_size, int(st.st_mtime))
     mapa = os.path.join(HERE, "app_slike")
-    imena = ("ozadje", "hitrost", "kazalec", "pokrov", "obrati", "kazalec_mali")
+    imena = ("ozadje", "hitrost", "kazalec", "pokrov", "obrati", "kazalec_mali", "okvir_nav")
     try:
         if open(os.path.join(mapa, "znak.txt")).read() == znak:
             return {n: Image.open(os.path.join(mapa, n + ".png")).copy() for n in imena}
@@ -884,7 +884,8 @@ def slike():
     if len(najdene) < 11:
         raise SystemExit("V index.html ni pričakovanih slik retro podobe")
     out = {"ozadje": najdene[0].convert("RGB"), "hitrost": najdene[2].convert("RGBA"), "kazalec": najdene[3].convert("RGBA"),
-           "pokrov": najdene[4].convert("RGBA"), "obrati": najdene[5].convert("RGBA"), "kazalec_mali": najdene[8].convert("RGBA")}
+           "pokrov": najdene[4].convert("RGBA"), "obrati": najdene[5].convert("RGBA"), "kazalec_mali": najdene[8].convert("RGBA"),
+           "okvir_nav": najdene[1].convert("RGBA")}
     try:
         os.makedirs(mapa, exist_ok=True)
         for n, im in out.items():
@@ -1006,6 +1007,7 @@ class Risar:
                 im.putalpha(a)
                 return im
             self.k_velik, self.k_mali, self.pokrov, self.pokrov_m = (temni(x) for x in (self.k_velik, self.k_mali, self.pokrov, self.pokrov_m))
+        self._S = S
         self.f_odo = pisava(31 * sy)
         self.f_trip = pisava(23 * sy, True)
         self.f_mali = pisava(25 * sy, True)
@@ -1175,14 +1177,185 @@ class Risar:
         prej = getattr(self, "_stran_k", None)
         if p:
             k = (repr({a: b for a, b in p.items() if a != "_slika"}), st.get("alarm") or "", st.get("opomba") or "")
+            if "nav" in p and self.nav_z_merilniki:              # merilniki ostanejo vidni: slika se obnovi tudi, ko se premakne kazalec
+                zdaj_ms = time.time() * 1000 if zdaj_ms is None else zdaj_ms
+                self._osnova(st, zdaj_ms)
+                k += (tuple(round(x[5] * 2) for x in self._koti(st)), self._osn_kl)   # tudi lučke, kilometri in napisi na desni
             if k == prej:
                 return []
             self._stran_k = k
-            return [(0, 0, self.stran_slika(p, st.get("alarm") or "", st.get("opomba") or ""))]
+            return [(0, 0, self.stran_slika(p, st.get("alarm") or "", st.get("opomba") or "", st))]
         if prej is not None:
             self._stran_k, self._kot = None, {}
             return [(0, 0, self.narisi(st, zdaj_ms))]
         return self.zaplate(st, zdaj_ms)
+
+    nav_z_merilniki = True          # retro podoba: v navigaciji se merilnika pomanjšata v spodnja kota, zemljevid je med njima (kot v brskalniku)
+    NAV_K = .52                      # merilo pomanjšanih merilnikov (index.html: #stage.nav #fS … scale(.52))
+    NAV_OS = ((489, 268, 346, 363), (1029, 268, 1153, 363))     # (os prej x, y, os v navigaciji x, y)
+
+    def _nav_priprava(self):
+        S, sx, sy, k, sv = self._S, self.sx, self.sy, self.NAV_K, self.svetlost
+        def temni(im):
+            if sv == 1.0:
+                return im
+            a = im.getchannel("A")
+            im = ImageEnhance.Brightness(im.convert("RGB")).enhance(sv).convert("RGBA")
+            im.putalpha(a)
+            return im
+        vel = (max(2, int(round(476 * k * sx))), max(2, int(round(476 * k * sy))))
+        self.nv_lice = [temni(S[i].resize(vel, Image.LANCZOS)) for i in ("hitrost", "obrati")]
+        self.nv_kaz = temni(self._kazalec(S["kazalec"], -18, -34, 1.17 * k, 4 * k))
+        self.nv_pok = temni(S["pokrov"].resize((max(2, int(72 * k * sx)), max(2, int(72 * k * sy))), Image.LANCZOS))
+        ok = self.R(206, 30, 1087, 448)
+        self.nv_okv_xy = ok[:2]
+        self.nv_okvir = temni(S["okvir_nav"].resize((ok[2] - ok[0], ok[3] - ok[1]), Image.LANCZOS))
+        self.nv_zem = self.R(211, 35, 1077, 438)                 # notranjost okvirja
+        zw, zh = self.nv_zem[2] - self.nv_zem[0], self.nv_zem[3] - self.nv_zem[1]
+        self.nv_maska = Image.new("L", (zw, zh), 0)
+        ImageDraw.Draw(self.nv_maska).rounded_rectangle((0, 0, zw - 1, zh - 1), radius=max(2, int(13 * sx)), fill=255)
+        self.nv_f = (pisava(max(9, 31 * sy * k)), pisava(max(8, 23 * sy * k), True), pisava(max(16, 44 * sy)), pisava(max(11, 25 * sy)),
+                     pisava(max(12, 28 * sy)), pisava(max(10, 21 * sy)))
+
+    @staticmethod
+    def _puscica(d, cx, cy, r, ps, barva):
+        """Znak naslednjega zavoja (naprej, levo, desno, cilj) v krogu polmera r."""
+        g = max(4, int(r / 3.2))
+        if ps == "cilj":
+            d.ellipse((cx - r * .6, cy - r * .6, cx + r * .6, cy + r * .6), outline=barva, width=g)
+            d.ellipse((cx - g, cy - g, cx + g, cy + g), fill=barva)
+        elif ps == "naprej":
+            d.line((cx, cy + r, cx, cy - r * .4), fill=barva, width=g)
+            d.polygon(((cx, cy - r), (cx - g * 1.8, cy - r * .3), (cx + g * 1.8, cy - r * .3)), fill=barva)
+        else:
+            z = -1 if ps == "levo" else 1
+            d.line((cx - z * r * .55, cy + r, cx - z * r * .55, cy - r * .25, cx + z * r * .4, cy - r * .25), fill=barva, width=g, joint="curve")
+            d.polygon(((cx + z * r, cy - r * .25), (cx + z * r * .35, cy - r * .25 - g * 1.8), (cx + z * r * .35, cy - r * .25 + g * 1.8)), fill=barva)
+
+    def nav_merilniki(self, p, st, alarm="", opomba=""):
+        """NAVIGACIJA v retro podobi kot v brskalniku: zemljevid v okvirju na sredini, merilnika hitrosti in obratov pomanjšana
+        v spodnjih kotih (s kilometri), desni del (temperatura, gorivo, lučke) ostane tak, kot je."""
+        if not hasattr(self, "nv_lice"):
+            self._nav_priprava()
+        sx, sy, k, sv = self.sx, self.sy, self.NAV_K, self.svetlost
+        B = lambda r, g, b: (int(r * sv), int(g * sv), int(b * sv))
+        osnova, _ = self._osnova(st, time.time() * 1000)
+        im = osnova.copy()
+        d = ImageDraw.Draw(im)
+        n, bes = p["nav"], p["bes"]
+        x1, y1, x2, y2 = self.nv_zem
+        zw, zh = x2 - x1, y2 - y1
+        vx, vy = zw // 2, int(zh * .70)                          # vozilo na zemljevidu: na sredini med merilnikoma
+        oran, bela, siva = B(255, 138, 30), B(255, 255, 255), B(170, 182, 190)
+        # --- zemljevid ---
+        zem = "brez"
+        crta = n.get("crta") if n.get("pot") and len(n.get("crta") or []) >= 2 else None
+        if ZEM() is not None and (crta or n.get("lega")):
+            ZEM().vnaprej(n.get("plo"))
+            kl = (n.get("lega"), n.get("hdg"), repr(crta[:3] if crta else None), len(crta or ()), p.get("zem"), (p["hitrost"] or 0) // 35, sv)
+            if kl != getattr(self, "_nv_zem_kl", None) or getattr(self, "_nv_zem_st", "") != "ok":
+                self._nv_sloj, self._nv_zem_st = ZEM().narisi(zw, zh, n.get("lega"), n.get("hdg") or 0.0, crta, p["hitrost"] or 0, (vx, vy), sv)
+                self._nv_zem_kl = kl
+            sloj, zem = self._nv_sloj, self._nv_zem_st
+        else:
+            sloj = Image.new("RGB", (zw, zh), B(14, 18, 24))
+            if crta:
+                m = vy / n["pogled"]
+                pk = [(vx + x * m, vy - y * m) for x, y in crta]
+                ds = ImageDraw.Draw(sloj)
+                ds.line(pk, fill=B(120, 70, 20), width=max(9, int(zh * .04)), joint="curve")
+                ds.line(pk, fill=oran, width=max(5, int(zh * .02)), joint="curve")
+        im.paste(sloj, (x1, y1), self.nv_maska)
+        a = max(9, int(zh * .04))
+        cx, cy = x1 + vx, y1 + vy
+        d.polygon(((cx, cy - a * 1.5), (cx - a, cy + a), (cx, cy + a * .5), (cx + a, cy + a)), fill=bela, outline=B(20, 20, 20))
+        im.paste(self.nv_okvir, self.nv_okv_xy, self.nv_okvir)
+        # --- pomanjšana merilnika s kilometri ---
+        f_odo, f_trip, f_do, f_ul, f_eta, f_m = self.nv_f
+        koti = self._koti(st)
+        odo = ("%06d" % int(st.get("odo", 0)))[-6:]
+        for i, (ox, oy, nx, ny) in enumerate(self.NAV_OS):
+            T = lambda x, y: (nx + (x - ox) * k, ny + (y - oy) * k)
+            lice = self.nv_lice[i]
+            im.paste(lice, (int(round(nx * sx - lice.size[0] / 2)), int(round(ny * sy - lice.size[1] / 2))), lice)
+            if i == 0:
+                for (x, w, c0), c in zip(ODO_X, odo):
+                    ax, ay = T(x, 361)
+                    bx, by = T(x + w, 391)
+                    d.rounded_rectangle((ax * sx, ay * sy, bx * sx, by * sy), radius=max(1, int(2 * sx)), fill=B(0x15, 0x15, 0x17))
+                    tx, ty = T(c0, 387)
+                    self._pisi(im, c, tx, ty, f_odo, "#f4f4f4")
+                ax, ay = T(408, 403)
+                self._zamegljen(im, (ax, ay, 166 * k, 28 * k), "#0e171e", 1.0)
+                tx, ty = T(491, 425)
+                self._pisi(im, (st.get("dnevni") or "dnevni") + " " + fmt(st.get("trip", 0)) + " km", tx, ty, f_trip, "#dcecf2")
+            kz = self.nv_kaz.rotate(-koti[i][5], resample=Image.BILINEAR)
+            if abs(self.razteg - 1) > .004:
+                kz = kz.resize((kz.size[0], max(2, int(round(kz.size[1] * self.razteg)))), Image.BILINEAR)
+            im.paste(kz, (int(round(nx * sx - kz.size[0] / 2)), int(round(ny * sy - kz.size[1] / 2))), kz)
+            im.paste(self.nv_pok, (int(round(nx * sx - self.nv_pok.size[0] / 2)), int(round(ny * sy - self.nv_pok.size[1] / 2))), self.nv_pok)
+        # --- mala kazalca temperature in goriva (desni del ostane kot pri vožnji) ---
+        for ime, kaz, pok, gx, gy, kot in koti[2:]:
+            x, y, kos = self._merilnik(im, kaz, pok, gx, gy, kot)
+            im.paste(kos, (x, y))
+        # --- napisi navigacije: naslednji zavoj zgoraj, omejitev levo zgoraj, prihod spodaj ---
+        vis = lambda f: f.getbbox("Ág")[3]
+        rob = max(5, int(9 * sy))
+        mx = (x1 + x2) // 2
+        okv = B(255, 138, 30)
+        tem = B(10, 10, 10)
+        yt = y1 + rob
+        if n.get("pot"):
+            r = int(vis(f_do) * .62)
+            ul = n.get("ulica") or ""
+            maxs = int(zw * .46)
+            while ul and d.textlength(ul, font=f_ul) > maxs:
+                ul = ul[:-2].rstrip() + "…" if len(ul) > 3 else ""
+            sir = 2 * r + rob + max(d.textlength(n["do"], font=f_do), d.textlength(ul, font=f_ul)) + 3 * rob
+            vv = vis(f_do) + (vis(f_ul) + 2 if ul else 0) + 2 * rob
+            bx = mx - sir / 2
+            d.rounded_rectangle((bx, yt, bx + sir, yt + vv), radius=rob, fill=tem, outline=okv, width=2)
+            self._puscica(d, bx + rob + r, yt + vv / 2, r, n.get("puscica"), oran)
+            d.text((bx + 2 * rob + 2 * r, yt + rob - 2), n["do"], font=f_do, fill=bela)
+            if ul:
+                d.text((bx + 2 * rob + 2 * r, yt + rob + vis(f_do)), ul, font=f_ul, fill=siva)
+            yn = yt + vv + rob
+            b_ = "%s %s  ·  %s" % (bes["prihod"], n["prihod"], n["ostanek"])
+            sir = d.textlength(b_, font=f_eta) + 3 * rob
+            yb = y2 - rob - vis(f_eta) - rob
+            d.rounded_rectangle((mx - sir / 2, yb, mx + sir / 2, y2 - rob), radius=rob, fill=tem, outline=okv, width=2)
+            d.text((mx - sir / 2 + 1.5 * rob, yb + rob / 2 - 2), b_, font=f_eta, fill=bela)
+        else:
+            b_ = bes["nipoti"]
+            sir = d.textlength(b_, font=f_eta) + 3 * rob
+            d.rounded_rectangle((mx - sir / 2, yt, mx + sir / 2, yt + vis(f_eta) + rob), radius=rob, fill=tem, outline=okv, width=2)
+            d.text((mx - sir / 2 + 1.5 * rob, yt + rob / 2 - 2), b_, font=f_eta, fill=oran)
+            yn = yt + vis(f_eta) + 2 * rob
+        if n.get("omejitev"):
+            r = max(16, int(34 * sy))
+            lx, ly = x1 + rob + r, y1 + rob + r
+            hit = p["hitrost"]
+            d.ellipse((lx - r, ly - r, lx + r, ly + r), fill=B(255, 255, 255), outline=B(216, 30, 30), width=max(4, r // 4))
+            o = str(n["omejitev"])
+            d.text((lx - d.textlength(o, font=f_eta) / 2, ly - vis(f_eta) / 2 - 1), o, font=f_eta, fill=B(10, 10, 10))
+            if hit is not None and hit > n["omejitev"] + 3:
+                d.ellipse((lx - r - 4, ly - r - 4, lx + r + 4, ly + r + 4), outline=B(255, 60, 40), width=3)
+        if n.get("radar"):
+            raz, lim = n["radar"]
+            b_ = "%s%s %s%d m" % (bes["radar"], " %d" % lim if lim else "", bes["cez"], raz)
+            sir = d.textlength(b_, font=f_ul) + 3 * rob
+            d.rounded_rectangle((mx - sir / 2, yn, mx + sir / 2, yn + vis(f_ul) + rob), radius=rob, fill=B(168, 28, 20))
+            d.text((mx - sir / 2 + 1.5 * rob, yn + rob / 2 - 2), b_, font=f_ul, fill=bela)
+            yn += vis(f_ul) + 2 * rob
+        opis = bes["izven"] if n.get("izven") else bes["ocena"] if n.get("pot") and n.get("ocena") else ""
+        if opis:
+            d.text((mx - d.textlength(opis, font=f_ul) / 2, yn), opis, font=f_ul, fill=B(255, 90, 74) if n.get("izven") else B(255, 214, 120),
+                   stroke_width=2, stroke_fill=B(8, 11, 15))
+        if zem != "ok" and ZEM() is not None and (n.get("pot") or n.get("lega")):
+            b_ = bes["nalagam"] if zem == "nalagam" else bes["brez"]
+            d.text((x2 - 2 * rob - d.textlength(b_, font=f_m), y1 + rob), b_, font=f_m, fill=B(130, 140, 146), stroke_width=2, stroke_fill=B(8, 11, 15))
+        self._trakovi(im, st.get("opomba") or opomba, st.get("alarm") or alarm, st.get("vrh") or "")
+        return im
 
     def nav_slika(self, p, alarm="", opomba=""):
         """Stran NAVIGACIJA: levo naslednji zavoj, v sredini pot kot črta (smer vožnje gor), desno hitrost, omejitev, prihod."""
@@ -1394,9 +1567,11 @@ class Risar:
                 d.text((px, yy), vrs, font=f_m, fill=B(255, 214, 120) if opomba else B(120, 130, 136))
         return im
 
-    def stran_slika(self, p, alarm="", opomba=""):
+    def stran_slika(self, p, alarm="", opomba="", st=None):
         """Cela stran s tremi karticami v velikosti podobe."""
         if "nav" in p:
+            if st is not None and self.nav_z_merilniki:
+                return self.nav_merilniki(p, st, alarm, opomba)
             return self.nav_slika(p, alarm, opomba)
         if "cam" in p:
             return self.kam_slika(p, alarm, opomba)
@@ -1550,6 +1725,8 @@ def mapa_teme(ime):
 class RisarTema(Risar):
     """Podoba iz paketa slik, zajetih iz števca v brskalniku (orodja/tema_*.py): ozadje, lučke, kazalci, številke.
     Strani (servis, kamp, navigacija …) in trakove z opozorili podeduje od Risar."""
+
+    nav_z_merilniki = False         # navigacija z razmaknjenimi merilniki je za zdaj narejena samo za retro podobo
 
     def __init__(self, zw, zh, n=None, svetlost=1.0, mapa=None, jezik="sl"):
         n = n or {}
