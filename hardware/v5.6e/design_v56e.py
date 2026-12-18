@@ -154,16 +154,7 @@ UX,UY=snap(134.0),snap(40.0)
 SOIC('U23','ULN2003ADR','C7512',UX,UY,16,uln,5.4,1.6); label('ULN2003',UX+4.4,UY-2.0,0.8)
 
 # ---------- moduli in priključki ----------
-ads=[('VDD','V33'),('GND','GND'),('SCL','SCL'),('SDA','SDA'),('ADDR','GND'),('ALRT','NC_ALRT'),('A0','FUEL'),('A1','TEMP'),('A2','VDIV'),('A3','NTC')]
-ads=ads[::-1]
-HDR('JADS','ADS1115 (modul) 1x10 ž',snap(8.89),snap(48.9),[n for _,n in ads])
-box(snap(8.89)-2.6,snap(48.9)-16.3,snap(8.89)+25.5,snap(48.9)+1.3)
-for k,(l,_) in enumerate(ads): label(l,snap(8.89)+2.54*k,45.9,0.55,90)
-mpu=[('VCC','V33'),('GND','GND'),('SCL','SCL'),('SDA','SDA'),('XDA','NC_XDA'),('XCL','NC_XCL'),('AD0','NC_AD0'),('INT','NC_INT')]
-mpu=mpu[::-1]
-HDR('JMPU','MPU6050 (modul) 1x8 ž',snap(38.1),snap(48.9),[n for _,n in mpu])
-box(snap(38.1)-1.3,snap(48.9)-14.3,snap(38.1)+19.1,snap(48.9)+1.3)
-for k,(l,_) in enumerate(mpu): label(l,snap(38.1)+2.54*k,45.9,0.55,90)
+# (V5.6e: podnožji za modula ADS1115 in MPU6050 odstranjeni; ADS1115 je prispajkan čip U29, MPU6050 se priklopi na SENZOR 1-3)
 XH4('JS1',149.2-OFF,76*G,'SENZOR 1')
 XH4('JS2',162.6-OFF,76*G,'SENZOR 2')
 HDR('JPI','Pi 1x2',snap(87.6),snap(48.9),['O_PI_C','GND']); label('Pi11/GND',88.9,51.4,0.6)
@@ -427,6 +418,43 @@ R0805('R79','470 Ω','C17710',136*G,65*G,'ENA','PI_ENA',vert=True)
 R0805('R80','470 Ω','C17710',136*G,71*G,'ENB','PI_ENB',vert=True)
 R0805('R81','470 Ω','C17710',136*G,77*G,'ENS','PI_ENS',vert=True)
 R0805('R82','10 kΩ','C17414',140*G,71*G,'WAKE','GATE',vert=True)
+XO[0]=OFF
+
+# ================= V5.6e: ADS1115 kot čip, obrati iz valovitosti napajanja, zakasnitev izklopa =================
+XO[0]=OFF
+def _crta(net,x0,y0,x1,y1,w=0.25):   # ozek bakren vod (ročna povezava drobnih nožic)
+    ZONE(net,min(x0,x1)-w/2,min(y0,y1)-w/2,max(x0,x1)+w/2,max(y0,y1)+w/2)
+def VSSOP10(ref,val,lcsc,xc,yc,nets):
+    """TI DGS (VSSOP-10): korak 0,5, blazinice 0,3 x 1,45, razmik vrst 4,4. Nožica 1 levo spodaj, 10 levo zgoraj.
+    Vsaka uporabljena nožica je ročno razpeljana do blazinice 0,8 x 0,8 na mreži (korak 1,27), kamor se priklopi usmerjevalnik."""
+    for k in range(5):
+        for vrsta,pin,s_ in ((0,k+1,-1),(1,10-k,1)):
+            n=nets.get(pin); px=xc+(k-2)*0.5
+            P(ref,pin,px,yc+s_*2.2,n or f'NC_{ref}{pin}','R',0.3,1.45,'T')
+            if not n: continue
+            tx=xc+(k-2)*1.27; ye=yc+s_*8*G
+            yt=yc+s_*(3.3 if k in (0,4) else 3.8 if k in (1,3) else 3.3)
+            _crta(n,px,yc+s_*2.2,px,yt)
+            if k!=2: _crta(n,px,yt,tx,yt)
+            _crta(n,tx,yt,tx,ye)
+            ZONE(n,tx-0.4,ye-0.4,tx+0.4,ye+0.4)
+    part(ref,val,lcsc,'VSSOP-10',xc,yc,0); box(xc-1.6,yc-1.5,xc+1.6,yc+1.5); label('ADS1115',xc+5.0,yc-3.0,0.6)
+VSSOP10('U29','ADS1115IDGSR','C37593',32*G,76*G,{1:'GND',3:'GND',4:'FUEL',5:'TEMP',6:'VDIV',7:'NTC',8:'V33',9:'SDA',10:'SCL'})
+R0805('C30','100 nF','C49678',42*G,76*G,'V33','GND',vert=True)
+# Obrati iz valovitosti napajanja (alternator): 12 V -> RC filter -> ojačevalnik x14 -> primerjalnik s histerezo -> Q12 na isti vhod kot W (D14).
+# Vklop v programu: MCP B6 kot izhod na 0 (emitor Q12). Ob zagonu je B6 vhod -> vezje ne vpliva na vhod W.
+SOIC('U28','LM358DR2G','C7950',70*G,71*G,8,{1:'RPA',2:'RPN',3:'RPB',4:'GND',5:'RPP',6:'RPB',7:'RPO',8:'V5'},5.4,1.6)
+for ref,val,lcsc,gx,gy,a,b in (('C31','2,7 nF','C237203',58,70,'RP1','GND'),('C32','100 nF','C49678',58,78,'RP1','RP2'),
+    ('R84','10 kΩ','C17414',62,78,'RP2','RPN'),('R85','200 kΩ','C17539',66,78,'RPN','RPA'),
+    ('R86','10 kΩ','C17414',62,70,'V33','RPB'),('R87','10 kΩ','C17414',66,70,'RPB','GND'),('C33','100 nF','C49678',82,70,'RPB','GND'),
+    ('R88','10 kΩ','C17414',82,78,'RPA','RPP'),('R89','200 kΩ','C17539',86,78,'RPP','RPO'),('R90','10 kΩ','C17414',86,70,'RPO','BQ12')):
+    R0805(ref,val,lcsc,gx*G,gy*G,a,b,vert=True)
+R0805('C34','100 nF','C49678',73*G,53.0,'V5','GND')
+SOT23('Q12','MMBT3904','C20526',57*G,52.4,['BQ12','X_B6','O_D14'])
+label('OBRATI IZ NAPAJANJA',73*G,43.0,0.6)
+XO[0]=0.0
+R0805('R83','4,7 kΩ','C17673',45*G,86*G,'VINB','RP1',vert=True)
+# (kondenzatorja za tipko VKLOP ni: tipko se drži, dokler se plošča ne zbudi – odločitev 18. 12.)
 XO[0]=OFF
 
 # ================= V5.6e: telo plošče višje za 7,62 mm (12 korakov mreže) =================
