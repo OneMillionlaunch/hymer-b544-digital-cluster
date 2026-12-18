@@ -113,6 +113,8 @@ sudo sed -i 's/ splash\b//; s/ plymouth.ignore-serial-consoles\b//' "$CMD"
 # sporočila sistema ne smejo na zaslon števca: konzola na tretji navidezni zaslon, brez izpisa stanja storitev
 sudo sed -i 's/console=tty1\b/console=tty3/' "$CMD"
 grep -q 'systemd.show_status=' "$CMD" || sudo sed -i '1 s/$/ systemd.show_status=false rd.systemd.show_status=false/' "$CMD"
+# zaslon je vedno priklopljen: Linux naj ne preverja priklopa HDMI in slike ne nastavlja znova (zaslon bi vsakič za hip izgubil signal)
+grep -q 'drm_kms_helper.poll=' "$CMD" || sudo sed -i '1 s/$/ video=HDMI-A-1:1920x1080@60D drm_kms_helper.poll=0/' "$CMD"
 
 echo "== 5/5 Zagonski program: brez čakanja na omrežno namestitev =="
 eeprom NET_INSTALL_AT_POWER_ON=0 NET_INSTALL_ENABLED=0 BOOT_UART=0
