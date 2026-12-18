@@ -472,10 +472,10 @@ void loop() {
                                       rpmEst?"true":"false", vibHz, clampf(vibQ, 0, 1), clampf(vibA, 0, 4));
   n += snprintf(buf+n, sizeof buf-n,
     ",\"lamps\":{\"olje\":%s,\"bat\":%s,\"temp\":%s,\"zavore\":%s,\"nivo\":%s,\"dolge\":%s,"
-    "\"smer\":%s,\"poz\":%s,\"megle\":%s,\"svecke\":%s,\"gorivo\":%s}}",
+    "\"smer\":%s,\"utrip\":%s,\"poz\":%s,\"megle\":%s,\"svecke\":%s,\"gorivo\":%s}}",
     olje?"true":"false", bat?"true":"false", digitalRead(P_TEMPL)==LOW?"true":"false",
     on(P_ZAVORE)?"true":"false", (on(P_NIVO)||lvl==0)?"true":"false", on(P_DOLGE)?"true":"false",
-    (smer||utrip)?"true":"false", on(P_POZ)?"true":"false", on(P_MEGLE)?"true":"false",
+    smer?"true":"false", utrip?"true":"false", on(P_POZ)?"true":"false", on(P_MEGLE)?"true":"false",   // zelena = žica smernikov (K4/3), rdeč trikotnik = žica vseh štirih (K4/2)
     on(P_SVECKE)?"true":"false", on(P_REZERVA)?"true":"false");
   n += snprintf(buf+n-1, sizeof buf-n+1, ",\"cool\":{\"c\":%.1f,\"h\":%.1f,\"lvl\":%d,\"f1\":%d,\"f2\":%d,\"m1\":%d,\"m2\":%d,"
     "\"fu1\":%d,\"fu2\":%d,\"r1\":%lu,\"r2\":%lu,\"ok\":%d}}",
