@@ -44,11 +44,11 @@ LUCKE = {  # id: (x, y, š, v, barva zakritja) – kot pravokotniki SL_* v index
 UTRIPA = ("smer", "utrip")
 NUMR = {"speed": (0, 250), "rpm": (0, 8), "fuel": (0, 1), "temp": (0, 1.2), "volt": (0, 20), "odo": (0, 9999999),
         "trip": (0, 99999), "cons": (0, 60), "piTemp": (0, 120), "tank": (0, 300)}
-BOOLK = ("engine", "ign", "spdEst", "odoUnset", "handbrake", "reverse", "motion", "door", "step", "mains", "left", "right")
+BOOLK = ("engine", "ign", "spdEst", "rpmEst", "odoUnset", "handbrake", "reverse", "motion", "door", "step", "mains", "left", "right")
 NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oilKm": (0, 99999), "tIn": (-40, 80),
              "tOut": (-50, 70), "tFr": (-40, 40), "gas": (0, 1), "roll": (-45, 45), "pitch": (-45, 45),
              "oilPressure": (0, 10), "oilTemp": (-40, 180), "boost": (-1, 3), "rearDistance": (0, 500)})
-OBJR = {"gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
+OBJR = {"vib": {"hz": (0, 300), "q": (0, 1), "a": (0, 4)}, "gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
         "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
                  "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
 APPV = "A1.2"
@@ -80,7 +80,7 @@ EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PO
       "Raspberry Pi se pregreva": "Raspberry Pi is overheating", "NI PODATKA": "NO DATA", "preveri tipalo": "check the sender",
       "temperatura": "temperature", "gorivo": "fuel", "Opozorilo": "Warning",
       "SERVIS": "SERVICE", "HLAJENJE": "COOLING", "KAMP": "CAMP", "NASTAVITVE": "SETTINGS",
-      "Motor · živi vhodi": "Engine · live inputs", "Hitrost": "Speed", "Obrati": "Revs", "Hladilna tekočina": "Coolant",
+      "Motor · živi vhodi": "Engine · live inputs", "Hitrost": "Speed", "Obrati": "Revs", "ocena": "estimate", "Tresljaji motorja": "Engine vibration", "Hladilna tekočina": "Coolant",
       "Napetost / polnjenje": "Voltage / charging", "Tlak olja": "Oil pressure", "Temperatura olja": "Oil temperature",
       "Turbo – največ ta vožnja": "Turbo – max this drive", "Bivalni del in servis": "Living area and service",
       "Baterija": "Battery", "Voda": "Water", "Plin": "Gas", "Bočni naklon": "Side tilt", "Vzdolžni naklon": "Lengthwise tilt",
@@ -2323,7 +2323,9 @@ class Stanje:
         dane = lambda b: T("DA") if b else T("NE")
         zivo = bool(self.zadnji_esp) and t - self.zadnji_esp < 3.0
         if self.stran == "service":
-            k1 = [(T("Hitrost"), v("speed", lambda x: fmt(x) + " km/h")), (T("Obrati"), v("rpm", lambda x: "%d /min" % round(x * 1000))),
+            k1 = [(T("Hitrost"), v("speed", lambda x: fmt(x) + " km/h")), (T("Obrati"), v("rpm", lambda x: "%d /min" % round(x * 1000) + (" (" + T("ocena") + ")" if S.get("rpmEst") is True and sv("rpmEst") else ""))),
+                  (T("Tresljaji motorja"), "%s Hz · %s mg · %d %%" % (fmt(O["vib"]["hz"]), fmt(O["vib"]["a"] * 1000), round(O["vib"]["q"] * 100))
+                   if sv("vib") and all(k in O.get("vib", {}) for k in ("hz", "q", "a")) else "—"),
                   (T("Hladilna tekočina"), v("temp", lambda x: "%d °C" % round(40 + x * 100))),
                   (T("Napetost / polnjenje"), v("volt", lambda x: fmt(x) + " V")), ("EGT", v("egt", lambda x: "%d °C" % round(x))),
                   (T("Tlak olja"), v("oilPressure", lambda x: fmt(x) + " bar")), (T("Temperatura olja"), v("oilTemp", lambda x: "%d °C" % round(x))),

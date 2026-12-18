@@ -25,7 +25,9 @@
  *  AS5600  0x36  hitrost (magnet na pletenici)
  *  ADS1115 0x48  A0 = tipalo goriva (M1.4), A1 = tipalo temperature (M1.5), A2 = +15 prek 47k/10k
  *  BH1750  0x23  svetloba (lux) – zaenkrat samo izpis v DEBUG
- *  MPU6050 0x68  nagib in naklon (roll, pitch)
+ *  MPU6050 0x68  nagib in naklon (roll, pitch) + OBRATI IZ TRESLJAJEV, kadar žice W ni:
+ *     tipalo samo beleži pospeške 500-krat na sekundo (FIFO), ESP32 poišče najmočnejšo frekvenco tresenja.
+ *     4-valjni motor trese z 2 sunkoma na obrat (800 obr/min = 26,7 Hz). To je OCENA – v paketu je "rpmEst":true.
  *  MCP23017 0x20 HLAJENJE (»HeadMaster«):
  *     GPA0 ← plovec v posodi hladilne tekočine (prek PC814: +15 → 2,2 kΩ → PC814 → plovec → masa)
  *     GPA1 ← varovalka ventilatorja 1 (prek PC814: spodnja stran varovalke → 2,2 kΩ → PC814 → masa)
@@ -59,6 +61,12 @@ const float VOLT_SCALE = 5.7f;     // (47k+10k)/10k
 const float ROLL_OFS = 0, PITCH_OFS = 0; // POPRAVI: odčitek na ravnem
 const float W_HZ_PER_RPM = 0.25f;  // POPRAVI: Hz na W pri 1 obratu/min (umeri s tahometrom)
 const float REV_PER_KM   = 1000.0f;// POPRAVI: obratov pletenice na km (umeri po GPS v Smeri)
+// ---------- obrati iz tresljajev (ko na vhodu W ni signala) ----------
+const bool  VIB_RPM     = true;    // false = izklopljeno
+const float VIB_PER_REV = 2.0f;    // sunkov na obrat motorja (4 valji, 4 takti = 2)
+const float VIB_MIN_G   = 0.004f;  // POPRAVI: šibkejše tresenje pomeni, da motor ne teče
+const float VIB_MIN_Q   = 0.30f;   // najmanjši delež moči v vrhu (0..1), da oceni verjamemo
+const float VIB_HZ_MIN  = 21.0f, VIB_HZ_MAX = 165.0f;   // 630 … 4950 obr/min
 // tipalo temperature: upornost [Ω] → lega kazalca 0..1 (0 = 50 °C, 0.5 = 90 °C, 1 = 130 °C) – POPRAVI
 const float T_OHM[] = {800, 290, 150, 80, 45};
 const float T_POS[] = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f};
@@ -97,6 +105,12 @@ bool mcpOk = false; uint8_t fanMode[2] = {0, 0}; bool fanOn[2] = {false, false};
 uint32_t fanSince[2] = {0, 0}, manSince[2] = {0, 0}, runMs[2] = {0, 0}, lowSince = 0, lastCool = 0;
 float headC = -100, coolC = -100; int8_t lvl = -1, fuse[2] = {-1, -1};
 char rx[96]; uint8_t rxN = 0;
+// obrati iz tresljajev
+#define VN 256                    // vzorcev na okno (0,51 s pri 500 Hz); novo okno vsakih 0,26 s
+const float VIB_FS = 500.0f;
+static float vbuf[3][VN], vRe[VN], vIm[VN], vHann[VN];
+uint16_t vN = 0; uint32_t nextVib = 0, vibGood = 0; bool wSeen = false;
+float vibHz = 0, vibQ = 0, vibA = 0, rpmV = 0;
 
 void IRAM_ATTR onW() { wPulses++; }
 
@@ -213,6 +227,113 @@ int16_t readAngle() {
   return ((Wire.read() & 0x0F) << 8) | Wire.read();
 }
 
+// ---------- obrati iz tresljajev ----------
+void fft(float *re, float *im, int n) {
+  for (int i = 1, j = 0; i < n; i++) {
+    int bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { float t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+  }
+  for (int len = 2; len <= n; len <<= 1) {
+    float ang = -6.2831853f / len, wr_ = cosf(ang), wi_ = sinf(ang);
+    for (int i = 0; i < n; i += len) {
+      float cr = 1, ci = 0;
+      for (int j = 0; j < len / 2; j++) {
+        int a = i + j, b = a + len / 2;
+        float xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+        float t = cr * wr_ - ci * wi_; ci = cr * wi_ + ci * wr_; cr = t;
+      }
+    }
+  }
+}
+
+bool vibInit() {
+  uint8_t v;
+  v = 0x01; if (!wr(0x68, 0x6B, &v, 1)) return false;   // zbudi, ura z žiroskopa (natančnejša)
+  v = 0x01; wr(0x68, 0x1A, &v, 1);                       // nizkoprepustni filter 184 Hz
+  v = 0x01; wr(0x68, 0x19, &v, 1);                       // 1 kHz / 2 = 500 vzorcev na sekundo
+  v = 0x00; wr(0x68, 0x1C, &v, 1);                       // območje ±2 g
+  v = 0x08; wr(0x68, 0x23, &v, 1);                       // v FIFO gredo samo pospeški
+  v = 0x04; wr(0x68, 0x6A, &v, 1);                       // izprazni FIFO
+  v = 0x40; wr(0x68, 0x6A, &v, 1);                       // vklopi FIFO
+  for (int i = 0; i < VN; i++) vHann[i] = 0.5f - 0.5f * cosf(6.2831853f * i / VN);
+  vN = 0;
+  return true;
+}
+
+void vibAnalyze(uint32_t now) {
+  static float P[VN / 2];
+  for (int k = 0; k < VN / 2; k++) P[k] = 0;
+  for (int ax = 0; ax < 3; ax++) {
+    float m = 0;
+    for (int i = 0; i < VN; i++) m += vbuf[ax][i];
+    m /= VN;
+    for (int i = 0; i < VN; i++) { vRe[i] = (vbuf[ax][i] - m) * vHann[i]; vIm[i] = 0; }
+    fft(vRe, vIm, VN);
+    for (int k = 1; k < VN / 2; k++) P[k] += vRe[k] * vRe[k] + vIm[k] * vIm[k];
+  }
+  const float df = VIB_FS / VN;
+  int k0 = (int)ceilf(VIB_HZ_MIN / df), k1 = (int)floorf(VIB_HZ_MAX / df), kp = k0;
+  if (k1 > VN / 2 - 2) k1 = VN / 2 - 2;
+  float tot = 0;
+  for (int k = k0; k <= k1; k++) { tot += P[k]; if (P[k] > P[kp]) kp = k; }
+  // včasih je močnejši dvojni ton (4 sunki na obrat): če je na polovični frekvenci jasen vrh, velja ta
+  int kh = (kp + 1) / 2;
+  if (kh - 1 >= k0) {
+    int kb = kh;
+    for (int k = kh - 1; k <= kh + 1; k++) if (P[k] > P[kb]) kb = k;
+    if (P[kb] > 0.10f * P[kp] && P[kb] > P[kb - 2] * 2 && P[kb] > P[kb + 2] * 2) kp = kb;
+  }
+  // sledenje: če obrate že poznamo, velja vrh blizu zadnje vrednosti, tudi ko ga cesta delno preglasi
+  bool sledi = false;
+  if (rpmV > 0.3f) {
+    float f0 = rpmV * 1000.0f * VIB_PER_REV / 60.0f;
+    int a0 = (int)(f0 * 0.82f / df), a1 = (int)(f0 * 1.22f / df) + 1, kl;
+    if (a0 < k0) a0 = k0;
+    if (a1 > k1) a1 = k1;
+    kl = a0;
+    for (int k = a0; k <= a1; k++) if (P[k] > P[kl]) kl = k;
+    if (a0 <= a1 && P[kl - 1] + P[kl] + P[kl + 1] > 0.12f * tot) { kp = kl; sledi = true; }
+  }
+  float a = sqrtf(P[kp - 1] + 1e-9f), b = sqrtf(P[kp] + 1e-9f), c = sqrtf(P[kp + 1] + 1e-9f);
+  float d = (a - 2 * b + c) != 0 ? 0.5f * (a - c) / (a - 2 * b + c) : 0;      // natančnejša lega vrha med dvema točkama
+  vibHz = (kp + clampf(d, -0.5f, 0.5f)) * df;
+  float vrh = P[kp - 1] + P[kp] + P[kp + 1];
+  if (2 * kp + 1 <= k1) vrh += P[2 * kp - 1] + P[2 * kp] + P[2 * kp + 1];      // dvojni ton spada k istemu tresenju
+  vibQ = tot > 0 ? vrh / tot : 0;
+  vibA = 2.0f * sqrtf(P[kp - 1] + P[kp] + P[kp + 1]) / (VN * 0.5f) / 16384.0f * 0.82f;   // amplituda v g (okno Hann)
+  if (vibA >= VIB_MIN_G && (vibQ >= VIB_MIN_Q || sledi)) {
+    float r = vibHz * 60.0f / VIB_PER_REV / 1000.0f;
+    rpmV = (rpmV < 0.15f || fabsf(r - rpmV) > 0.6f) ? r : rpmV * 0.5f + r * 0.5f;
+    vibGood = now;
+  } else if (now - vibGood > 3000) rpmV = 0;
+}
+
+void vibPoll(uint32_t now) {
+  uint8_t c[2];
+  if (!rd(0x68, 0x72, c, 2)) return;
+  uint16_t cnt = ((uint16_t)c[0] << 8) | c[1];
+  if (cnt >= 1000) {                                     // FIFO se je prelil (zastoj): začni znova
+    uint8_t v = 0x04; wr(0x68, 0x6A, &v, 1); v = 0x40; wr(0x68, 0x6A, &v, 1);
+    vN = 0; return;
+  }
+  for (uint8_t krog = 0; krog < 3 && cnt >= 6; krog++) {
+    uint8_t n = cnt / 6 > 20 ? 120 : (cnt / 6) * 6, d[120];
+    if (!rd(0x68, 0x74, d, n)) return;
+    cnt -= n;
+    for (uint8_t i = 0; i < n; i += 6) {
+      for (uint8_t ax = 0; ax < 3; ax++) vbuf[ax][vN] = (int16_t)((d[i + 2 * ax] << 8) | d[i + 2 * ax + 1]);
+      if (++vN >= VN) {
+        vibAnalyze(now);
+        for (uint8_t ax = 0; ax < 3; ax++) memmove(vbuf[ax], vbuf[ax] + VN / 2, sizeof(float) * (VN / 2));
+        vN = VN / 2;
+      }
+    }
+  }
+}
+
 void setup() {
   Serial.begin(115200);
 #if ESP_ARDUINO_VERSION_MAJOR >= 3                      // zamrznjen ESP32 se po 3 s sam ponovno zažene
@@ -231,6 +352,7 @@ void setup() {
   adsOk = adsStart(0); adsT = millis();
   Wire.beginTransmission(0x23); Wire.write(0x10); bhOk = Wire.endTransmission() == 0;   // BH1750 neprekinjeno, 1 lx
   uint8_t wake = 0; mpuOk = wr(0x68, 0x6B, &wake, 1);                                   // MPU6050 zbudi
+  if (mpuOk && VIB_RPM) vibInit();
   mcpOk = mcpInit();                                                                    // releja takoj izklopljena
   lastSpdMs = lastWms = millis();
 }
@@ -262,6 +384,9 @@ void loop() {
     adsCh = (adsCh + 1) % 4; adsStart(adsCh); adsT = now;
   }
 
+  // --- tresljaji: vsakih 20 ms poberi nabrane vzorce iz tipala ---
+  if (mpuOk && VIB_RPM && (int32_t)(now - nextVib) >= 0) { nextVib = now + 20; vibPoll(now); }
+
   if ((int32_t)(now - nextTx) < 0) return;
   nextTx = now + PERIOD_MS;
 
@@ -278,6 +403,7 @@ void loop() {
   if (now - lastWms >= 250) {
     noInterrupts(); uint32_t n = wPulses; interrupts();
     float hz = (n - lastW) * 1000.0f / (now - lastWms);
+    if (n != lastW) wSeen = true;                     // žica W je priklopljena: tresljajev ne rabimo
     float r = hz / W_HZ_PER_RPM / 1000.0f;            // ×1000 /min
     rpm = rpm * 0.6f + clampf(r, 0, 6) * 0.4f;
     if (rpm < 0.15f) rpm = 0;
@@ -307,7 +433,9 @@ void loop() {
   if (on(P_UTRIP)) lastUtrip = now;
   bool smer = lastSmer && now - lastSmer < 700, utrip = lastUtrip && now - lastUtrip < 700;
   bool olje = on(P_OLJE), bat = on(P_BAT);
-  bool engine = rpm > 0.4f || (volt > 13.2f && !bat);
+  bool rpmEst = VIB_RPM && mpuOk && !wSeen && rpm < 0.15f && rpmV > 0.3f;   // brez žice W: obrati iz tresljajev
+  float rpmOut = rpmEst ? rpmV : rpm;
+  bool engine = rpmOut > 0.4f || (volt > 13.2f && !bat);
   bool ign = volt > 9.0f;
   cooling(now, ign, engine);
 
@@ -320,12 +448,14 @@ void loop() {
   char buf[900]; int n = 0;
   n += snprintf(buf+n, sizeof buf-n, "{\"rpm\":%.2f,\"volt\":%.2f,\"engine\":%s,\"reverse\":%s,\"handbrake\":%s,"
                 "\"left\":%s,\"right\":%s",
-                rpm, clampf(volt, 0, 20), engine?"true":"false", on(P_REVERSE)?"true":"false", on(P_ZAVORE)?"true":"false",
+                rpmOut, clampf(volt, 0, 20), engine?"true":"false", on(P_REVERSE)?"true":"false", on(P_ZAVORE)?"true":"false",
                 (smer||utrip)?"true":"false", (smer||utrip)?"true":"false");
   if (asOk)       n += snprintf(buf+n, sizeof buf-n, ",\"speed\":%.1f", speed);
   if (tempF >= 0) n += snprintf(buf+n, sizeof buf-n, ",\"temp\":%.3f", tempF);
   if (fuelF >= 0) n += snprintf(buf+n, sizeof buf-n, ",\"fuel\":%.3f", fuelF);
   if (mpuOk)      n += snprintf(buf+n, sizeof buf-n, ",\"roll\":%.1f,\"pitch\":%.1f", roll, pitch);
+  if (mpuOk && VIB_RPM) n += snprintf(buf+n, sizeof buf-n, ",\"rpmEst\":%s,\"vib\":{\"hz\":%.1f,\"q\":%.2f,\"a\":%.4f}",
+                                      rpmEst?"true":"false", vibHz, clampf(vibQ, 0, 1), clampf(vibA, 0, 4));
   n += snprintf(buf+n, sizeof buf-n,
     ",\"lamps\":{\"olje\":%s,\"bat\":%s,\"temp\":%s,\"zavore\":%s,\"nivo\":%s,\"dolge\":%s,"
     "\"smer\":%s,\"poz\":%s,\"megle\":%s,\"svecke\":%s,\"gorivo\":%s}}",

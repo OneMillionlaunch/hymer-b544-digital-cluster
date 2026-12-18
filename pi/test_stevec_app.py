@@ -567,6 +567,16 @@ preveri("Doseg: z vpisano prostornino računa iz nje", _d(80) == 400 and _d(60) 
 _s = A.Stanje(); _s.sprejmi({"tank": 80}); _a = _s.S.get("tank"); _s.sprejmi({"tank": 999})
 preveri("Prostornina z mostu se sprejme, nesmiselna se preskoči", _a == 80 and _s.S.get("tank") == 80, (_a, _s.S.get("tank")))
 
+# obrati iz tresljajev (ESP32 brez žice W)
+_s = A.Stanje(A.AppNast(tempfile.mkdtemp())); _s.ukaz("page", "service", 1.0)
+_s.sprejmi({"rpm": .84, "rpmEst": True, "vib": {"hz": 28.0, "q": .91, "a": .0123}, "speed": 0}, 5.0); _d = _s.korak(.2, 5.0)
+_vr = dict((x[0], x[1]) for x in _d["stran"]["kartice"][0][1] if len(x) == 2)
+preveri("Servis: obrati iz tresljajev so označeni kot ocena, vidna je surova meritev", _vr.get("Obrati") == "840 /min (ocena)" and _vr.get("Tresljaji motorja") == "28,0 Hz · 12,3 mg · 91 %", _vr)
+_s.sprejmi({"rpm": .84, "rpmEst": False}, 5.2); _d = _s.korak(.2, 5.2)
+preveri("Servis: s pravim signalom W oznake ocene ni", dict((x[0], x[1]) for x in _d["stran"]["kartice"][0][1] if len(x) == 2).get("Obrati") == "840 /min")
+_s.sprejmi({"vib": {"hz": 999}}, 5.3)
+preveri("Nesmiselna meritev tresljajev se preskoči", _s.O["vib"]["hz"] == 28.0)
+
 # zemljevid na strani NAVIGACIJA
 import zemljevid as ZM
 _tx, _ty = (int(v) for v in ZM.v_enote(45.5469, 13.7294)); _e = ZM.v_enote(45.5469, 13.7294)
