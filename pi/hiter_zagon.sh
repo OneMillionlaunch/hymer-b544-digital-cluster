@@ -23,6 +23,8 @@ if [ "$1" = "--initramfs" ]; then      # zagon brez začetnega pomnilniškega di
   grep -q '^root=PARTUUID=\|[ ]root=PARTUUID=' /boot/firmware/cmdline.txt || { echo "Korenski disk ni podan s PARTUUID – tega ne spreminjam."; exit 1; }
   [ -f /boot/firmware/config.txt.hymer-hitro ] || sudo cp /boot/firmware/config.txt /boot/firmware/config.txt.hymer-hitro
   sudo sed -i 's/^auto_initramfs=1/auto_initramfs=0/' /boot/firmware/config.txt
+  # brez začetnega diska se grafični gonilnik naloži šele po 3 s – naloži ga zgodaj
+  printf 'v3d\nvc4\n' | sudo tee /etc/modules-load.d/hymer-grafika.conf >/dev/null
   echo "Izklopljeno. Ponovni zagon: sudo reboot"
   echo "Če se Pi ne zažene: kartico daj v računalnik in v datoteki config.txt vrni auto_initramfs=1 (kartice NE formatiraj)."; exit 0
 fi
@@ -31,6 +33,7 @@ if [ "$1" = "--nazaj" ]; then
   sudo systemctl disable hymer-stevec.service 2>/dev/null || true
   sudo systemctl set-default graphical.target
   sudo rm -f /etc/cloud/cloud-init.disabled
+  sudo rm -f /etc/modules-load.d/hymer-grafika.conf
   for s in $ODVEC; do sudo systemctl enable "$s" 2>/dev/null || true; done
   sudo sed -i 's/^After=local-fs.target$/After=network.target/' "$MOST" 2>/dev/null || true
   sudo systemctl daemon-reload
