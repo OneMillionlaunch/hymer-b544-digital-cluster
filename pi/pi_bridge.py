@@ -247,6 +247,7 @@ def meri(obj):
 
 async def meril_loop():
     """V načinu samo GPS pošilja števcu hitrost in kilometre; skrbi za redni zapis stanja."""
+    n = 0
     while MER:
         try:
             p = MER.tik()
@@ -254,6 +255,9 @@ async def meril_loop():
                 if not MER.odo_vnesen:
                     p["odoUnset"] = True
                 await broadcast(p)
+            n += 1
+            if n % 25 == 1:                   # vsakih 5 s: prostornina rezervoarja za izračun dosega (0 = ni vpisana)
+                await broadcast({"tank": MER.rezervoar or 0})
         except Exception as e:
             print("Merilnik:", e, flush=True)
         await asyncio.sleep(0.2)
@@ -422,6 +426,8 @@ async def remote_handler(ws, *_):
                     print("Merilnik (ukaz):", e, flush=True)
                 print("Ukaz meritev:", cmd, "->", kaj, flush=True)
                 await ws.send(json.dumps({"meril": MER.stanje(), "res": [cmd, bool(ok_), kaj]}))
+                if cmd == "tank" and ok_:
+                    await broadcast({"tank": MER.rezervoar or 0})
                 continue
             if cmd == "say":                  # besedilo, ki ga je prepoznal telefon (ali vtipkano)
                 uk = glasovni_ukazi(arg) if isinstance(arg, str) and len(arg) <= 120 else []

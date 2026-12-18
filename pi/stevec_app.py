@@ -38,7 +38,7 @@ LUCKE = {  # id: (x, y, š, v, barva zakritja) – kot pravokotniki SL_* v index
     "gorivo": (1351, 347, 114, 52, "#110e0f"), "zavore": (1502, 347, 114, 52, "#110e0f"), "filter": (1655, 347, 114, 52, "#110e0f")}
 UTRIPA = ("smer", "utrip")
 NUMR = {"speed": (0, 250), "rpm": (0, 8), "fuel": (0, 1), "temp": (0, 1.2), "volt": (0, 20), "odo": (0, 9999999),
-        "trip": (0, 99999), "cons": (0, 60), "piTemp": (0, 120)}
+        "trip": (0, 99999), "cons": (0, 60), "piTemp": (0, 120), "tank": (0, 300)}
 BOOLK = ("engine", "ign", "spdEst", "odoUnset", "handbrake", "reverse", "motion", "door", "step", "mains", "left", "right")
 NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oilKm": (0, 99999), "tIn": (-40, 80),
              "tOut": (-50, 70), "tFr": (-40, 40), "gas": (0, 1), "roll": (-45, 45), "pitch": (-45, 45),
@@ -47,6 +47,7 @@ OBJR = {"gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0
         "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
                  "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
 APPV = "A1.1"
+REZERVOAR = 70.0         # litri, če prostornina ni vpisana v daljincu (Ducato 280/290: 70 l)
 SERV = [("olje", "Olje in filter", 10000), ("zrak", "Zračni filter", 20000), ("gorivo", "Filter goriva", 20000), ("jermen", "Zobati jermen", 60000)]
 MEJE = {"headMax": 115, "egtMax": 650, "oilIdle": .5, "oilHi": 1.2, "voltMin": 13.2, "riseMax": .4}   # kot LIMDEF v index.html
 OPOZ = {"olje": "Tlak olja", "bat": "Polnjenje", "temp": "Temperatura motorja", "zavore": "Zavore", "filter": "Zračni filter",
@@ -1008,7 +1009,7 @@ class Risar:
         odo = ("%06d" % int(st.get("odo", 0)))[-6:]
         poraba = st.get("cons") or 9.6
         kl = (luci, odo, (st.get("dnevni") or "dnevni") + " " + fmt(st.get("trip", 0)) + " km", "—" if st.get("temp_ni") else "%d °C" % round(40 + st.get("temp", 0) * 100),
-              "—" if st.get("fuel_ni") else "%d km" % round(st.get("fuel", 0) * 90 / poraba * 100), st.get("info") or "", st.get("opomba") or "",
+              "—" if st.get("fuel_ni") else "%d km" % round(st.get("fuel", 0) * (st.get("tank") or REZERVOAR) / poraba * 100), st.get("info") or "", st.get("opomba") or "",
               st.get("vrh") or "", st.get("dnevni") or "dnevni", st.get("alarm") or "")
         if kl == getattr(self, "_osn_kl", None):
             return self._osn, False
@@ -1614,7 +1615,7 @@ class RisarTema(Risar):
         sek = int(st.get("pot_sek") or 0)
         info = st.get("info") or ""
         zun = "—" if st.get("tOut") is None else fmt(st["tOut"]) + " °C"
-        dos = "—" if st.get("fuel_ni") else "%d km" % round(st.get("fuel", 0) * 90 / poraba * 100)
+        dos = "—" if st.get("fuel_ni") else "%d km" % round(st.get("fuel", 0) * (st.get("tank") or REZERVOAR) / poraba * 100)
         return {"trip_km": fmt(st.get("trip", 0)) + " km", "max": "%d km/h" % round(st["pot_max"]) if (st.get("pot_max") or 0) > 2 else "—",
                 "cas": "%d:%02d h" % (sek // 3600, sek // 60 % 60), "info34": info[:33] + "…" if len(info) > 34 else info,
                 "odo_t": tis + " km", "odo_s": tis, "zunaj": (st.get("zunaj") or "Zunaj") + " " + zun, "zunaj_v": zun,
@@ -1625,7 +1626,7 @@ class RisarTema(Risar):
                 "doseg_d": (st.get("doseg_b") or "doseg") + " " + dos,
                 "trip": (st.get("dnevni") or "dnevni") + " " + fmt(st.get("trip", 0)) + " km",
                 "tempC": "—" if st.get("temp_ni") else "%d °C" % round(40 + st.get("temp", 0) * 100),
-                "doseg": "—" if st.get("fuel_ni") else "%d km" % round(st.get("fuel", 0) * 90 / poraba * 100),
+                "doseg": "—" if st.get("fuel_ni") else "%d km" % round(st.get("fuel", 0) * (st.get("tank") or REZERVOAR) / poraba * 100),
                 "info": st.get("info") or "",
                 "odo_trip": ("%06d" % int(st.get("odo", 0)))[-6:] + " km · " + (st.get("dnevni") or "dnevni") + " " + fmt(st.get("trip", 0)) + " km"}
 
@@ -1639,7 +1640,7 @@ class RisarTema(Risar):
         if kljuc == "tempC":
             return None if st.get("temp_ni") else int(round(40 + st.get("temp", 0) * 100))
         if kljuc == "doseg":
-            return None if st.get("fuel_ni") else min(999, int(round(st.get("fuel", 0) * 90 / (st.get("cons") or 9.6) * 100)))
+            return None if st.get("fuel_ni") else min(999, int(round(st.get("fuel", 0) * (st.get("tank") or REZERVOAR) / (st.get("cons") or 9.6) * 100)))
         return 0
 
     def _napis_razmik(self, besedilo, f, barva, razmik=0.0, sij=None):
@@ -2357,7 +2358,7 @@ class Stanje:
         if sv("tpms") and "tpms" in O:
             v.append(tr(J, "Pnevmatike") + " " + " / ".join(fmt(x) for x in O["tpms"]) + " bar")
         if sv("fuel"):
-            v.append("%s %s l/100 km · %s %d km" % (tr(J, "Poraba"), fmt(S["cons"]), tr(J, "doseg"), round(S["fuel"] * 90 / (S["cons"] or 9.6) * 100)))
+            v.append("%s %s l/100 km · %s %d km" % (tr(J, "Poraba"), fmt(S["cons"]), tr(J, "doseg"), round(S["fuel"] * (S.get("tank") or REZERVOAR) / (S["cons"] or 9.6) * 100)))
         if sv("alt"):
             v.append("%s %d m" % (tr(J, "Višina"), round(S["alt"])) + (" · %s %s %%" % (tr(J, "naklon"), fmt(S.get("incline", 0), 0)) if sv("incline") else ""))
         P = self.pot
@@ -2367,7 +2368,7 @@ class Stanje:
             najv = "%d" % round(P["max"]) if P["max"] > 2 else "—"
             v.append("%s %s km · max %s km/h · %d:%02d h" % (tr(J, "Vožnja"), fmt(S["trip"]), najv, P["sek"] // 3600, P["sek"] % 3600 // 60))
         if P["odo0"] is not None and sv("odo"):
-            km, l = S["odo"] - P["odo0"], (P["gorivo0"] - S["fuel"]) * 90
+            km, l = S["odo"] - P["odo0"], (P["gorivo0"] - S["fuel"]) * (S.get("tank") or REZERVOAR)
             v.append("%s %s km · %s l · %s l/100" % (tr(J, "Od tankanja"), fmt(km, 0), fmt(l), fmt(l / km * 100)) if km > 2 and l > 0
                      else "%s %s km" % (tr(J, "Od tankanja"), fmt(max(0, km))))
         if sv("odo"):
@@ -2444,7 +2445,7 @@ class Stanje:
                 vrstice.append(tr(J, "DALJINEC") + "  " + (self.daljinec["url"] + "   " if self.daljinec["url"] else "") + "PIN " + self.daljinec["pin"])
             vrh = vrstice[int(t / 4) % len(vrstice)] if vrstice else ""
             return {"speed": D["speed"], "rpm": D["rpm"], "fuel": D["fuel"], "temp": D["temp"], "odo": S["odo"], "trip": S["trip"],
-                    "cons": S["cons"], "lamps": lamps, "info": self._info(t), "opomba": opomba, "vrh": vrh, "test": test,
+                    "cons": S["cons"], "tank": S.get("tank"), "lamps": lamps, "info": self._info(t), "opomba": opomba, "vrh": vrh, "test": test,
                     "dnevni": tr(J, "dnevni"), "alarm": self._alarm_vrstica(t),
                     "temp_ni": zivo and not self.svez("temp", t), "fuel_ni": zivo and not self.svez("fuel", t),
                     "tOut": S.get("tOut") if self.svez("tOut", t) else None, "egt": S.get("egt") if self.svez("egt", t) else None,

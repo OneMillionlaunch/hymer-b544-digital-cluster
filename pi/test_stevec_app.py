@@ -558,5 +558,12 @@ preveri("Prva slika cela, potem samo spremenjeni deli", LOG["flips"] >= 3 and LO
 preveri("Ukaz z daljinca med tekom: stanje poslano nazaj, nočni način shranjen", any(p.get("state", {}).get("night") is True for p in poslano) and A.AppNast(A.HERE)["night"] is True)
 preveri("Slike so shranjene za hitrejši naslednji zagon", os.path.exists(os.path.join(A.HERE, "app_slike", "znak.txt")))
 
+# doseg iz vpisane prostornine rezervoarja (privzeto 70 l)
+_d = lambda tank: A.RisarTema.vrednost("doseg", {"fuel": .5, "cons": 10, "tank": tank})
+preveri("Doseg: brez vpisane prostornine računa s 70 l", A.REZERVOAR == 70 and _d(None) == 350 and _d(0) == 350, (_d(None), _d(0)))
+preveri("Doseg: z vpisano prostornino računa iz nje", _d(80) == 400 and _d(60) == 300, (_d(80), _d(60)))
+_s = A.Stanje(); _s.sprejmi({"tank": 80}); _a = _s.S.get("tank"); _s.sprejmi({"tank": 999})
+preveri("Prostornina z mostu se sprejme, nesmiselna se preskoči", _a == 80 and _s.S.get("tank") == 80, (_a, _s.S.get("tank")))
+
 print("\n%d od %d preverb uspešnih" % (sum(izidi), len(izidi)))
 sys.exit(0 if all(izidi) else 1)
