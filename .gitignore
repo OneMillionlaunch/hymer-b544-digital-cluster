@@ -4,3 +4,4 @@ __pycache__/
 .DS_Store
 build/
 pi/app_slike/
+pi/zemljevid_cache/

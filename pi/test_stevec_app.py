@@ -40,6 +40,8 @@ pg.quit = lambda: None
 sys.modules["pygame"] = pg
 
 import stevec_app as A
+import tempfile as _tf
+A._ZEM.append(A.zemljevid.Zemljevid(_tf.mkdtemp(), splet=False))      # zemljevid brez interneta: ploščice samo iz (prazne) mape
 from PIL import ImageChops, ImageStat
 izidi = []
 def preveri(ime, ok, info=""):
@@ -299,7 +301,7 @@ N.korak(.1, g(3, 380, 0), 48); d = N.podatki(1e9, 48, True)
 preveri("Navigacija: lega na poti in naslednji zavoj", abs(N.rs - 380) < 3 and d["puscica"] == "desno" and d["do"] == "220 m" and d["ulica"] == "Desno na Šmarsko", (N.rs, d["puscica"], d["do"]))
 preveri("Navigacija: velja omejitev z višjo prednostjo, radar v dosegu", d["omejitev"] == 30 and d["radar"] == (500, 90), (d["omejitev"], d["radar"]))
 preveri("Navigacija: črta poti je obrnjena v smer vožnje", any(abs(x) < 6 and 200 < y < 240 for x, y in d["crta"]) and any(x > 100 and 200 < y < 240 for x, y in d["crta"]), d["crta"][:8])
-N.korak(.1, g(300, 602, 90), 62); d = N.podatki(1e9, 62, True)
+N.korak(1.0, g(300, 602, 90), 62); d = N.podatki(1e9, 62, True)     # smer za prikaz se obrača mehko: po 1 s je že nova
 preveri("Navigacija: po zavoju naslednji levo, omejitev 90", d["puscica"] == "levo" and d["do"] == "200 m" and d["omejitev"] == 90 and any(abs(x) < 4 and 180 < y < 220 for x, y in d["crta"]), (d["puscica"], d["do"], d["omejitev"]))
 N.korak(.1, g(300, 760, 90), 62); d = N.podatki(1e9, 62, True)
 preveri("Navigacija: 150 m od poti javi izven poti", d["izven"] is True)
@@ -564,6 +566,25 @@ preveri("Doseg: brez vpisane prostornine računa s 70 l", A.REZERVOAR == 70 and 
 preveri("Doseg: z vpisano prostornino računa iz nje", _d(80) == 400 and _d(60) == 300, (_d(80), _d(60)))
 _s = A.Stanje(); _s.sprejmi({"tank": 80}); _a = _s.S.get("tank"); _s.sprejmi({"tank": 999})
 preveri("Prostornina z mostu se sprejme, nesmiselna se preskoči", _a == 80 and _s.S.get("tank") == 80, (_a, _s.S.get("tank")))
+
+# zemljevid na strani NAVIGACIJA
+import zemljevid as ZM
+_tx, _ty = (int(v) for v in ZM.v_enote(45.5469, 13.7294)); _e = ZM.v_enote(45.5469, 13.7294)
+A.ZEM().plo[(_tx, _ty)] = {"voda": [], "zeleno": [], "stavbe": [], "ceste": [((_e[0] - .01, _e[1] - .3, _e[0] + .01, _e[1] + .3), 0, 11.0, [(_e[0], _e[1] + .3), (_e[0], _e[1] - .3)])]}
+A.ZEM().verzija += 1
+_s = A.Stanje(A.AppNast(tempfile.mkdtemp())); _s.ukaz("page", "nav", 1.0)
+_s.sprejmi({"gps": {"lat": 45.5469, "lon": 13.7294, "hdg": 0, "spd": 0, "t": 1}}, 5.0); _d = _s.korak(.2, 5.0)
+_r = A.Risar(1280, 480, {}); _im = _r.stran_slika(_d["stran"])
+_pk = [_im.getpixel((x, int(_im.size[1] * .6))) for x in range(_im.size[0] // 3, _im.size[0] * 2 // 3)]
+preveri("Navigacija brez poti: zemljevid okoli lege z GPS-a (cesta naprej je narisana)", _d["stran"]["nav"]["lega"] is not None and any(abs(c[0] - 195) < 30 and abs(c[2] - 34) < 40 for c in _pk), _d["stran"]["nav"])
+_v0 = _d["stran"]["zem"]; A.ZEM().verzija += 1; _d = _s.korak(.3, 5.3)
+preveri("Nova ploščica sproži novo sliko strani", _d["stran"]["zem"] != _v0, (_v0, _d["stran"]["zem"]))
+N2 = A.Navigacija(); N2.nalozi(pot); N2.korak(.2, g(3, 100, 0), 36); a0 = N2.rs_p; N2.korak(.2, g(3, 100, 0), 36); N2.korak(.2, g(3, 100, 0), 36)
+preveri("Med dvema legama GPS-a vozilo na sliki teče naprej s svojo hitrostjo", 3.5 < N2.rs_p - a0 < 4.5 and abs(N2.rs - a0) < .5, (a0, N2.rs_p, N2.rs))
+for _ in range(30): N2.korak(.2, g(3, 100, 0), 36)
+preveri("Brez nove lege se tek naprej ustavi po 2 s", abs(N2.rs_p - a0 - 20) < .6, N2.rs_p - a0)
+N2.korak(.2, g(3, 100, 77), 0); h0 = N2.hdg_p; N2.korak(.2, dict(g(3, 100, 200), t=2), 0)
+preveri("Med stanjem se zemljevid ne vrti s smerjo GPS-a", N2.hdg_p == h0, (h0, N2.hdg_p))
 
 print("\n%d od %d preverb uspešnih" % (sum(izidi), len(izidi)))
 sys.exit(0 if all(izidi) else 1)

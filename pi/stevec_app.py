@@ -19,6 +19,11 @@ import base64, io, json, math, os, queue, re, shutil, subprocess, sys, threading
 
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
+try:
+    import zemljevid                      # zemljevid na strani NAVIGACIJA (zemljevid.py v isti mapi)
+except Exception as _e:                   # brez njega ostane samo črta poti
+    zemljevid = None
+
 T_ZAGON = time.time()
 # Cloudflare zavrne (403) zahteve s privzeto oznako Pythona, zato se aplikacija predstavi z lastno.
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux aarch64) HymerStevec/1.1"}
@@ -46,7 +51,7 @@ NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oil
 OBJR = {"gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
         "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
                  "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
-APPV = "A1.1"
+APPV = "A1.2"
 REZERVOAR = 70.0         # litri, če prostornina ni vpisana v daljincu (Ducato 280/290: 70 l)
 SERV = [("olje", "Olje in filter", 10000), ("zrak", "Zračni filter", 20000), ("gorivo", "Filter goriva", 20000), ("jermen", "Zobati jermen", 60000)]
 MEJE = {"headMax": 115, "egtMax": 650, "oilIdle": .5, "oilHi": 1.2, "voltMin": 13.2, "riseMax": .4}   # kot LIMDEF v index.html
@@ -114,7 +119,7 @@ EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PO
       "NAVIGACIJA": "NAVIGATION", "Ni poti": "No route", "Pot pošlji iz aplikacije Smer na telefonu.": "Send a route from the Smer app on the phone.",
       "Prihod": "Arrival", "Radar": "Speed camera", "IZVEN POTI": "OFF ROUTE", "Cilj": "Destination", "Naprej": "Straight on",
       "Pot iz Smeri": "Route from Smer", "Navigacija končana": "Navigation finished", "KODA ZA SMER": "CODE FOR SMER",
-      "Telefon povezan s števcem": "Phone linked to the cluster", "samo pot, brez zemljevida": "route only, no map",
+      "Telefon povezan s števcem": "Phone linked to the cluster", "ni zemljevida (ni povezave)": "no map (no connection)", "nalagam zemljevid": "loading map",
       "ni signala GPS – lega je ocena": "no GPS signal – position is estimated", "omejitev": "limit", "čez ": "in ",
       "KAMERA": "CAMERA", "ZADAJ": "REAR", "LEVO": "LEFT", "DESNO": "RIGHT", "NI VIDEA": "NO VIDEO",
       "NI SIGNALA – kamera izklopljena": "NO SIGNAL – camera off", "ZAMRZNJENA SLIKA – ni novih sličic": "FROZEN IMAGE – no new frames",
@@ -318,6 +323,9 @@ class Navigacija:
         self.rs, self.hdg, self.lega, self.odmik = 0.0, 0.0, None, 0.0
         self.lim, self.cams = [], []
         self.z = threading.Lock()
+        self.fiks, self.fiks_star, self.rs_fiks = None, 0.0, 0.0   # zadnja prava lega z GPS-a in njena starost
+        self.lega_p, self.hdg_p, self.rs_p = None, None, 0.0       # lega za prikaz: med dvema legama GPS-a teče naprej s hitrostjo
+        self._plo = (None, ())
 
     @staticmethod
     def _veljavna(j):
@@ -346,6 +354,7 @@ class Navigacija:
                         "name": str(j.get("name", ""))[:120], "duration": float(j["duration"]) if isinstance(j.get("duration"), (int, float)) else 0.0}
             self.t, self.rs, self.lega, self.odmik = j.get("t", 0), 0.0, c[0], 0.0
             self.hdg = smer_stopinje(c[0], self._na(30.0))
+            self.lega_p, self.hdg_p, self.rs_p, self.fiks, self._plo = c[0], self.hdg, 0.0, None, (None, ())
             self.lim, self.cams = [], []
         self.dodatki(j)
         return True
@@ -398,6 +407,43 @@ class Navigacija:
 
     def korak(self, dt, gps, hitrost):
         """gps: {"lat","lon"[,"hdg"]} ali None (ni svežega signala – lega se oceni iz hitrosti)."""
+        self._korak(dt, gps, hitrost)
+        with self.z:
+            self._prikaz(dt, gps, hitrost)
+
+    def _prikaz(self, dt, gps, hitrost):
+        """Lega za risanje. GPS da lego enkrat na sekundo, slika pa se riše 5-krat: vmes vozilo teče naprej s svojo hitrostjo
+        (na poti po poti, sicer v smeri vožnje), smer pa se obrača mehko."""
+        if self.lega is None:
+            return
+        f = (gps["lat"], gps["lon"], gps.get("t")) if gps else None
+        if f != self.fiks:
+            self.fiks, self.fiks_star, self.rs_fiks = f, 0.0, self.rs
+        else:
+            self.fiks_star = min(2.0, self.fiks_star + dt)
+        naprej = max(0.0, hitrost) / 3.6 * self.fiks_star if gps else 0.0
+        cilj = self.hdg
+        if self.pot and self.odmik <= 60:
+            self.rs_p = min(self.pot["cum"][-1], (self.rs_fiks if gps else self.rs) + naprej)
+            self.lega_p = self._na(self.rs_p)
+            if hitrost > 3 or self.hdg_p is None:
+                cilj = smer_stopinje(self.lega_p, self._na(self.rs_p + 20)) if self.rs_p + 1 < self.pot["cum"][-1] else self.hdg
+            else:
+                cilj = self.hdg_p
+        else:
+            self.rs_p = self.rs
+            h = _rad(self.hdg)
+            k = math.cos(_rad(self.lega[0])) or 1.0
+            self.lega_p = (self.lega[0] + naprej * math.cos(h) / 110540.0, self.lega[1] + naprej * math.sin(h) / (111320.0 * k))
+            if not (hitrost > 3 or self.hdg_p is None):
+                cilj = self.hdg_p                           # med stanjem smer z GPS-a pleše: ostane zadnja
+        if self.hdg_p is None:
+            self.hdg_p = cilj
+        else:
+            d = (cilj - self.hdg_p + 540) % 360 - 180
+            self.hdg_p = (self.hdg_p + d * min(1.0, dt * 4.0) + 360) % 360
+
+    def _korak(self, dt, gps, hitrost):
         with self.z:
             if not self.pot:
                 if gps:
@@ -421,7 +467,7 @@ class Navigacija:
         """Vse za stran NAVIGACIJA. Razdalje so zaokrožene, da se slika ne riše po nepotrebnem."""
         with self.z:
             if not self.pot:
-                return {"pot": False, "hdg": round(self.hdg), "lega": self.lega}
+                return {"pot": False, "hdg": round(self.hdg if self.hdg_p is None else self.hdg_p), "lega": self.lega_p or self.lega}
             P, rs = self.pot, self.rs
             dolz = P["cum"][-1]
             nasl = next((k for k in P["steps"] if k["at"] > rs + 8 and k["t"] != "depart"), None)
@@ -444,21 +490,29 @@ class Navigacija:
             out["omejitev"] = int(naj[2]) if naj else None
             rad = min((x for x in self.cams if -30 < x[0] - rs < 700), key=lambda x: x[0] - rs, default=None)
             out["radar"] = (max(0, int((rad[0] - rs) / 50) * 50), rad[1] if len(rad) > 1 and isinstance(rad[1], (int, float)) else None) if rad else None
-            # pot kot črta: točke v metrih glede na vozilo, smer vožnje je gor
+            # pot kot črta: točke v metrih glede na vozilo (lega za prikaz), smer vožnje je gor
             pogled = 300.0 if hitrost < 35 else 500.0 if hitrost < 70 else 800.0
             c, cu = P["coords"], P["cum"]
-            h = _rad(self.hdg)
-            k = math.cos(_rad(self.lega[0]))
+            lega = self.lega_p or self.lega
+            rsp = self.rs_p if self.lega_p else rs
+            h = _rad(self.hdg if self.hdg_p is None else self.hdg_p)
+            k = math.cos(_rad(lega[0]))
+            ch, sh = math.cos(h), math.sin(h)
+            a, b = rsp - 150.0, rsp + 1300.0
+            i0 = 0
+            while i0 < len(cu) - 2 and cu[i0 + 1] <= a:
+                i0 += 1
             tocke = []
-            a, b = rs - pogled * .3, rs + pogled * 1.3
-            for i in range(len(c)):
-                if cu[i] < a - 60:
-                    continue
-                if cu[i] > b + 60:
+            for i in range(i0, len(c)):
+                x, y = (c[i][1] - lega[1]) * k * 111320.0, (c[i][0] - lega[0]) * 110540.0
+                tocke.append((round(x * ch - y * sh, 1), round(x * sh + y * ch, 1)))
+                if cu[i] >= b:
                     break
-                x, y = (c[i][1] - self.lega[1]) * k * 111320.0, (c[i][0] - self.lega[0]) * 110540.0
-                tocke.append((int(round(x * math.cos(h) - y * math.sin(h))), int(round(x * math.sin(h) + y * math.cos(h)))))
             out["crta"], out["pogled"] = tocke, pogled
+            out["lega"], out["hdg"] = (round(lega[0], 6), round(lega[1], 6)), round(math.degrees(h) % 360, 1)
+            if self._plo[0] != int(rs / 2000):              # ploščice zemljevida za naslednjih 25 km: prenesejo se vnaprej
+                self._plo = (int(rs / 2000), zemljevid.ploscice_ob_poti([self._na(rs + m) for m in range(0, 25001, 400)]) if zemljevid else ())
+            out["plo"] = self._plo[1]
             return out
 
 
@@ -791,6 +845,22 @@ def najdi_index():
         if os.path.exists(p):
             return p
     raise SystemExit("Ne najdem index.html (mora biti v isti mapi kot stevec_app.py)")
+
+
+_ZEM = []
+
+
+def ZEM():
+    """Zemljevid (en sam za ves program); None, če modula ni ali je izklopljen z "zemljevid": false."""
+    if not _ZEM:
+        z = None
+        if zemljevid and nastavitve().get("zemljevid", True):
+            try:
+                z = zemljevid.Zemljevid(os.path.join(HERE, "zemljevid_cache"), UA["User-Agent"])
+            except Exception as e:
+                log("Zemljevid ni na voljo:", e)
+        _ZEM.append(z)
+    return _ZEM[0]
 
 
 def slike():
@@ -1172,12 +1242,23 @@ class Risar:
             for vr in self._prelomi(d, bes["poslji"], f_m, x2 - x1 - 2 * rob):
                 d.text((cx - d.textlength(vr, font=f_m) / 2, y), vr, font=f_m, fill=siva)
                 y += vis(f_m) + 2
-        # --- sredina: pot ---
+        # --- sredina: zemljevid s potjo (pogled poševno naprej) ---
         x1, y1, x2, y2 = polja[1]
         cx, cy = (x1 + x2) // 2, y1 + int((y2 - y1) * .78)
-        if n.get("pot") and len(n.get("crta") or []) >= 2:
+        zem = "brez"
+        crta = n.get("crta") if n.get("pot") and len(n.get("crta") or []) >= 2 else None
+        if ZEM() is not None and (crta or n.get("lega")):
+            ZEM().vnaprej(n.get("plo"))
+            sloj, zem = ZEM().narisi(x2 - x1 - 4, y2 - y1 - 4, n.get("lega"), n.get("hdg") or 0.0, crta, p["hitrost"] or 0,
+                                     (cx - x1 - 2, cy - y1 - 2), sv)
+            if getattr(self, "_zem_maska", None) is None or self._zem_maska.size != sloj.size:
+                self._zem_maska = Image.new("L", sloj.size, 0)
+                ImageDraw.Draw(self._zem_maska).rounded_rectangle((0, 0, sloj.size[0] - 1, sloj.size[1] - 1), radius=max(2, rob - 2), fill=255)
+            im.paste(sloj, (x1 + 2, y1 + 2), self._zem_maska)
+            d.rounded_rectangle((x1, y1, x2, y2), radius=rob, outline=okv)
+        elif crta:
             m = (cy - y1 - rob) / n["pogled"]                     # slikovnih pik na meter
-            pik = [(cx + x * m, cy - y * m) for x, y in n["crta"]]
+            pik = [(cx + x * m, cy - y * m) for x, y in crta]
             sloj = Image.new("RGB", (x2 - x1 - 4, y2 - y1 - 4), B(16, 21, 26))
             ds = ImageDraw.Draw(sloj)
             pk = [(x - x1 - 2, y - y1 - 2) for x, y in pik]
@@ -1187,16 +1268,18 @@ class Risar:
             d.rounded_rectangle((x1, y1, x2, y2), radius=rob, outline=okv)
         a = max(9, int(h * .035))
         d.polygon(((cx, cy - a * 1.5), (cx - a, cy + a), (cx, cy + a * .5), (cx + a, cy + a)), fill=bela, outline=B(20, 20, 20))
-        d.text((x1 + rob, y1 + rob // 2), p["naslov"] + ("  ·  " + n["ime"][:40] if n.get("ime") else ""), font=f_m, fill=siva)
+        d.text((x1 + rob, y1 + rob // 2), p["naslov"] + ("  ·  " + n["ime"][:40] if n.get("ime") else ""), font=f_m, fill=siva, stroke_width=2, stroke_fill=B(8, 11, 15))
         opis = bes["izven"] if n.get("izven") else bes["ocena"] if n.get("pot") and n.get("ocena") else ""
         if opis:
-            d.text((cx - d.textlength(opis, font=f_n) / 2, y1 + rob + vis(f_m)), opis, font=f_n, fill=B(255, 90, 74) if n.get("izven") else B(255, 214, 120))
+            d.text((cx - d.textlength(opis, font=f_n) / 2, y1 + rob + vis(f_m)), opis, font=f_n, fill=B(255, 90, 74) if n.get("izven") else B(255, 214, 120),
+                   stroke_width=2, stroke_fill=B(8, 11, 15))
         if opomba:
             sir = d.textlength(opomba, font=f_n)
             d.rounded_rectangle((cx - sir / 2 - rob, y2 - vis(f_n) - 2 * rob, cx + sir / 2 + rob, y2 - rob // 2), radius=rob // 2, fill=B(30, 30, 20))
             d.text((cx - sir / 2, y2 - vis(f_n) - rob - rob // 2), opomba, font=f_n, fill=B(255, 214, 120))
-        elif n.get("pot"):
-            d.text((x2 - rob - d.textlength(bes["brez"], font=f_m), y1 + rob // 2), bes["brez"], font=f_m, fill=B(110, 120, 126))
+        elif zem != "ok" and (n.get("pot") or n.get("lega")):
+            b_ = bes["nalagam"] if zem == "nalagam" else bes["brez"]
+            d.text((x2 - rob - d.textlength(b_, font=f_m), y1 + rob // 2), b_, font=f_m, fill=B(110, 120, 126))
         # --- desno: hitrost, omejitev, prihod ---
         x1, y1, x2, y2 = polja[2]
         cx = (x1 + x2) // 2
@@ -1950,11 +2033,12 @@ class Stanje:
         d = self.nav.podatki(t, D["speed"], g is not None, T)
         lucke = [tr(J, OPOZ[k]) for k in OPOZ if self._luc(k, t)]
         return {"nav": d, "naslov": T("NAVIGACIJA"), "hitrost": int(round(D["speed"])) if zivo else None,
+                "zem": (_ZEM[0].verzija, len(_ZEM[0].napaka), bool(_ZEM[0].v_vrsti)) if _ZEM and _ZEM[0] else 0,   # nova ploščica -> nova slika
                 "gorivo": "%d %%" % round(D["fuel"] * 100) if self.svez("fuel", t, 5.0) else "—",
                 "temp": "%d °C" % round(40 + D["temp"] * 100) if self.svez("temp", t, 5.0) else "—", "lucke": lucke,
                 "bes": {k: T(b) for k, b in (("nipoti", "Ni poti"), ("poslji", "Pot pošlji iz aplikacije Smer na telefonu."), ("prihod", "Prihod"),
                                              ("radar", "Radar"), ("izven", "IZVEN POTI"), ("ocena", "ni signala GPS – lega je ocena"),
-                                             ("brez", "samo pot, brez zemljevida"), ("cez", "čez "))}}
+                                             ("brez", "ni zemljevida (ni povezave)"), ("nalagam", "nalagam zemljevid"), ("cez", "čez "))}}
 
     def cas_za_posodobitev(self, t):
         """True, ko je nova različica pripravljena in avtodom stoji vsaj 30 s na strani števca."""
@@ -2817,7 +2901,8 @@ def tek_zaslon():
                 zadnja_stran = stanje.stran
                 log("Stran na zaslonu:", zadnja_stran)
             if zdaj - t_porocilo > 30:
-                log("izris %.1f ms na sliko, %.0f slik/s · zgoraj: %s" % (1000 * t_izris / stevec, stevec / (zdaj - t_porocilo), (st.get("vrh") or "–")[:40]))
+                log("izris %.1f ms na sliko, %.0f slik/s · zgoraj: %s" % (1000 * t_izris / stevec, stevec / (zdaj - t_porocilo), (st.get("vrh") or "–")[:40])
+                    + (" · zemljevid: %s, %.0f ms, %d ploščic%s" % (_ZEM[0].stanje or "–", _ZEM[0].ms, len(_ZEM[0].plo), " · " + _ZEM[0].zadnja_napaka if _ZEM[0].zadnja_napaka and _ZEM[0].stanje != "ok" else "") if _ZEM and _ZEM[0] and _ZEM[0].ms is not None else ""))
                 stevec, t_izris, t_porocilo = 0, 0.0, zdaj
             zaslon.cakaj(zdaj)
     finally:

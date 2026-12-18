@@ -29,6 +29,7 @@ cp index.html pi_bridge.py pi_loader.py "$CILJ/"
 [ -f glas.py ] && cp glas.py "$CILJ/"          # glasovni ukazi (mikrofon na Pi-ju potrebuje še vosk in model – glej glas.py)
 # samostojna aplikacija števca (brez brskalnika) – izbira z: bash izberi_stevec.sh app | brskalnik
 [ -f stevec_app.py ] && cp stevec_app.py "$CILJ/"
+[ -f zemljevid.py ] && cp zemljevid.py "$CILJ/"
 [ -f izberi_stevec.sh ] && cp izberi_stevec.sh "$CILJ/" && chmod +x "$CILJ/izberi_stevec.sh"
 [ -f splash.png ] && cp splash.png "$CILJ/"
 [ -f uvod.zip ] && cp uvod.zip "$CILJ/"              # uvodni video HYMERMOBIL za aplikacijo

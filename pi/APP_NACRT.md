@@ -115,3 +115,11 @@ Popravek v `dashboard/index.html`: kazalca hitrosti in obratov sta bila v vseh t
 - Dodatek `orodja/smer_ckapp_patch.html` je vstavljen pred `</body>` v živo Smer (KV ključ `app:index`); prejšnja vsebina je v `app:index:bak-20261218`.
 - Ko se števec javi z različico, ki se začne z A (aplikacija), zaslon pokaže samo 6 tem (z »Retro (glavna)«), doda stran Hlajenje in skrije Desni pas ter Posodobitev števca. Za brskalniški števec ostane vse enako.
 - Če se Smer objavi znova iz druge mape, bo dodatek izginil – vstaviti ga je treba znova.
+
+## 18. 12. – zemljevid na strani NAVIGACIJA (A1.2)
+- Nov modul `zemljevid.py`: vektorske ploščice OpenFreeMap (stopnja 14, isti vir kot brskalniška različica), branje MVT v čistem Pythonu,
+  risanje s Pillow v pogledu poševno naprej (ceste kot trakovi, stavbe s stenami do 330 m, voda, zelenje, megla v daljavi).
+- Ploščice se prenašajo v ozadju in ostanejo v `zemljevid_cache` (stisnjene, največ 4000); ob poti se 25 km vnaprej prenesejo na kartico.
+- Lega za prikaz teče med dvema legama GPS-a naprej s hitrostjo vozila (na poti po poti), smer se obrača mehko, med stanjem miruje.
+- Brez povezave: isti pogled samo s potjo, napis »ni zemljevida (ni povezave)«. Izklop: `"zemljevid": false` v nastavitve.json.
+- Ni še: imena ulic in krajev na zemljevidu, dnevne barve. Hitrost risanja na Pi-ju še ni izmerjena (dnevnik jo izpiše vsakih 30 s).
