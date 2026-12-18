@@ -365,6 +365,9 @@ s = A.Stanje(A.AppNast(tempfile.mkdtemp())); s.kamera.nit = False; vir = LazniVi
 miza = {"speed": 0.0, "rpm": .8, "engine": True, "reverse": False, "left": False, "right": False}
 tek(1, miza)
 preveri("Kamera: brez sprožilca ostane števec in kamera ne bere", d["stran"] is None and vir.i == 0)
+tek(.5, dict(miza, left=True, right=True))
+preveri("Kamera: vse štiri utripalke (ali neznana stran smernika) ne odprejo kamere", d["stran"] is None and s.stran != "cam")
+tek(.3, miza)
 tek(.3, dict(miza, reverse=True, rearDistance=35.0)); s.kamera.korak(t); tek(.1, dict(miza, reverse=True, rearDistance=35.0))
 c = d["stran"]["cam"]
 preveri("Kamera: vzvratna prestava sama odpre kamero zadaj", s.stran == "cam" and c["zadaj"] and c["prestava"] == "R" and c["razdalja"] == "35 cm" and c["blizu"] and c["napaka"] == "" and d["stran"]["_slika"] is not None, c)

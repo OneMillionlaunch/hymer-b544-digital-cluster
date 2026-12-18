@@ -1971,7 +1971,9 @@ class Stanje:
     def _kamera(self, t):
         S, sv = self.S, self.svez
         vzvratna = S.get("reverse") is True and sv("reverse", t)
-        stran = "LEVO" if sv("left", t) and S.get("left") is True else "DESNO" if sv("right", t) and S.get("right") is True else ""
+        levo, desno = sv("left", t) and S.get("left") is True, sv("right", t) and S.get("right") is True
+        # oba hkrati = vse štiri utripalke ali vozilo z eno samo lučko za smernike (stran ni znana): kamere ne odpiramo
+        stran = "" if levo and desno else "LEVO" if levo else "DESNO" if desno else ""
         sprozi = vzvratna or bool(stran and sv("speed", t) and S["speed"] < 10)
         if not self.nast["auto"] and self.kam_samodejno:
             self.kam_samodejno, self.stran = False, self.kam_prej
