@@ -386,8 +386,9 @@ tek(.3, dict(miza, reverse=True, rearDistance=35.0)); s.kamera.korak(t); tek(.1,
 c = d["stran"]["cam"]
 preveri("Kamera: vzvratna prestava sama odpre kamero zadaj", s.stran == "cam" and c["zadaj"] and c["prestava"] == "R" and c["razdalja"] == "35 cm" and c["blizu"] and c["napaka"] == "" and d["stran"]["_slika"] is not None, c)
 r = A.Risar(1920, 720, {}); k = r.kosi(d)
-px = k[0][2].getpixel((r.w // 3, r.h // 4))
+px = k[0][2].getpixel((int(r.w * .47), int(r.h * .3)))       # izbrana kamera je v srednji kartici
 preveri("Kamera: sličica se nariše na stran", len(k) == 1 and px[1] > 60 and px[0] < 30, px)
+preveri("Kamera: razporeditev kot v brskalniku – tri kartice z razdaljo na risbi ptičje perspektive", c["raz_cm"] == 35 and c["bes"]["ptica"].startswith("360°") and c["bes"]["manever"] == "Manevriranje")
 preveri("Kamera: ista sličica se ne riše znova", r.kosi(d) == [])
 s.kamera.korak(t); tek(.1, dict(miza, reverse=True, rearDistance=35.0))
 preveri("Kamera: nova sličica se nariše", len(r.kosi(d)) == 1)

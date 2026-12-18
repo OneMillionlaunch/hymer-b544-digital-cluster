@@ -123,3 +123,14 @@ Popravek v `dashboard/index.html`: kazalca hitrosti in obratov sta bila v vseh t
 - Lega za prikaz teče med dvema legama GPS-a naprej s hitrostjo vozila (na poti po poti), smer se obrača mehko, med stanjem miruje.
 - Brez povezave: isti pogled samo s potjo, napis »ni zemljevida (ni povezave)«. Izklop: `"zemljevid": false` v nastavitve.json.
 - Ni še: imena ulic in krajev na zemljevidu, dnevne barve. Hitrost risanja na Pi-ju še ni izmerjena (dnevnik jo izpiše vsakih 30 s).
+
+## 18. 12. zvečer – navigacija, kamp in kamera kot v brskalniku (A1.3)
+- NAVIGACIJA (retro podoba): merilnika hitrosti in obratov se pomanjšata v spodnja kota (merilo 0,52, s kilometri), zemljevid je v okvirju
+  `navFrame` na sredini, desni del (temperatura, gorivo, lučke) ostane. Napisi: naslednji zavoj zgoraj, omejitev levo zgoraj, prihod spodaj.
+  Ostale teme (RisarTema) imajo za zdaj še staro stran navigacije.
+- KAMP: tri kartice kot v brskalniku – libela z risbo avtodoma in dvigom po kolesih, bivalni akumulator z vodo in plinom, temperature in servis.
+  Ikone in risba so izrisane iz SVG v index.html in vdelane v stevec_app.py (KAMP_PNG), da pridejo tudi s samodejno posodobitvijo.
+  »Kampi v bližini« so izpuščeni, ker so bili v brskalniku demo podatki. Risba avtodoma je brez napisa znamke.
+- KAMERA: tri kartice – ptičja perspektiva (risba z razdaljo zadnjega tipala, ne video), izbrana kamera (slika z zajemnika, vodila pri vzvratni), manevriranje.
+- Kamera se ne odpre več, ko utripata obe strani hkrati (vse štiri utripalke ali vozilo z eno lučko za smernike).
+- Preverjeno samo s preizkusi in slikami na računalniku; na Pi-ju in v vozilu še ne.

@@ -51,7 +51,7 @@ NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oil
 OBJR = {"vib": {"hz": (0, 300), "q": (0, 1), "a": (0, 4)}, "gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
         "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
                  "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
-APPV = "A1.2"
+APPV = "A1.3"
 REZERVOAR = 70.0         # litri, če prostornina ni vpisana v daljincu (Ducato 280/290: 70 l)
 SERV = [("olje", "Olje in filter", 10000), ("zrak", "Zračni filter", 20000), ("gorivo", "Filter goriva", 20000), ("jermen", "Zobati jermen", 60000)]
 MEJE = {"headMax": 115, "egtMax": 650, "oilIdle": .5, "oilHi": 1.2, "voltMin": 13.2, "riseMax": .4}   # kot LIMDEF v index.html
@@ -94,6 +94,9 @@ EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PO
       "NE ODGOVARJA": "NOT RESPONDING", "Krmilnik hlajenja ni priklopljen": "Cooling controller not connected",
       "Originalni termostikali ostaneta priklopljeni.": "The original thermoswitches stay connected.",
       "Bivalna baterija": "Leisure battery", "Napolnjenost": "Charge", "Napetost": "Voltage", "Tok": "Current",
+      "360° · ptičja perspektiva": "360° · bird's-eye view", "Izbrana kamera": "Selected camera", "Manevriranje": "Manoeuvring",
+      "360° sestavljeno sliko priključi prek AVM video izhoda": "Connect the stitched 360° image via the AVM video output",
+      "risba – razdalja s tipala zadaj": "drawing – distance from the rear sensor",
       "Libela – ravnanje vozila": "Level – levelling the van", "Bivalni akumulator": "Leisure battery", "Temperature": "Temperatures",
       "Plin (LPG)": "Gas (LPG)", "Nevarnost zmrzali": "Frost risk", "Menjava olja čez": "Oil change in", "Menjava olja": "Oil change",
       "levo–desno": "left–right", "spredaj–zadaj": "front–rear", "Vozilo je ravno": "The van is level", "Podloži označena kolesa": "Raise the marked wheels",
@@ -1521,82 +1524,170 @@ class Risar:
             yy -= vis(f_n) + 2
         return im
 
-    def kam_slika(self, p, alarm="", opomba=""):
-        """Stran KAMERA: levo slika z zajemnika (z vodili pri vzvratni), desno hitrost, prestava, razdalja do ovire."""
+    def _kartice(self, alarm, razmerja=(400, 400, 318)):
+        """Ozadje strani s karticami kot v brskalniku. Vrne (slika, risalo, enota, [funkcija kartica(i, naslov) -> notranje polje], pisava)."""
         sv = self.svetlost
         B = lambda r, g, b: (int(r * sv), int(g * sv), int(b * sv))
         w, h = self.w, self.h
-        im = Image.new("RGB", (w, h), B(6, 8, 10))
+        okv = B(255, 138, 30)
+        im = Image.new("RGB", (w, h), B(5, 7, 10))
         d = ImageDraw.Draw(im)
-        if not hasattr(self, "_fk"):
-            e = max(11.0, h / 20.0)
-            self._fk = (pisava(e * 3.0), pisava(e * 1.5), pisava(e), pisava(e * .8))
-        f_v, f_s, f_n, f_m = self._fk
-        vis = lambda f: f.getbbox("Ág")[3]
-        rob = max(8, int(w * .012))
-        y0 = rob
+        y0 = max(4, int(h * .025))
         if alarm:
-            t = self._napis(alarm, f_n, "#ffffff")
-            av = t.size[1] + rob
+            t = self._napis(alarm, pisava(max(12, h / 20)), "#ffffff")
+            av = t.size[1] + y0
             d.rectangle((0, 0, w, av), fill=B(168, 28, 20))
             im.paste(t, (max(4, (w - t.size[0]) // 2), (av - t.size[1]) // 2), t)
-            y0 = av + rob // 2
+            y0 = av + y0 // 2
+        dno = h - max(4, int(h * .025))
+        u = (dno - y0) / 372.0
+        rob = max(4, int(8 * u))
+        vsota = float(sum(razmerja))
+        x, polja = rob, []
+        for i, r_ in enumerate(razmerja):
+            ww = int((w - 2 * rob - (len(razmerja) - 1) * rob) * r_ / vsota)
+            polja.append((x, y0, x + ww if i < len(razmerja) - 1 else w - rob, dno))
+            x += ww + rob
+        if not hasattr(self, "_fkamp"):
+            self._fkamp = {}
+        def F(vel, krepka=False):
+            kl = (round(vel * u), krepka)
+            if kl not in self._fkamp:
+                self._fkamp[kl] = pisava_s(max(8, vel * u), True) if krepka else pisava(max(8, vel * u))
+            return self._fkamp[kl]
+        def kartica(i, naslov):
+            x1, y1, x2, y2 = polja[i]
+            gr = Image.new("RGB", (1, y2 - y1))
+            for j in range(y2 - y1):
+                t_ = j / max(1, y2 - y1 - 1)
+                gr.putpixel((0, j), B(int(16 - 11 * t_), int(21 - 14 * t_), int(27 - 17 * t_)))
+            gr = gr.resize((x2 - x1, y2 - y1))
+            m = Image.new("L", gr.size, 0)
+            ImageDraw.Draw(m).rounded_rectangle((0, 0, gr.size[0] - 1, gr.size[1] - 1), radius=int(8 * u), fill=255)
+            im.paste(gr, (x1, y1), m)
+            d.rounded_rectangle((x1, y1, x2, y2), radius=int(8 * u), outline=okv, width=max(1, int(1.5 * u)))
+            f = F(19, True)
+            d.text((x1 + int(18 * u), y1 + int(12 * u)), naslov.upper(), font=f, fill=okv)
+            yy = y1 + int(12 * u) + f.getbbox("Ág")[3] + int(5 * u)
+            d.line((x1 + int(18 * u), yy, x2 - int(18 * u), yy), fill=okv, width=max(1, int(1.5 * u)))
+            return x1 + int(18 * u), yy + int(8 * u), x2 - int(18 * u), y2 - int(12 * u)
+        return im, d, u, kartica, F
+
+    def kam_slika(self, p, alarm="", opomba=""):
+        """Stran KAMERA kot v brskalniku: ptičja perspektiva (risba z razdaljo zadaj), izbrana kamera (slika z zajemnika, pri vzvratni z vodili),
+        manevriranje (hitrost, prestava, razdalja do ovire, stanje videa)."""
+        sv = self.svetlost
+        B = lambda r, g, b: (int(r * sv), int(g * sv), int(b * sv))
+        im, d, u, kartica, F = self._kartice(alarm)
         c, bes = p["cam"], p["cam"]["bes"]
-        dw = int(w * .24)
-        vx1, vy1, vx2, vy2 = rob, y0, w - dw - rob, h - rob
-        d.rectangle((vx1, vy1, vx2, vy2), fill=B(0, 0, 0), outline=B(70, 92, 104))
-        sl = p.get("_slika")
+        label, okv, siva = B(234, 247, 255), B(255, 138, 30), B(150, 160, 166)
+        vis = lambda f: f.getbbox("Ág")[3]
+        # ---------- 1. ptičja perspektiva ----------
+        x1, y1, x2, y2 = kartica(0, bes["ptica"])
+        fm_ = F(13)
+        g = min((x2 - x1) / 370.0, (y2 - y1 - vis(fm_) - 6 * u) / 300.0)
+        ss = 2
+        G = g * ss
+        sl = Image.new("RGB", (int(370 * G), int(300 * G)), B(0x34, 0x3b, 0x3d))
+        ds = ImageDraw.Draw(sl)
+        crt = B(0x7c, 0x82, 0x80)
+        for xa, ya, xb, yb in ((0, 40, 370, 40), (0, 260, 370, 260), (65, 0, 65, 300), (305, 0, 305, 300)):     # črtkane črte parkirnega polja
+            dol = math.hypot(xb - xa, yb - ya)
+            q = 0.0
+            while q < dol:
+                e = min(dol, q + 12)
+                ds.line(((xa + (xb - xa) * q / dol) * G, (ya + (yb - ya) * q / dol) * G, (xa + (xb - xa) * e / dol) * G, (ya + (yb - ya) * e / dol) * G), fill=crt, width=max(1, int(2 * G)))
+                q += 21
+        lok = lambda xa, ya, xk, yk, xb, yb, barva, deb: ds.line([((1 - t_) ** 2 * xa + 2 * (1 - t_) * t_ * xk + t_ * t_ * xb) * G for t_ in [i / 16 for i in range(17)] for _ in (0,)][0:0] or
+                                                                 [(((1 - i / 16) ** 2 * xa + 2 * (1 - i / 16) * (i / 16) * xk + (i / 16) ** 2 * xb) * G,
+                                                                   ((1 - i / 16) ** 2 * ya + 2 * (1 - i / 16) * (i / 16) * yk + (i / 16) ** 2 * yb) * G) for i in range(17)],
+                                                                 fill=barva, width=max(2, int(deb * G)), joint="curve")
+        lok(138, 48, 185, 10, 232, 48, B(0xff, 0xad, 0x45), 4)
+        lok(138, 250, 185, 287, 232, 250, B(0xff, 0xad, 0x45), 4)
+        kam = kamp_slika_vir("_kamper").convert("RGBA").resize((int(140 * G), int(240 * G)), Image.LANCZOS)
+        if sv != 1.0:
+            al = kam.getchannel("A")
+            kam = ImageEnhance.Brightness(kam.convert("RGB")).enhance(sv).convert("RGBA")
+            kam.putalpha(al)
+        sl.paste(kam, (int(115 * G), int(32 * G)), kam)
+        raz = c.get("raz_cm")
+        bz = B(0x9a, 0xa0, 0xa0) if raz is None else B(0xef, 0x50, 0x48) if raz < 50 else B(0xff, 0xd4, 0x3b) if raz < 100 else B(0x3d, 0xdc, 0x5a)
+        lok(125, 258, 185, 295, 245, 258, bz, 5)
+        fr = pisava(15 * G)
+        ds.text((185 * G - ds.textlength(c["razdalja"], font=fr) / 2, 292 * G - fr.getbbox("0")[3]), c["razdalja"], font=fr, fill=B(255, 255, 255),
+                stroke_width=max(1, int(G)), stroke_fill=B(0x34, 0x3b, 0x3d))
+        sl = sl.resize((int(370 * g), int(300 * g)), Image.LANCZOS)
+        m = Image.new("L", sl.size, 0)
+        ImageDraw.Draw(m).rounded_rectangle((0, 0, sl.size[0] - 1, sl.size[1] - 1), radius=int(6 * u), fill=255)
+        im.paste(sl, (int((x1 + x2) / 2 - sl.size[0] / 2), y1), m)
+        d.text((x1, y1 + sl.size[1] + int(4 * u)), bes["risba"], font=fm_, fill=siva)
+        # ---------- 2. izbrana kamera ----------
+        x1, y1, x2, y2 = kartica(1, bes["izbrana"])
+        fn_ = F(17)
+        vy2 = y2 - vis(fn_) - int(8 * u)
+        vx1, vy1, vx2 = x1, y1, x2
+        d.rounded_rectangle((vx1, vy1, vx2, vy2), radius=int(6 * u), fill=B(0, 0, 0), outline=B(70, 92, 104))
+        slk = p.get("_slika")
         bx1, by1, bx2, by2 = vx1, vy1, vx2, vy2
-        if sl is not None:
+        if slk is not None:
             try:
                 import cv2
-                sh, sw = sl.shape[:2]
-                k = min((vx2 - vx1) / sw, (vy2 - vy1) / sh)
+                sh, sw = slk.shape[:2]
+                k = min((vx2 - vx1 - 2) / sw, (vy2 - vy1 - 2) / sh)
                 nw, nh = max(2, int(sw * k)), max(2, int(sh * k))
-                m = cv2.resize(sl, (nw, nh), interpolation=cv2.INTER_LINEAR)
-                m = cv2.cvtColor(m, cv2.COLOR_BGR2RGB)
+                mm = cv2.cvtColor(cv2.resize(slk, (nw, nh), interpolation=cv2.INTER_LINEAR), cv2.COLOR_BGR2RGB)
                 if sv < .99:
-                    m = cv2.convertScaleAbs(m, alpha=sv, beta=0)
+                    mm = cv2.convertScaleAbs(mm, alpha=sv, beta=0)
                 bx1, by1 = vx1 + (vx2 - vx1 - nw) // 2, vy1 + (vy2 - vy1 - nh) // 2
                 bx2, by2 = bx1 + nw, by1 + nh
-                im.paste(Image.frombuffer("RGB", (nw, nh), m.tobytes(), "raw", "RGB", 0, 1), (bx1, by1))
+                im.paste(Image.frombuffer("RGB", (nw, nh), mm.tobytes(), "raw", "RGB", 0, 1), (bx1, by1))
             except Exception:
-                sl = None
-        if sl is not None and c["zadaj"] and not c["napaka"]:
+                slk = None
+        if slk is not None and c["zadaj"] and not c["napaka"]:        # vodila kot v brskalniku (viewBox 370 × 250)
             sw_, sh_ = bx2 - bx1, by2 - by1
-            P = lambda fx, fy: (bx1 + sw_ * fx, by1 + sh_ * fy)
-            g = max(3, int(h * .008))
-            d.line((P(.39, .40), P(.15, .94)), fill=(87, 217, 130), width=g)
-            d.line((P(.61, .40), P(.85, .94)), fill=(87, 217, 130), width=g)
-            d.line((P(.31, .58), P(.69, .58)), fill=(247, 198, 60), width=g)
-            d.line((P(.21, .82), P(.79, .82)), fill=(237, 72, 72), width=g)
+            P = lambda fx, fy: (bx1 + sw_ * fx / 370.0, by1 + sh_ * fy / 250.0)
+            deb = max(3, int(4 * u))
+            d.line((P(145, 100), P(55, 235)), fill=(0x57, 0xd9, 0x82), width=deb)
+            d.line((P(225, 100), P(315, 235)), fill=(0x57, 0xd9, 0x82), width=deb)
+            d.line((P(115, 145), P(255, 145)), fill=(0xf7, 0xc6, 0x3c), width=deb)
+            d.line((P(77, 204), P(293, 204)), fill=(0xed, 0x48, 0x48), width=deb)
+        cxv, cyv = (vx1 + vx2) // 2, (vy1 + vy2) // 2
         if c["napaka"]:
-            sir = d.textlength(c["napaka"], font=f_s)
-            cx, cy = (vx1 + vx2) // 2, (vy1 + vy2) // 2
-            d.rounded_rectangle((cx - sir / 2 - rob, cy - vis(f_s), cx + sir / 2 + rob, cy + vis(f_s)), radius=rob // 2, fill=B(120, 20, 16))
-            d.text((cx - sir / 2, cy - vis(f_s) / 2 - 2), c["napaka"], font=f_s, fill=B(255, 255, 255))
-        d.text((vx1 + rob, vy1 + rob // 2), bes["naslov"] + " · " + c["pogled"], font=f_n, fill=B(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
-        x1, x2 = w - dw, w - rob
-        d.rounded_rectangle((x1, y0, x2, h - rob), radius=rob, fill=B(16, 21, 26), outline=B(70, 92, 104))
-        px, y = x1 + rob, y0 + rob // 2
-        d.text((px, y), c["hitrost"], font=f_s, fill=B(255, 255, 255))
-        y += vis(f_s) + rob
-        d.text((px, y), bes["ovira"], font=f_m, fill=B(165, 176, 184))
-        y += vis(f_m)
-        d.text((px, y), c["razdalja"], font=f_v, fill=B(255, 90, 74) if c["blizu"] else B(255, 255, 255))
-        y += vis(f_v) + rob
-        for oz, vr in ((bes["prestava"], c["prestava"]), (bes["video"], c["video"])):
-            d.text((px, y), oz, font=f_m, fill=B(165, 176, 184))
-            y += vis(f_m)
-            for vrs in self._prelomi(d, vr, f_n, x2 - x1 - 2 * rob)[:3]:
-                d.text((px, y), vrs, font=f_n, fill=B(255, 255, 255))
-                y += vis(f_n) + 2
-            y += rob // 2
-        yy = h - 2 * rob
-        for vrs in self._prelomi(d, opomba or c["pomoc"], f_m, x2 - x1 - 2 * rob)[::-1]:
-            yy -= vis(f_m) + 2
-            if yy > y:
-                d.text((px, yy), vrs, font=f_m, fill=B(255, 214, 120) if opomba else B(120, 130, 136))
+            fs_ = F(19, True)
+            vrs = self._prelomi(d, c["napaka"], fs_, vx2 - vx1 - int(30 * u))[:3]
+            vv = len(vrs) * (vis(fs_) + 2) + int(12 * u)
+            sirn = max(d.textlength(v_, font=fs_) for v_ in vrs) + int(24 * u)
+            d.rounded_rectangle((cxv - sirn / 2, cyv - vv / 2, cxv + sirn / 2, cyv + vv / 2), radius=int(6 * u), fill=B(120, 20, 16))
+            yy = cyv - vv / 2 + int(6 * u)
+            for v_ in vrs:
+                d.text((cxv - d.textlength(v_, font=fs_) / 2, yy), v_, font=fs_, fill=B(255, 255, 255))
+                yy += vis(fs_) + 2
+        nap = c["pogled"] + (" · " + c["video"] if not c["napaka"] else "")
+        d.text((cxv - d.textlength(nap, font=fn_) / 2, vy2 + int(5 * u)), nap, font=fn_, fill=label)
+        # ---------- 3. manevriranje ----------
+        x1, y1, x2, y2 = kartica(2, bes["manever"])
+        fb = F(58, True)
+        d.text((x1, y1 - fb.getbbox(c["hitrost"])[1] + int(2 * u)), c["hitrost"], font=fb, fill=label)
+        y = y1 + (fb.getbbox("0")[3] - fb.getbbox("0")[1]) + int(16 * u)
+        fv = F(17, True)
+        for oz, vr, slabo in ((bes["prestava"], c["prestava"], False), (bes["ovira"], c["razdalja"], c["blizu"])):
+            d.text((x1, y), oz, font=fn_, fill=label)
+            d.text((x2 - d.textlength(vr, font=fv), y), vr, font=fv, fill=B(255, 59, 42) if slabo else label)
+            y += vis(fn_) + int(7 * u)
+        d.text((x1, y), bes["video"], font=fn_, fill=label)
+        y += vis(fn_) + int(2 * u)
+        for v_ in self._prelomi(d, c["video"], fn_, x2 - x1)[:3]:
+            d.text((x1, y), v_, font=fn_, fill=siva if not c["napaka"] else B(255, 120, 100))
+            y += vis(fn_) + 2
+        yy = y2
+        for v_ in self._prelomi(d, opomba or c["pomoc"], fm_, x2 - x1)[::-1]:
+            yy -= vis(fm_) + 2
+            if yy > y + int(6 * u):
+                d.text((x1, yy), v_, font=fm_, fill=B(255, 214, 120) if opomba else siva)
+        for v_ in self._prelomi(d, bes["avm"], fm_, x2 - x1)[::-1]:
+            yy -= vis(fm_) + 2
+            if yy > y + int(6 * u):
+                d.text((x1, yy), v_, font=fm_, fill=siva)
         return im
 
     def _ikona(self, ime, vel, barva):
@@ -1637,13 +1728,13 @@ class Risar:
             ww = int((sir - 2 * rob) * r_ / 1118.0)
             polja.append((x, y0, x + ww if i < 2 else w - rob, h - max(4, int(h * .025))))
             x += ww + rob
-        if not hasattr(self, "_fk"):
-            self._fk = {}
+        if not hasattr(self, "_fkamp"):
+            self._fkamp = {}
         def F(vel, krepka=False):
             kl = (round(vel * u), krepka)
-            if kl not in self._fk:
-                self._fk[kl] = pisava_s(max(8, vel * u), True) if krepka else pisava(max(8, vel * u))
-            return self._fk[kl]
+            if kl not in self._fkamp:
+                self._fkamp[kl] = pisava_s(max(8, vel * u), True) if krepka else pisava(max(8, vel * u))
+            return self._fkamp[kl]
         vis = lambda f: f.getbbox("Ág")[3]
         pad_x, pad_y = int(18 * u), int(12 * u)
         def kartica(b, naslov):
@@ -2422,7 +2513,10 @@ class Stanje:
                         "razdalja": raz, "blizu": self.svez("rearDistance", t) and S.get("rearDistance", 999) < 50,
                         "video": (T(nap) if nap else "USB · " + T("slika sveža")),
                         "pomoc": T("USB zajemnik ni priklopljen ali manjka python3-opencv") if nap == "NI VIDEA" else T("Vodila so približna – niso umerjena na kamero."),
-                        "bes": {"naslov": T("KAMERA"), "ovira": T("Zadnja ovira"), "prestava": T("Prestava"), "video": T("Video")}},
+                        "raz_cm": round(S["rearDistance"]) if self.svez("rearDistance", t) and "rearDistance" in S else None,
+                        "bes": {"naslov": T("KAMERA"), "ovira": T("Zadnja ovira"), "prestava": T("Prestava"), "video": T("Video"),
+                                "ptica": T("360° · ptičja perspektiva"), "izbrana": T("Izbrana kamera"), "manever": T("Manevriranje"),
+                                "avm": T("360° sestavljeno sliko priključi prek AVM video izhoda"), "risba": T("risba – razdalja s tipala zadaj")}},
                 "_slika": slika}
 
 
