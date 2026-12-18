@@ -109,7 +109,7 @@ char rx[96]; uint8_t rxN = 0;
 #define VN 256                    // vzorcev na okno (0,51 s pri 500 Hz); novo okno vsakih 0,26 s
 const float VIB_FS = 500.0f;
 static float vbuf[3][VN], vRe[VN], vIm[VN], vHann[VN];
-uint16_t vN = 0; uint32_t nextVib = 0, vibGood = 0; bool wSeen = false;
+uint16_t vN = 0; uint32_t nextVib = 0, vibGood = 0, vibLast = 0, vibRetry = 0; bool wSeen = false;
 float vibHz = 0, vibQ = 0, vibA = 0, rpmV = 0;
 
 void IRAM_ATTR onW() { wPulses++; }
@@ -264,6 +264,7 @@ bool vibInit() {
 }
 
 void vibAnalyze(uint32_t now) {
+  vibLast = now;
   static float P[VN / 2];
   for (int k = 0; k < VN / 2; k++) P[k] = 0;
   for (int ax = 0; ax < 3; ax++) {
@@ -386,6 +387,11 @@ void loop() {
 
   // --- tresljaji: vsakih 20 ms poberi nabrane vzorce iz tipala ---
   if (mpuOk && VIB_RPM && (int32_t)(now - nextVib) >= 0) { nextVib = now + 20; vibPoll(now); }
+  // tipalo je obmolknilo (padec napetosti ob zagonu motorja ga ponastavi, FIFO se izklopi): stare ocene ne kažemo, tipalo zbudimo znova
+  if (mpuOk && VIB_RPM && now - vibLast > 1500) {
+    rpmV = 0; vibHz = 0; vibQ = 0; vibA = 0;
+    if (now - vibRetry > 2000) { vibRetry = now; vibInit(); }
+  }
 
   if ((int32_t)(now - nextTx) < 0) return;
   nextTx = now + PERIOD_MS;
