@@ -2471,8 +2471,11 @@ def tek_zaslon():
     if not os.environ.get("WAYLAND_DISPLAY") and not os.environ.get("DISPLAY"):
         os.environ.setdefault("SDL_VIDEODRIVER", "kmsdrm")      # brez namizja: naravnost na zaslon
     os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+    log("Python in knjižnice naloženi")
     import pygame
+    log("pygame naložen")
     pygame.display.init()
+    log("Grafični izhod odprt")
     info = pygame.display.Info()
     zaslon = pygame.display.set_mode((info.current_w, info.current_h), pygame.FULLSCREEN | pygame.NOFRAME)
     pygame.mouse.set_visible(False)

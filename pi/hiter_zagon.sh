@@ -47,9 +47,11 @@ echo "== 1/5 Zagonska skripta z varovalko =="
 cat > "$CILJ/zagon_hitro.sh" <<EOF
 #!/bin/bash
 # Teče kot sistemska storitev (hymer-stevec). Aplikacijo riše naravnost na zaslon (KMS), brez namizja.
+echo "[zagon] skripta teče \$(cut -d' ' -f1 /proc/uptime) s po zagonu jedra" >> $CILJ/stevec_app.log
 for i in \$(seq 200); do ls -d /sys/class/drm/card*-HDMI-A-* >/dev/null 2>&1 && break; sleep .05; done    # počakaj na grafični izhod HDMI (največ 10 s)
 n=0
 while [ -f $CILJ/nacin_app ] && [ \$n -lt 3 ]; do
+  echo "[zagon] zaslon HDMI viden \$(cut -d' ' -f1 /proc/uptime) s" >> $CILJ/stevec_app.log
   /usr/bin/plymouth quit --retain-splash 2>/dev/null
   echo "[zagon] \$(cut -d' ' -f1 /proc/uptime) s po zagonu jedra" >> $CILJ/stevec_app.log
   if runuser -u $UPORABNIK -- env HOME=$HOME SDL_VIDEODRIVER=kmsdrm /usr/bin/python3 $CILJ/stevec_app.py >> $CILJ/stevec_app.log 2>&1; then n=0; else n=\$((n+1)); fi
