@@ -2401,11 +2401,13 @@ class Stanje:
                 opomba = tr(J, "NI SIGNALA GPS – HITROST JE OCENA")
             elif S.get("odoUnset") is True and self.svez("odoUnset", t) and S["speed"] < 2:
                 opomba = tr(J, "KILOMETRI NISO VNESENI – vpiši jih v daljincu")
-            vrh = self.delni
-            if not vrh and self.koda_smer and S["speed"] < 2:
-                vrh = tr(J, "KODA ZA SMER") + "  " + self.koda_smer[:3] + " " + self.koda_smer[3:]
-            if not vrh and self.daljinec and not self.daljinec_viden and self.daljinec_t and t - self.daljinec_t < 180:
-                vrh = tr(J, "DALJINEC") + "  " + (self.daljinec["url"] + "   " if self.daljinec["url"] else "") + "PIN " + self.daljinec["pin"]
+            # zgornja vrstica: če je sporočil več (manjkajoč podatek, koda za Smer, daljinec), se menjajo na 4 s
+            vrstice = [self.delni] if self.delni else []
+            if self.koda_smer and S["speed"] < 2:
+                vrstice.append(tr(J, "KODA ZA SMER") + "  " + self.koda_smer[:3] + " " + self.koda_smer[3:])
+            if self.daljinec and not self.daljinec_viden and self.daljinec_t and t - self.daljinec_t < 180:
+                vrstice.append(tr(J, "DALJINEC") + "  " + (self.daljinec["url"] + "   " if self.daljinec["url"] else "") + "PIN " + self.daljinec["pin"])
+            vrh = vrstice[int(t / 4) % len(vrstice)] if vrstice else ""
             return {"speed": D["speed"], "rpm": D["rpm"], "fuel": D["fuel"], "temp": D["temp"], "odo": S["odo"], "trip": S["trip"],
                     "cons": S["cons"], "lamps": lamps, "info": self._info(t), "opomba": opomba, "vrh": vrh, "test": test,
                     "dnevni": tr(J, "dnevni"), "alarm": self._alarm_vrstica(t),
