@@ -149,7 +149,7 @@ z2.vnaprej(((TX, TY),))
 preveri("Brez povezave se vnaprej ne prenaša nič", not any(not k[2] for k in z2.v_vrsti))
 
 # naslov ploščic: samo s prave strani
-z3 = Z.Zemljevid(tempfile.mkdtemp(), splet=True)
+z3 = Z.Zemljevid(os.path.join(tempfile.mkdtemp(), "se_ne_obstaja", "zemljevid_cache"), splet=True)     # mape na začetku ni (tako je na Pi-ju)
 z3._beri_splet = lambda url, casovna=8: b'{"tiles":["https://zlobna.stran/{z}/{x}/{y}.pbf"]}'
 try:
     z3._naslov(1, 2); ok = False

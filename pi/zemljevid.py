@@ -328,10 +328,14 @@ class Zemljevid:
                 p = j["tiles"][0]
                 if not (isinstance(p, str) and p.startswith(DOVOLJEN) and "{z}" in p and "{x}" in p and "{y}" in p):
                     p = None
-                else:
-                    with open(dat, "w") as f:
-                        json.dump({"tiles": [p]}, f)
                     self.vir_napaka = "nepričakovan opis vira"
+                else:
+                    try:                                            # kopija na kartici je samo rezerva – če zapis ne uspe, ni napaka
+                        os.makedirs(self.mapa, exist_ok=True)
+                        with open(dat, "w") as f:
+                            json.dump({"tiles": [p]}, f)
+                    except OSError:
+                        pass
             except Exception as e:
                 p = None
                 self.vir_napaka = "%s: %s" % (type(e).__name__, str(e)[:90])
