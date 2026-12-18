@@ -331,8 +331,10 @@ class Zemljevid:
                 else:
                     with open(dat, "w") as f:
                         json.dump({"tiles": [p]}, f)
-            except Exception:
+                    self.vir_napaka = "nepričakovan opis vira"
+            except Exception as e:
                 p = None
+                self.vir_napaka = "%s: %s" % (type(e).__name__, str(e)[:90])
             if p is None and self.predloga is None:
                 try:
                     with open(dat) as f:
@@ -345,7 +347,7 @@ class Zemljevid:
                 self.predloga = p
             self.predloga_t = t if p else t - 86400 + 8             # po neuspehu (npr. Wi-Fi ob zagonu še ni povezan) nov poskus čez 8 s
         if not self.predloga:
-            raise OSError("ni naslova ploščic")
+            raise OSError("ni naslova ploščic (%s)" % getattr(self, "vir_napaka", "?"))
         return self.predloga.replace("{z}", str(Z)).replace("{x}", str(x)).replace("{y}", str(y))
 
     def _prenesi(self, x, y, pot):
@@ -391,7 +393,7 @@ class Zemljevid:
                 self.napaka.pop(k, None)
             except Exception as e:
                 self.napaka[k] = time.time() + (10 if self.splet and self.predloga else 5)
-                self.zadnja_napaka = "%s: %s" % (type(e).__name__, str(e)[:80])
+                self.zadnja_napaka = "%s: %s" % (type(e).__name__, str(e)[:140])
             finally:
                 self.v_vrsti.discard((x, y, razberi_))
 
