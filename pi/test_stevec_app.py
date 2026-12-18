@@ -480,6 +480,29 @@ if A.mapa_teme("original"):
     preveri("Tema: angleško decimalna pika in vejica za tisočice, napisi prevedeni", (b["odo_t"], b["trip_km"], b["trip"]) == ("187,432 km", "57.3 km", "trip 57.3 km") and b["zunaj"].startswith("Outside"), b)
     s.ukaz("lang", "sl", 9.2); s.korak(.1, 9.3)
     preveri("Tema: slovensko spet vejica", A.fmt(57.3) == "57,3")
+    # zaslonski pomnilnik (hiter zagon brez pygame): 32 in 16 bitov, dolžina vrstice daljša od slike, obrezovanje ob robu
+    import tempfile as _tf
+    from PIL import Image as _I
+    for bpp_, vrsta_ in ((32, 100 * 4 + 16), (16, 100 * 2 + 8)):
+        fb_pot = os.path.join(_tf.mkdtemp(), "fb")
+        open(fb_pot, "wb").write(b"\x55" * (vrsta_ * 40))
+        z_ = A.ZaslonFB(fb_pot, (100, 40, bpp_, vrsta_, 16))
+        z_.crno()
+        z_.narisi(10, 5, _I.new("RGB", (3, 2), (255, 128, 8)))
+        z_.narisi(98, 38, _I.new("RGB", (10, 10), (0, 255, 0)))        # sega čez rob: obreže se
+        z_.narisi(-5, -5, _I.new("RGB", (6, 6), (0, 0, 255)))
+        z_.narisi(0, 20, _I.new("RGB", (100, 1), (255, 255, 255)))
+        z_.zapri()
+        d_ = open(fb_pot, "rb").read()
+        pika = lambda x, y: d_[y * vrsta_ + x * bpp_ // 8:y * vrsta_ + (x + 1) * bpp_ // 8]
+        prav = {32: (bytes([8, 128, 255, 0]), bytes([0, 255, 0, 0]), bytes([255, 0, 0, 0])), 16: (bytes([0x01, 0xFC]), bytes([0xE0, 0x07]), bytes([0x1F, 0x00]))}[bpp_]
+        preveri("Zaslonski pomnilnik %d bitov: barve, lega, obrezovanje, nič izven slike" % bpp_,
+                (pika(10, 5), pika(12, 6), pika(99, 39), pika(0, 0)) == (prav[0], prav[0], prav[1], prav[2]) and pika(13, 5) == bytes(bpp_ // 8) and pika(1, 1) == bytes(bpp_ // 8)
+                and pika(50, 20)[:2] == bytes([255, 255]) and d_[5 * vrsta_ + 100 * bpp_ // 8:6 * vrsta_] == bytes(vrsta_ - 100 * bpp_ // 8) and len(d_) == vrsta_ * 40, (pika(10, 5), pika(99, 39), pika(0, 0)))
+    try:
+        A.ZaslonFB(fb_pot, (100, 40, 24, 300, 16)); preveri("Zaslonski pomnilnik: nepodprta globina se zavrne", False)
+    except OSError:
+        preveri("Zaslonski pomnilnik: nepodprta globina se zavrne", True)
     preveri("Tema: seznam tem na daljincu ima vseh šest", [x[0] for x in s.za_daljinec(1.0)["themes"]] == ["retroskin", "original", "vfd", "minimal", "center", "arcs"], s.za_daljinec(1.0)["themes"])
     preveri("Tema: nočni način in pokvarjen paket", A.naredi_risarja(800, 480, {}, .55, "original").w == 800 and type(A.naredi_risarja(800, 480, {}, 1.0, "nimam")) is A.Risar)
 

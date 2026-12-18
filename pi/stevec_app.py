@@ -2466,23 +2466,140 @@ def poslusaj(stanje, ustavi, izhod=None):
     asyncio.run(tek())
 
 
-# ---------------- zaslon (pygame) ----------------
+# ---------------- zaslon ----------------
+_L16 = None
+
+
+class ZaslonFB:
+    """Piše naravnost v zaslonski pomnilnik (/dev/fb0), brez pygame in grafičnih knjižnic – najhitrejši zagon.
+    Deluje brez namizja. Podpira 32 in 16 bitov na piko."""
+    ime = "zaslonski pomnilnik"
+
+    def __init__(self, pot="/dev/fb0", geom=None):
+        import mmap
+        self.f = open(pot, "r+b", buffering=0)
+        if geom:                                               # (širina, višina, bitov, dolžina vrstice, odmik rdeče) – za preizkus
+            self.w, self.h, self.bpp, self.vrsta, rdeca = geom
+        else:
+            import fcntl, struct
+            v = struct.unpack("8I12I", fcntl.ioctl(self.f, 0x4600, bytes(160))[:80])     # FBIOGET_VSCREENINFO
+            self.w, self.h, self.bpp, rdeca = v[0], v[1], v[6], v[8]
+            fmt = "16sL4I3HI"
+            self.vrsta = struct.unpack(fmt, fcntl.ioctl(self.f, 0x4602, bytes(96))[:struct.calcsize(fmt)])[-1]   # FBIOGET_FSCREENINFO: line_length
+        if self.bpp not in (16, 32) or self.w < 64 or self.h < 32 or self.vrsta < self.w * self.bpp // 8:
+            raise OSError("nepodprt zaslonski pomnilnik %dx%d, %d bitov" % (self.w, self.h, self.bpp))
+        self.zapis = "BGRX" if rdeca else "RGBX"
+        self.bajtov = self.bpp // 8
+        self.m = mmap.mmap(self.f.fileno(), self.vrsta * self.h)
+
+    def velikost(self):
+        return self.w, self.h
+
+    def _bajti(self, im):
+        if self.bpp == 32:
+            return im.tobytes("raw", self.zapis)
+        global _L16                                            # 16 bitov (RGB565): spodnji in zgornji bajt sestavi s tabelami
+        if _L16 is None:
+            _L16 = ([(g >> 2 & 7) << 5 for g in range(256)], [b >> 3 for b in range(256)], [r >> 3 << 3 for r in range(256)], [g >> 5 for g in range(256)])
+        r, g, b = im.split()
+        nizki = ImageChops.add(g.point(_L16[0]), b.point(_L16[1]))
+        visoki = ImageChops.add(r.point(_L16[2]), g.point(_L16[3]))
+        return Image.merge("LA", (nizki, visoki)).tobytes()
+
+    def crno(self):
+        self.m[:] = bytes(len(self.m))
+
+    def narisi(self, x, y, im):
+        x0, y0, x1, y1 = max(0, x), max(0, y), min(self.w, x + im.size[0]), min(self.h, y + im.size[1])
+        if x1 <= x0 or y1 <= y0:
+            return
+        if (x0, y0, x1, y1) != (x, y, x + im.size[0], y + im.size[1]):
+            im = im.crop((x0 - x, y0 - y, x1 - x, y1 - y))
+        d = self._bajti(im)
+        n = (x1 - x0) * self.bajtov
+        if n == self.vrsta:                                    # cela širina: en sam zapis
+            self.m[y0 * self.vrsta:y0 * self.vrsta + len(d)] = d
+            return
+        zac = y0 * self.vrsta + x0 * self.bajtov
+        m, vrsta = self.m, self.vrsta
+        for i in range(y1 - y0):
+            m[zac + i * vrsta:zac + i * vrsta + n] = d[i * n:(i + 1) * n]
+
+    def pokazi(self, okna=None):
+        pass
+
+    def konec_zahtevan(self):
+        return False
+
+    def cakaj(self, t_zac, sl=30):
+        time.sleep(max(0.0, 1.0 / sl - (time.time() - t_zac)))
+
+    def zapri(self):
+        try:
+            self.m.close(); self.f.close()
+        except (OSError, ValueError):
+            pass
+
+
+class ZaslonPygame:
+    """Okno pygame (namizje X11/Wayland ali KMS)."""
+
+    def __init__(self):
+        if not os.environ.get("WAYLAND_DISPLAY") and not os.environ.get("DISPLAY"):
+            os.environ.setdefault("SDL_VIDEODRIVER", "kmsdrm")      # brez namizja: naravnost na zaslon
+        os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+        import pygame
+        self.pg = pygame
+        pygame.display.init()
+        info = pygame.display.Info()
+        self.z = pygame.display.set_mode((info.current_w, info.current_h), pygame.FULLSCREEN | pygame.NOFRAME)
+        pygame.mouse.set_visible(False)
+        self.ime = pygame.display.get_driver()
+        self.ura = pygame.time.Clock()
+
+    def velikost(self):
+        return self.z.get_size()
+
+    def crno(self):
+        self.z.fill((0, 0, 0))
+
+    def narisi(self, x, y, im):
+        self.z.blit(self.pg.image.frombuffer(im.tobytes(), im.size, "RGB"), (x, y))
+
+    def pokazi(self, okna=None):
+        if okna is None:
+            self.pg.display.flip()
+        elif okna:
+            self.pg.display.update(okna)
+
+    def konec_zahtevan(self):
+        pg = self.pg
+        return any(e.type == pg.QUIT or (e.type == pg.KEYDOWN and e.key in (pg.K_ESCAPE, pg.K_q)) for e in pg.event.get())
+
+    def cakaj(self, t_zac, sl=30):
+        self.ura.tick(sl)
+
+    def zapri(self):
+        self.pg.quit()
+
+
+def odpri_zaslon():
+    """Brez namizja najprej zaslonski pomnilnik (hiter zagon), sicer pygame."""
+    brez_namizja = not os.environ.get("WAYLAND_DISPLAY") and not os.environ.get("DISPLAY")
+    if os.environ.get("HYMER_ZASLON") == "fb" or (brez_namizja and os.environ.get("HYMER_ZASLON") != "pygame" and os.path.exists("/dev/fb0")):
+        try:
+            return ZaslonFB()
+        except Exception as e:
+            log("Zaslonski pomnilnik ni na voljo, uporabljam pygame:", e)
+    return ZaslonPygame()
+
+
 def tek_zaslon():
-    if not os.environ.get("WAYLAND_DISPLAY") and not os.environ.get("DISPLAY"):
-        os.environ.setdefault("SDL_VIDEODRIVER", "kmsdrm")      # brez namizja: naravnost na zaslon
-    os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
-    log("Python in knjižnice naloženi")
-    import pygame
-    log("pygame naložen")
-    pygame.display.init()
-    log("Grafični izhod odprt")
-    info = pygame.display.Info()
-    zaslon = pygame.display.set_mode((info.current_w, info.current_h), pygame.FULLSCREEN | pygame.NOFRAME)
-    pygame.mouse.set_visible(False)
-    zw, zh = zaslon.get_size()
-    log("Zaslon %d×%d, gonilnik %s" % (zw, zh, pygame.display.get_driver()))
-    zaslon.fill((0, 0, 0))
-    pygame.display.flip()
+    zaslon = odpri_zaslon()
+    zw, zh = zaslon.velikost()
+    log("Zaslon %d×%d, gonilnik %s" % (zw, zh, zaslon.ime))
+    zaslon.crno()
+    zaslon.pokazi()
     try:                                                       # radio, ki je ostal od prejšnjega zagona
         subprocess.run(["pkill", "-f", "force-media-title=hymer-radio"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
     except (OSError, subprocess.SubprocessError):
@@ -2510,23 +2627,21 @@ def tek_zaslon():
         u = Image.open(os.path.join(HERE, "splash.png")).convert("RGB")
         k = min(zw / u.size[0], zh / u.size[1], 1.0)
         u = u.resize((max(1, int(u.size[0] * k)), max(1, int(u.size[1] * k))))
-        zaslon.blit(pygame.image.frombuffer(u.tobytes(), u.size, "RGB"), ((zw - u.size[0]) // 2, (zh - u.size[1]) // 2))
-        pygame.display.flip()
+        zaslon.narisi((zw - u.size[0]) // 2, (zh - u.size[1]) // 2, u)
+        zaslon.pokazi()
         log("Napis HYMERMOBIL na zaslonu")
     except Exception as e:
         log("Uvodne slike ni:", e)
     svetlost = lambda: .55 if nast["night"] else 1.0
     risar = naredi_risarja(zw, zh, n, svetlost(), stanje.nast["tema"], stanje.nast["lang"])
     log("Podoba pripravljena (%d×%d na %d,%d)" % (risar.w, risar.h, risar.x0, risar.y0))
-    ura = pygame.time.Clock()
     zadnji = time.time()
     prva = True
     stevec, t_izris, t_porocilo, t_stanje = 0, 0.0, time.time(), 0.0
     try:
         while True:
-            for e in pygame.event.get():
-                if e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and e.key in (pygame.K_ESCAPE, pygame.K_q)):
-                    return
+            if zaslon.konec_zahtevan():
+                return
             zdaj = time.time()
             if stanje.ukazi:                                       # ukazi z daljinca
                 with stanje.z:
@@ -2553,28 +2668,28 @@ def tek_zaslon():
             t0 = time.time()
             kosi = risar.kosi(st)
             if prva:
-                zaslon.fill((0, 0, 0))
+                zaslon.crno()
             okna = []
             for x, y, im in kosi:
-                zaslon.blit(pygame.image.frombuffer(im.tobytes(), im.size, "RGB"), (risar.x0 + x, risar.y0 + y))
+                zaslon.narisi(risar.x0 + x, risar.y0 + y, im)
                 okna.append((risar.x0 + x, risar.y0 + y, im.size[0], im.size[1]))
             if prva:
-                pygame.display.flip()
+                zaslon.pokazi()
                 prva = False
                 log("Števec na zaslonu")
             elif okna:
-                pygame.display.update(okna)
+                zaslon.pokazi(okna)
             t_izris += time.time() - t0
             stevec += 1
             if zdaj - t_porocilo > 30:
                 log("izris %.1f ms na sliko, %.0f slik/s" % (1000 * t_izris / stevec, stevec / (zdaj - t_porocilo)))
                 stevec, t_izris, t_porocilo = 0, 0.0, zdaj
-            ura.tick(30)
+            zaslon.cakaj(zdaj)
     finally:
         ustavi.set()
         stanje.radio.ustavi()
         stanje.kamera.vklopi(False)
-        pygame.quit()
+        zaslon.zapri()
 
 
 def main(argv):

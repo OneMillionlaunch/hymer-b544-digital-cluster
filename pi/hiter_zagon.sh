@@ -34,6 +34,7 @@ if [ "$1" = "--nazaj" ]; then
   sudo systemctl set-default graphical.target
   sudo rm -f /etc/cloud/cloud-init.disabled
   sudo rm -f /etc/modules-load.d/hymer-grafika.conf
+  [ -f /boot/firmware/cmdline.txt.hymer-hitro ] && sudo cp /boot/firmware/cmdline.txt.hymer-hitro /boot/firmware/cmdline.txt
   for s in $ODVEC; do sudo systemctl enable "$s" 2>/dev/null || true; done
   sudo sed -i 's/^After=local-fs.target$/After=network.target/' "$MOST" 2>/dev/null || true
   sudo systemctl daemon-reload
@@ -51,13 +52,13 @@ cat > "$CILJ/zagon_hitro.sh" <<EOF
 #!/bin/bash
 # Teče kot sistemska storitev (hymer-stevec). Aplikacijo riše naravnost na zaslon (KMS), brez namizja.
 echo "[zagon] skripta teče \$(cut -d' ' -f1 /proc/uptime) s po zagonu jedra" >> $CILJ/stevec_app.log
-for i in \$(seq 200); do ls -d /sys/class/drm/card*-HDMI-A-* >/dev/null 2>&1 && break; sleep .05; done    # počakaj na grafični izhod HDMI (največ 10 s)
+for i in \$(seq 200); do [ -e /dev/fb0 ] && ls -d /sys/class/drm/card*-HDMI-A-* >/dev/null 2>&1 && break; sleep .05; done    # počakaj na grafični izhod HDMI (največ 10 s)
 n=0
 while [ -f $CILJ/nacin_app ] && [ \$n -lt 3 ]; do
   echo "[zagon] zaslon HDMI viden \$(cut -d' ' -f1 /proc/uptime) s" >> $CILJ/stevec_app.log
-  /usr/bin/plymouth quit --retain-splash 2>/dev/null
+  /usr/bin/plymouth quit 2>/dev/null &
   echo "[zagon] \$(cut -d' ' -f1 /proc/uptime) s po zagonu jedra" >> $CILJ/stevec_app.log
-  if runuser -u $UPORABNIK -- env HOME=$HOME SDL_VIDEODRIVER=kmsdrm /usr/bin/python3 $CILJ/stevec_app.py >> $CILJ/stevec_app.log 2>&1; then n=0; else n=\$((n+1)); fi
+  if runuser -u $UPORABNIK -- env HOME=$HOME SDL_VIDEODRIVER=kmsdrm HYMER_ZASLON=fb /usr/bin/python3 $CILJ/stevec_app.py >> $CILJ/stevec_app.log 2>&1; then n=0; else n=\$((n+1)); fi
   sleep 1
 done
 echo "[zagon] namizje (števec v brskalniku ali varovalka po \$n neuspelih zagonih)" >> $CILJ/stevec_app.log
@@ -71,9 +72,9 @@ echo "== 2/5 Storitev, ki se zažene zgodaj =="
 sudo tee "$ENOTA" >/dev/null <<EOF
 [Unit]
 Description=Hymer števec – aplikacija naravnost na zaslon
-# brez privzetih odvisnosti: ne čaka na preostali zagon sistema, samo na datotečni sistem
+# brez privzetih odvisnosti: ne čaka na preostali zagon sistema, samo na zapisljiv korenski disk
 DefaultDependencies=no
-After=local-fs.target systemd-remount-fs.service plymouth-start.service
+After=systemd-remount-fs.service
 Conflicts=getty@tty1.service shutdown.target
 Before=shutdown.target
 
@@ -97,6 +98,11 @@ sudo loginctl enable-linger "$UPORABNIK"      # uporabniške storitve (oddaljeni
 echo "== 4/5 Storitve, ki jih števec ne rabi =="
 sudo touch /etc/cloud/cloud-init.disabled
 for s in $ODVEC; do sudo systemctl disable "$s" 2>/dev/null || true; done
+
+# brez uvodne slike sistema (plymouth): napis HYMERMOBIL pokaže aplikacija sama, uvodna slika jo samo zadržuje
+CMD=/boot/firmware/cmdline.txt
+[ -f "$CMD.hymer-hitro" ] || sudo cp "$CMD" "$CMD.hymer-hitro"
+sudo sed -i 's/ splash\b//; s/ plymouth.ignore-serial-consoles\b//' "$CMD"
 
 echo "== 5/5 Zagonski program: brez čakanja na omrežno namestitev =="
 eeprom NET_INSTALL_AT_POWER_ON=0 NET_INSTALL_ENABLED=0 BOOT_UART=0
