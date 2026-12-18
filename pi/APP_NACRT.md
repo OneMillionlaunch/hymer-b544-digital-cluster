@@ -127,7 +127,8 @@ Popravek v `dashboard/index.html`: kazalca hitrosti in obratov sta bila v vseh t
 ## 18. 12. zvečer – navigacija, kamp in kamera kot v brskalniku (A1.3)
 - NAVIGACIJA (retro podoba): merilnika hitrosti in obratov se pomanjšata v spodnja kota (merilo 0,52, s kilometri), zemljevid je v okvirju
   `navFrame` na sredini, desni del (temperatura, gorivo, lučke) ostane. Napisi: naslednji zavoj zgoraj, omejitev levo zgoraj, prihod spodaj.
-  Ostale teme (RisarTema) imajo za zdaj še staro stran navigacije.
+  Teme (A1.4): zemljevid v svojem polju, merilniki ostanejo vidni – original, VFD in minimal s pomanjšanima izrezoma v spodnjih kotih,
+  osrednji merilnik z zemljevidom na levi, loki z zemljevidom na sredini za vrednostmi (RisarTema.NAV_TEME).
 - KAMP: tri kartice kot v brskalniku – libela z risbo avtodoma in dvigom po kolesih, bivalni akumulator z vodo in plinom, temperature in servis.
   Ikone in risba so izrisane iz SVG v index.html in vdelane v stevec_app.py (KAMP_PNG), da pridejo tudi s samodejno posodobitvijo.
   »Kampi v bližini« so izpuščeni, ker so bili v brskalniku demo podatki. Risba avtodoma je brez napisa znamke.
