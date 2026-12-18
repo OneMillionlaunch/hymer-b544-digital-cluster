@@ -64,11 +64,15 @@ def local_ver():
         return ""
 
 
+# Cloudflare zavrne (403) zahteve s privzeto oznako Pythona
+UA = {"User-Agent": "Mozilla/5.0 (X11; Linux aarch64) HymerStevec/1.1"}
+
+
 def update():
     if not SMER:
         return
     try:
-        with urllib.request.urlopen(SMER + "/cluster/ver", timeout=8) as r:
+        with urllib.request.urlopen(urllib.request.Request(SMER + "/cluster/ver", headers=UA), timeout=8) as r:
             remote = json.load(r).get("ver", "")
     except Exception as e:
         print("Ni povezave do strežnika:", e, flush=True)
@@ -77,7 +81,7 @@ def update():
         return
     print("Prenašam različico", remote, flush=True)
     try:
-        with urllib.request.urlopen(SMER + "/cluster/app", timeout=120) as r:
+        with urllib.request.urlopen(urllib.request.Request(SMER + "/cluster/app", headers=UA), timeout=120) as r:
             html = r.read()
         m = re.search(rb"const APPV='([0-9.]+)'", html)
         if b"<html" not in html[:3000].lower() or len(html) < 50000 or not m or m.group(1).decode() != remote:

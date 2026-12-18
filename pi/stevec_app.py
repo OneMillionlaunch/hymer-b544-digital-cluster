@@ -20,6 +20,8 @@ import base64, io, json, math, os, queue, re, shutil, subprocess, sys, threading
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 T_ZAGON = time.time()
+# Cloudflare zavrne (403) zahteve s privzeto oznako Pythona, zato se aplikacija predstavi z lastno.
+UA = {"User-Agent": "Mozilla/5.0 (X11; Linux aarch64) HymerStevec/1.1"}
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKW, SKH = 1864.0, 508.0                  # mere retro podobe (enote risbe)
 STW, STH, SKTOP, SKHH = 1240.0, 400.0, 20.0, 360.0   # polje števca v brskalniku in lega podobe v njem
@@ -469,7 +471,7 @@ class Smer:
     def http(self, pot, telo=None, cas=8):
         import urllib.request
         z = urllib.request.Request(self.naslov + pot, data=None if telo is None else json.dumps(telo).encode(),
-                                   headers={"Content-Type": "application/json"}, method="GET" if telo is None else "POST")
+                                   headers=dict(UA, **{"Content-Type": "application/json"}), method="GET" if telo is None else "POST")
         try:
             with urllib.request.urlopen(z, timeout=cas) as r:
                 return json.loads(r.read().decode("utf-8"))
@@ -500,6 +502,8 @@ class Smer:
 
     def _seznani(self, t):
         j = self.http("/cluster/pair/wait", {"code": self.koda})
+        if isinstance(j, dict) and j.get("_403"):
+            raise OSError("strežnik je zahtevo zavrnil (403)")
         if isinstance(j, dict) and isinstance(j.get("key"), str) and 10 <= len(j["key"]) <= 200:
             self.s.nast.nastavi("ckey", j["key"])
             self.s.dogodek_seznanitve(t)
@@ -650,7 +654,7 @@ class Posodobitev:
 
     def prenesi(self, pot, cas=120):
         import urllib.request
-        with urllib.request.urlopen(self.smer + pot, timeout=cas) as r:
+        with urllib.request.urlopen(urllib.request.Request(self.smer + pot, headers=UA), timeout=cas) as r:
             return r.read()
 
     @staticmethod
@@ -748,7 +752,7 @@ def poslji_obvestilo(naslov, kljuc, besedilo):
         try:
             import urllib.request
             zahteva = urllib.request.Request(naslov.rstrip("/") + "/sentry", data=json.dumps({"msg": besedilo, "k": kljuc}).encode(),
-                                             headers={"Content-Type": "application/json"}, method="POST")
+                                             headers=dict(UA, **{"Content-Type": "application/json"}), method="POST")
             urllib.request.urlopen(zahteva, timeout=8).read()
         except Exception as e:
             log("Obvestila ni bilo mogoče poslati:", e)
