@@ -154,10 +154,11 @@ class AppNast:
         except OSError as e:
             log("Nastavitev ni bilo mogoče shraniti:", e)
 
-PISAVE = {False: ["liberation/LiberationSansNarrow-Regular.ttf", "liberation2/LiberationSansNarrow-Regular.ttf",
-                  "dejavu/DejaVuSansCondensed.ttf", "liberation/LiberationSans-Regular.ttf", "dejavu/DejaVuSans.ttf"],
-          True: ["liberation/LiberationSansNarrow-Italic.ttf", "liberation2/LiberationSansNarrow-Italic.ttf",
-                 "dejavu/DejaVuSansCondensed-Oblique.ttf", "liberation/LiberationSans-Italic.ttf", "dejavu/DejaVuSans-Oblique.ttf"]}
+# krepka ozka pisava: na zaslonu v vozilu se tanka slabo vidi
+PISAVE = {False: ["liberation/LiberationSansNarrow-Bold.ttf", "liberation2/LiberationSansNarrow-Bold.ttf",
+                  "dejavu/DejaVuSansCondensed-Bold.ttf", "liberation/LiberationSans-Bold.ttf", "dejavu/DejaVuSans-Bold.ttf"],
+          True: ["liberation/LiberationSansNarrow-BoldItalic.ttf", "liberation2/LiberationSansNarrow-BoldItalic.ttf",
+                 "dejavu/DejaVuSansCondensed-BoldOblique.ttf", "liberation/LiberationSans-BoldItalic.ttf", "dejavu/DejaVuSans-BoldOblique.ttf"]}
 
 
 def log(*a):
