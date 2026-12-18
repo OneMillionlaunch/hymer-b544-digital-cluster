@@ -857,6 +857,9 @@ class Risar:
         n = n or {}
         self.svetlost = svetlost
         px, py, pw_, ph = polje(zw, zh, n)
+        if n.get("tovis") and not n.get("app_okno"):            # TOVIS: podoba sama (ne polje okoli nje) zapolni 85 mm visoko odprtino
+            visje = min(float(zh), ph * STH / SKHH)
+            py, ph = py - (visje - ph) / 2, visje
         self.zw, self.zh = int(zw), int(zh)
         self.x0, self.y0 = int(round(px)), int(round(py + SKTOP * ph / STH))
         self.w, self.h = max(64, int(round(pw_))), max(32, int(round(ph * SKHH / STH)))
