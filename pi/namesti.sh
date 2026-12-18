@@ -31,6 +31,7 @@ cp index.html pi_bridge.py pi_loader.py "$CILJ/"
 [ -f stevec_app.py ] && cp stevec_app.py "$CILJ/"
 [ -f izberi_stevec.sh ] && cp izberi_stevec.sh "$CILJ/" && chmod +x "$CILJ/izberi_stevec.sh"
 [ -f splash.png ] && cp splash.png "$CILJ/"
+[ -f uvod.zip ] && cp uvod.zip "$CILJ/"              # uvodni video HYMERMOBIL za aplikacijo
 [ -d teme ] && rm -rf "$CILJ/teme" && cp -r teme "$CILJ/teme"     # paketi slik za teme aplikacije (Original 1991, VFD, Minimal …)
 if [ -f stevec_app.py ]; then
   sudo apt-get install -y python3-pygame python3-pil || echo "  ! python3-pygame ni nameščen – samostojna aplikacija ne bo delala"

@@ -503,6 +503,18 @@ if A.mapa_teme("original"):
         A.ZaslonFB(fb_pot, (100, 40, 24, 300, 16)); preveri("Zaslonski pomnilnik: nepodprta globina se zavrne", False)
     except OSError:
         preveri("Zaslonski pomnilnik: nepodprta globina se zavrne", True)
+    class _Z:                                                  # nadomestni zaslon za uvodni video
+        def __init__(self): self.k = []
+        def narisi(self, x, y, im): self.k.append((x, y, im.size, im.getpixel((0, 10)), im.getpixel((im.size[0] // 2, im.size[1] // 2))))
+        def pokazi(self, o=None): pass
+        def konec_zahtevan(self): return False
+    z_ = _Z(); t_ = time.time()
+    nn = A.predvajaj_uvod(z_, 1920, 1080, {"tovis": True}, None, 1.0, 8.0)
+    preveri("Uvodni video: teče po uri (4 s pri hitrosti 8 = 0,5 s), v polju števca 290 × 85 mm, z mehkim robom",
+            nn >= 3 and .4 < time.time() - t_ < .9 and z_.k[0][2] == (1386, 304) and z_.k[0][0] == 45 and z_.k[-1][3] == (0, 0, 0) and sum(z_.k[-1][4]) > 60, (nn, time.time() - t_, z_.k[0][:3], z_.k[-1][3:]))
+    class _V:
+        def vozi(self, t): return True
+    preveri("Uvodni video: med vožnjo se ne predvaja", A.predvajaj_uvod(_Z(), 1920, 1080, {}, _V(), 1.0) == 0)
     preveri("Tema: seznam tem na daljincu ima vseh šest", [x[0] for x in s.za_daljinec(1.0)["themes"]] == ["retroskin", "original", "vfd", "minimal", "center", "arcs"], s.za_daljinec(1.0)["themes"])
     preveri("Tema: nočni način in pokvarjen paket", A.naredi_risarja(800, 480, {}, .55, "original").w == 800 and type(A.naredi_risarja(800, 480, {}, 1.0, "nimam")) is A.Risar)
 

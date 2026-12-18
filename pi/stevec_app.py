@@ -2594,6 +2594,36 @@ def odpri_zaslon():
     return ZaslonPygame()
 
 
+def predvajaj_uvod(zaslon, zw, zh, n, stanje=None, svetlost=1.0, hitrost=1.0, pot=None):
+    """Uvodni video HYMERMOBIL (uvod.zip: slike 24 na sekundo, 4 s) v polju števca. Vrne število prikazanih slik.
+    Če vozilo že vozi (ponovni zagon med vožnjo), se takoj konča."""
+    import zipfile
+    with zipfile.ZipFile(pot or os.path.join(HERE, "uvod.zip")) as z:
+        imena = sorted(i for i in z.namelist() if i.lower().endswith(".jpg"))
+        if not imena:
+            return 0
+        px, py, pw_, ph = polje(zw, zh, n)
+        vw, vh = max(16, int(round(pw_ * 1164 / STW))), max(8, int(round(ph)))
+        x, y = int(round(px + (pw_ - vw) / 2)), int(round(py))
+        rob = max(1, int(vw * .06))                              # mehka robova levo in desno, kot v brskalniku
+        g = Image.new("L", (vw, 1))
+        g.putdata([int(255 * svetlost * min(1.0, i / rob, (vw - 1 - i) / rob)) for i in range(vw)])
+        maska = Image.merge("RGB", [g.resize((vw, vh))] * 3)
+        t0, zadnja, prikazanih = time.time(), -1, 0
+        while True:
+            zdaj = time.time()
+            i = int((zdaj - t0) * 24 * hitrost)
+            if i >= len(imena) or zaslon.konec_zahtevan() or (stanje is not None and stanje.vozi(zdaj)):
+                break
+            if i != zadnja:
+                im = Image.open(io.BytesIO(z.read(imena[i]))).convert("RGB").resize((vw, vh), Image.BILINEAR)
+                zaslon.narisi(x, y, ImageChops.multiply(im, maska))
+                zaslon.pokazi([(x, y, vw, vh)])
+                zadnja, prikazanih = i, prikazanih + 1
+            time.sleep(.004)
+        return prikazanih
+
+
 def tek_zaslon():
     zaslon = odpri_zaslon()
     zw, zh = zaslon.velikost()
@@ -2622,19 +2652,36 @@ def tek_zaslon():
             while not ustavi.wait(20):
                 stanje.posod.preveri(time.time())
         threading.Thread(target=posodabljaj, daemon=True).start()
-    # napis HYMERMOBIL takoj, podoba števca se medtem pripravi
-    try:
-        u = Image.open(os.path.join(HERE, "splash.png")).convert("RGB")
-        k = min(zw / u.size[0], zh / u.size[1], 1.0)
-        u = u.resize((max(1, int(u.size[0] * k)), max(1, int(u.size[1] * k))))
-        zaslon.narisi((zw - u.size[0]) // 2, (zh - u.size[1]) // 2, u)
-        zaslon.pokazi()
-        log("Napis HYMERMOBIL na zaslonu")
-    except Exception as e:
-        log("Uvodne slike ni:", e)
     svetlost = lambda: .55 if nast["night"] else 1.0
-    risar = naredi_risarja(zw, zh, n, svetlost(), stanje.nast["tema"], stanje.nast["lang"])
+    # podoba števca se pripravi v ozadju, medtem teče uvodni video (ali vsaj napis HYMERMOBIL)
+    pripravljen = {}
+
+    def pripravi():
+        pripravljen["r"] = naredi_risarja(zw, zh, n, svetlost(), stanje.nast["tema"], stanje.nast["lang"])
+    nit = threading.Thread(target=pripravi, daemon=True)
+    nit.start()
+    uvod = 0
+    if n.get("uvod", True) and os.path.isfile(os.path.join(HERE, "uvod.zip")):
+        try:
+            log("Uvodni video se začne")
+            uvod = predvajaj_uvod(zaslon, zw, zh, n, stanje, svetlost())
+            log("Uvodni video končan (%d slik)" % uvod)
+        except Exception as e:
+            log("Uvodnega videa ni mogoče predvajati:", e)
+    if not uvod:
+        try:
+            u = Image.open(os.path.join(HERE, "splash.png")).convert("RGB")
+            k = min(zw / u.size[0], zh / u.size[1], 1.0)
+            u = u.resize((max(1, int(u.size[0] * k)), max(1, int(u.size[1] * k))))
+            zaslon.narisi((zw - u.size[0]) // 2, (zh - u.size[1]) // 2, u)
+            zaslon.pokazi()
+            log("Napis HYMERMOBIL na zaslonu")
+        except Exception as e:
+            log("Uvodne slike ni:", e)
+    nit.join()
+    risar = pripravljen.get("r") or naredi_risarja(zw, zh, n, svetlost(), stanje.nast["tema"], stanje.nast["lang"])
     log("Podoba pripravljena (%d×%d na %d,%d)" % (risar.w, risar.h, risar.x0, risar.y0))
+    stanje.zagon_t = time.time()                               # preizkus kazalcev in lučk se začne, ko se pokaže števec
     zadnji = time.time()
     prva = True
     stevec, t_izris, t_porocilo, t_stanje = 0, 0.0, time.time(), 0.0
