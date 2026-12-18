@@ -24,7 +24,9 @@ if [ "$1" = "--initramfs" ]; then      # zagon brez začetnega pomnilniškega di
   [ -f /boot/firmware/config.txt.hymer-hitro ] || sudo cp /boot/firmware/config.txt /boot/firmware/config.txt.hymer-hitro
   sudo sed -i 's/^auto_initramfs=1/auto_initramfs=0/' /boot/firmware/config.txt
   # brez začetnega diska se grafični gonilnik naloži šele po 3 s – naloži ga zgodaj
-  printf 'v3d\nvc4\n' | sudo tee /etc/modules-load.d/hymer-grafika.conf >/dev/null
+  printf 'i2c_brcmstb\nvc4\n' | sudo tee /etc/modules-load.d/hymer-grafika.conf >/dev/null
+  # brez iskanja dodatnih plošč (HAT) in ventilatorja PoE – jih ni
+  for v in force_eeprom_read=0 disable_poe_fan=1; do grep -q "^$v" /boot/firmware/config.txt || echo "$v" | sudo tee -a /boot/firmware/config.txt >/dev/null; done
   echo "Izklopljeno. Ponovni zagon: sudo reboot"
   echo "Če se Pi ne zažene: kartico daj v računalnik in v datoteki config.txt vrni auto_initramfs=1 (kartice NE formatiraj)."; exit 0
 fi
@@ -39,7 +41,7 @@ if [ "$1" = "--nazaj" ]; then
   sudo sed -i 's/^After=local-fs.target$/After=network.target/' "$MOST" 2>/dev/null || true
   sudo systemctl daemon-reload
   eeprom NET_INSTALL_AT_POWER_ON=1 NET_INSTALL_ENABLED=1 BOOT_UART=1
-  sudo sed -i 's/^camera_auto_detect=0/camera_auto_detect=1/; s/^display_auto_detect=0/display_auto_detect=1/; s/^auto_initramfs=0/auto_initramfs=1/' /boot/firmware/config.txt
+  sudo sed -i 's/^camera_auto_detect=0/camera_auto_detect=1/; s/^display_auto_detect=0/display_auto_detect=1/; s/^auto_initramfs=0/auto_initramfs=1/; /^force_eeprom_read=0/d; /^disable_poe_fan=1/d; s/^max_framebuffers=0/max_framebuffers=2/' /boot/firmware/config.txt
   echo "Vrnjeno: zagon z namizjem. Ponovni zagon: sudo reboot"; exit 0
 fi
 
@@ -52,10 +54,9 @@ cat > "$CILJ/zagon_hitro.sh" <<EOF
 #!/bin/bash
 # Teče kot sistemska storitev (hymer-stevec). Aplikacijo riše naravnost na zaslon (KMS), brez namizja.
 echo "[zagon] skripta teče \$(cut -d' ' -f1 /proc/uptime) s po zagonu jedra" >> $CILJ/stevec_app.log
-for i in \$(seq 200); do [ -e /dev/fb0 ] && ls -d /sys/class/drm/card*-HDMI-A-* >/dev/null 2>&1 && break; sleep .05; done    # počakaj na grafični izhod HDMI (največ 10 s)
+# na zaslon počaka aplikacija sama in medtem že pripravlja podobo
 n=0
 while [ -f $CILJ/nacin_app ] && [ \$n -lt 3 ]; do
-  echo "[zagon] zaslon HDMI viden \$(cut -d' ' -f1 /proc/uptime) s" >> $CILJ/stevec_app.log
   /usr/bin/plymouth quit 2>/dev/null &
   echo "[zagon] \$(cut -d' ' -f1 /proc/uptime) s po zagonu jedra" >> $CILJ/stevec_app.log
   if runuser -u $UPORABNIK -- env HOME=$HOME SDL_VIDEODRIVER=kmsdrm HYMER_ZASLON=fb /usr/bin/python3 $CILJ/stevec_app.py >> $CILJ/stevec_app.log 2>&1; then n=0; else n=\$((n+1)); fi

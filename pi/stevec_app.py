@@ -126,7 +126,7 @@ def tr(jezik, b):
 
 class AppNast:
     """Nastavitve aplikacije, ki morajo preživeti ponovni zagon (app_stanje.json)."""
-    PRIVZETO = {"night": False, "lang": "sl", "servis": {}, "sentry": False, "voice": False, "auto": True, "radioI": 0, "ckey": "", "cmdN": 0, "tema": "retroskin"}
+    PRIVZETO = {"night": False, "lang": "sl", "servis": {}, "sentry": False, "voice": False, "auto": True, "radioI": 0, "ckey": "", "cmdN": 0, "tema": "retroskin", "zaslon": []}
 
     def __init__(self, mapa=None):
         self.pot = os.path.join(mapa or HERE, "app_stanje.json")
@@ -2588,6 +2588,17 @@ def odpri_zaslon():
     brez_namizja = not os.environ.get("WAYLAND_DISPLAY") and not os.environ.get("DISPLAY")
     if os.environ.get("HYMER_ZASLON") == "fb" or (brez_namizja and os.environ.get("HYMER_ZASLON") != "pygame" and os.path.exists("/dev/fb0")):
         try:
+            if os.environ.get("HYMER_ZASLON") == "fb":         # zgodnji zagon: počakaj, da Linux prevzame zaslon (največ 10 s)
+                import glob
+                for _ in range(500):
+                    try:
+                        ime = open("/sys/class/graphics/fb0/name").read().strip()
+                    except OSError:
+                        ime = ""
+                    if ime and not ime.startswith("simple") and glob.glob("/sys/class/drm/card*-HDMI-A-*"):
+                        break
+                    time.sleep(.02)
+                log("Zaslonski pomnilnik pripravljen (%s)" % (ime or "?"))
             return ZaslonFB()
         except Exception as e:
             log("Zaslonski pomnilnik ni na voljo, uporabljam pygame:", e)
@@ -2625,17 +2636,29 @@ def predvajaj_uvod(zaslon, zw, zh, n, stanje=None, svetlost=1.0, hitrost=1.0, po
 
 
 def tek_zaslon():
+    n = nastavitve()
+    nast = AppNast()
+    svetlost = lambda: .55 if nast["night"] else 1.0
+    # Podoba števca se pripravi že med čakanjem na zaslon – za velikost zaslona iz prejšnjega zagona.
+    pripravljen = {}
+
+    def pripravi(w, h):
+        try:
+            pripravljen[(w, h)] = naredi_risarja(w, h, n, svetlost(), nast["tema"], nast["lang"])
+        except Exception as e:
+            log("Priprava podobe ni uspela:", e)
+    vnaprej = None
+    zv = nast["zaslon"]
+    if isinstance(zv, list) and len(zv) == 2 and all(isinstance(v, int) and 64 <= v <= 8192 for v in zv):
+        vnaprej = threading.Thread(target=pripravi, args=tuple(zv), daemon=True)
+        vnaprej.start()
     zaslon = odpri_zaslon()
     zw, zh = zaslon.velikost()
     log("Zaslon %d×%d, gonilnik %s" % (zw, zh, zaslon.ime))
     zaslon.crno()
     zaslon.pokazi()
-    try:                                                       # radio, ki je ostal od prejšnjega zagona
-        subprocess.run(["pkill", "-f", "force-media-title=hymer-radio"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
-    except (OSError, subprocess.SubprocessError):
-        pass
-    n = nastavitve()
-    nast = AppNast()
+    if nast["zaslon"] != [zw, zh]:
+        nast.nastavi("zaslon", [zw, zh])
     stanje, ustavi, izhod = Stanje(nast), threading.Event(), queue.Queue()
     stanje.zagon_t = time.time()
     threading.Thread(target=poslusaj, args=(stanje, ustavi, izhod), daemon=True).start()
@@ -2652,14 +2675,11 @@ def tek_zaslon():
             while not ustavi.wait(20):
                 stanje.posod.preveri(time.time())
         threading.Thread(target=posodabljaj, daemon=True).start()
-    svetlost = lambda: .55 if nast["night"] else 1.0
-    # podoba števca se pripravi v ozadju, medtem teče uvodni video (ali vsaj napis HYMERMOBIL)
-    pripravljen = {}
-
-    def pripravi():
-        pripravljen["r"] = naredi_risarja(zw, zh, n, svetlost(), stanje.nast["tema"], stanje.nast["lang"])
-    nit = threading.Thread(target=pripravi, daemon=True)
-    nit.start()
+    if vnaprej is not None and tuple(zv) == (zw, zh):
+        nit = vnaprej                                          # že v delu ali končano
+    else:
+        nit = threading.Thread(target=pripravi, args=(zw, zh), daemon=True)
+        nit.start()
     uvod = 0
     if n.get("uvod", False) and os.path.isfile(os.path.join(HERE, "uvod.zip")):    # privzeto brez videa: najhitreje do števca ("uvod": true v nastavitve.json ga vklopi)
         try:
@@ -2679,9 +2699,16 @@ def tek_zaslon():
         except Exception as e:
             log("Uvodne slike ni:", e)
     nit.join()
-    risar = pripravljen.get("r") or naredi_risarja(zw, zh, n, svetlost(), stanje.nast["tema"], stanje.nast["lang"])
+    risar = pripravljen.get((zw, zh)) or naredi_risarja(zw, zh, n, svetlost(), stanje.nast["tema"], stanje.nast["lang"])
     log("Podoba pripravljena (%d×%d na %d,%d)" % (risar.w, risar.h, risar.x0, risar.y0))
     stanje.zagon_t = time.time()                               # preizkus kazalcev in lučk se začne, ko se pokaže števec
+
+    def pocisti_radio():                                       # radio, ki je ostal od prejšnjega zagona
+        try:
+            subprocess.run(["pkill", "-f", "force-media-title=hymer-radio"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    threading.Thread(target=pocisti_radio, daemon=True).start()
     zadnji = time.time()
     prva = True
     stevec, t_izris, t_porocilo, t_stanje = 0, 0.0, time.time(), 0.0
