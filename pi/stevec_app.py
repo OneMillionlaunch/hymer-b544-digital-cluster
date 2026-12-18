@@ -539,14 +539,22 @@ class Smer:
             return
         kljuc = self.s.nast["ckey"]
         self.s.koda_smer = "" if kljuc else self.koda
+        if not getattr(self, "_javljeno", False):
+            self._javljeno = True
+            log("Smer: seznanjen" if kljuc else "Smer: čakam na seznanitev, koda je na zaslonu (ko vozilo stoji)")
         for ime, razmik, delo, pogoj in (("t_pot", 5, self._pot, True), ("t_par", 5, self._seznani, not kljuc),
                                          ("t_ukazi", 2, self._ukazi, bool(kljuc)), ("t_stanje", 15, self._stanje, bool(kljuc))):
             if pogoj and t - getattr(self, ime) >= razmik:
                 setattr(self, ime, t)
                 try:
                     delo(t)
-                except Exception:
-                    pass                                # ni interneta – poskusi naslednjič
+                    if ime == "t_par" and not getattr(self, "_par_ok", False):
+                        self._par_ok = True
+                        log("Smer: strežnik je kodo sprejel, čaka na vpis v telefonu")
+                except Exception as e:                  # ni interneta – poskusi naslednjič
+                    if getattr(self, "_napaka", None) != repr(e)[:80]:
+                        self._napaka = repr(e)[:80]
+                        log("Smer: %s ni uspelo: %s" % (delo.__name__.strip("_"), self._napaka))
 
 
 class Kamera:
@@ -2717,7 +2725,7 @@ def tek_zaslon():
     threading.Thread(target=pocisti_radio, daemon=True).start()
     zadnji = time.time()
     prva = True
-    stevec, t_izris, t_porocilo, t_stanje, t_celo = 0, 0.0, time.time(), 0.0, time.time()
+    stevec, t_izris, t_porocilo, t_stanje, t_celo, zadnja_stran = 0, 0.0, time.time(), 0.0, time.time(), "drive"
     try:
         while True:
             if zaslon.konec_zahtevan():
@@ -2771,8 +2779,11 @@ def tek_zaslon():
                 zaslon.pokazi(okna)
             t_izris += time.time() - t0
             stevec += 1
+            if stanje.stran != zadnja_stran:
+                zadnja_stran = stanje.stran
+                log("Stran na zaslonu:", zadnja_stran)
             if zdaj - t_porocilo > 30:
-                log("izris %.1f ms na sliko, %.0f slik/s" % (1000 * t_izris / stevec, stevec / (zdaj - t_porocilo)))
+                log("izris %.1f ms na sliko, %.0f slik/s · zgoraj: %s" % (1000 * t_izris / stevec, stevec / (zdaj - t_porocilo), (st.get("vrh") or "–")[:40]))
                 stevec, t_izris, t_porocilo = 0, 0.0, zdaj
             zaslon.cakaj(zdaj)
     finally:

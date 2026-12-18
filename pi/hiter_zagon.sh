@@ -34,6 +34,7 @@ fi
 if [ "$1" = "--nazaj" ]; then
   sudo systemctl disable hymer-stevec.service 2>/dev/null || true
   sudo systemctl set-default graphical.target
+  sudo systemctl unmask getty@tty1.service >/dev/null 2>&1 || true
   sudo rm -f /etc/cloud/cloud-init.disabled
   sudo rm -f /etc/modules-load.d/hymer-grafika.conf
   [ -f /boot/firmware/cmdline.txt.hymer-hitro ] && sudo cp /boot/firmware/cmdline.txt.hymer-hitro /boot/firmware/cmdline.txt
@@ -55,6 +56,8 @@ cat > "$CILJ/zagon_hitro.sh" <<EOF
 # Teče kot sistemska storitev (hymer-stevec). Aplikacijo riše naravnost na zaslon (KMS), brez namizja.
 echo "[zagon] skripta teče \$(cut -d' ' -f1 /proc/uptime) s po zagonu jedra" >> $CILJ/stevec_app.log
 # na zaslon počaka aplikacija sama in medtem že pripravlja podobo
+# besedilna konzola ne sme risati po zaslonu števca: prvi navidezni zaslon v grafični način (kot to naredi namizje)
+( /usr/bin/python3 -c "import fcntl,os;fcntl.ioctl(os.open('/dev/tty1',os.O_RDWR),0x4B3A,1)" 2>/dev/null & )
 n=0
 while [ -f $CILJ/nacin_app ] && [ \$n -lt 3 ]; do
   /usr/bin/plymouth quit 2>/dev/null &
@@ -63,6 +66,7 @@ while [ -f $CILJ/nacin_app ] && [ \$n -lt 3 ]; do
   sleep 1
 done
 echo "[zagon] namizje (števec v brskalniku ali varovalka po \$n neuspelih zagonih)" >> $CILJ/stevec_app.log
+/usr/bin/python3 -c "import fcntl,os;fcntl.ioctl(os.open('/dev/tty1',os.O_RDWR),0x4B3A,0)" 2>/dev/null
 systemctl start lightdm
 exec sleep infinity
 EOF
@@ -91,6 +95,8 @@ EOF
 sudo sed -i 's/^After=network.target$/After=local-fs.target/' "$MOST"
 sudo systemctl daemon-reload
 sudo systemctl enable hymer-stevec.service
+# prijavna vrstica na prvem navideznem zaslonu bi brisala sliko števca
+sudo systemctl mask getty@tty1.service >/dev/null 2>&1 || true
 
 echo "== 3/5 Zagon brez namizja (namizje ostane nameščeno) =="
 sudo systemctl set-default multi-user.target
