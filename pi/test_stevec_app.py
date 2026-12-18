@@ -567,6 +567,17 @@ preveri("Doseg: z vpisano prostornino računa iz nje", _d(80) == 400 and _d(60) 
 _s = A.Stanje(); _s.sprejmi({"tank": 80}); _a = _s.S.get("tank"); _s.sprejmi({"tank": 999})
 preveri("Prostornina z mostu se sprejme, nesmiselna se preskoči", _a == 80 and _s.S.get("tank") == 80, (_a, _s.S.get("tank")))
 
+# krmilnik ventilatorjev je dodatek: kdor ga nima (plošča V1), ne dobi opozorila
+_s = A.Stanje(A.AppNast(tempfile.mkdtemp()))
+_c = {"c": 80, "h": 80, "lvl": 1, "f1": 0, "f2": 0, "m1": 0, "m2": 0, "fu1": 1, "fu2": 1, "r1": 0, "r2": 0, "ok": 0}
+_al = lambda t_: " | ".join(_s._alarmi(t_, True)) if hasattr(_s, "_alarmi") else None
+def _tek(t_, ok):
+    _s.sprejmi({"rpm": 1.0, "engine": True, "speed": 0, "volt": 14.0, "cool": dict(_c, ok=ok)}, t_); return _s.korak(.2, t_)
+_d = _tek(5.0, 0); _d = _tek(5.2, 0)
+preveri("Brez krmilnika ventilatorjev ni opozorila", "Krmilnik" not in (_d.get("alarm") or ""), _d.get("alarm"))
+_d = _tek(5.4, 1); _d = _tek(5.6, 0); _d = _tek(5.8, 0)
+preveri("Ko je krmilnik enkrat delal in utihne, opozorilo pride", "Krmilnik" in (_d.get("alarm") or "") and _s.nast["hlajenje"] is True, _d.get("alarm"))
+
 # obrati iz tresljajev (ESP32 brez žice W)
 _s = A.Stanje(A.AppNast(tempfile.mkdtemp())); _s.ukaz("page", "service", 1.0)
 _s.sprejmi({"rpm": .84, "rpmEst": True, "vib": {"hz": 28.0, "q": .91, "a": .0123}, "speed": 0}, 5.0); _d = _s.korak(.2, 5.0)

@@ -134,7 +134,7 @@ def tr(jezik, b):
 
 class AppNast:
     """Nastavitve aplikacije, ki morajo preživeti ponovni zagon (app_stanje.json)."""
-    PRIVZETO = {"night": False, "lang": "sl", "servis": {}, "sentry": False, "voice": False, "auto": True, "radioI": 0, "ckey": "", "cmdN": 0, "tema": "retroskin", "zaslon": [], "daljinec_ok": False}
+    PRIVZETO = {"night": False, "lang": "sl", "servis": {}, "sentry": False, "voice": False, "auto": True, "radioI": 0, "ckey": "", "cmdN": 0, "tema": "retroskin", "zaslon": [], "daljinec_ok": False, "hlajenje": False}
 
     def __init__(self, mapa=None):
         self.pot = os.path.join(mapa or HERE, "app_stanje.json")
@@ -2112,7 +2112,9 @@ class Stanje:
             for i in (1, 2):
                 if c.get("f%d" % i) == 1 and c.get("fu%d" % i) == 0:
                     out.append("%s %d – %s" % (tr(J, "VAROVALKA VENTILATORJA"), i, tr(J, "ventilator nima napajanja")))
-            if tece and c.get("ok") == 0:
+            if c.get("ok") == 1 and not self.nast["hlajenje"]:
+                self.nast.nastavi("hlajenje", True)          # krmilnik ventilatorjev je vgrajen (zapomni si za vedno)
+            if tece and c.get("ok") == 0 and self.nast["hlajenje"]:   # kdor krmilnika nima (plošča V1), opozorila ne dobi
                 out.append(tr(J, "Krmilnik ventilatorjev ne odgovarja – deluje samo originalno termostikalo"))
         if tece and sv("egt", t) and S["egt"] > MEJE["egtMax"]:
             out.append("EGT %d °C – %s" % (round(S["egt"]), tr(J, "zmanjšajte obremenitev")))
