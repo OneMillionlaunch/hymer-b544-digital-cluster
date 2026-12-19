@@ -353,7 +353,6 @@ void setup() {
   pinMode(P_RPM, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(P_RPM), onW, FALLING);
   Wire.begin(I2C_SDA, I2C_SCL, 400000);
-  Wire.setTimeOut(10);                                   // napaka na vodilu ustavi zanko največ 10 ms (prej 50)
   asOk = readAngle() >= 0;
   adsOk = adsStart(0); adsT = millis();
   Wire.beginTransmission(0x23); Wire.write(0x10); bhOk = Wire.endTransmission() == 0;   // BH1750 neprekinjeno, 1 lx
