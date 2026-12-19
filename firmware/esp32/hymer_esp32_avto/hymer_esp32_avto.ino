@@ -7,7 +7,7 @@
  *  Signal                 Veglia     ESP32 (tiskanina »Hymer vmesnik V1«)
  *  Nivo vode              Ž3s K1/4   D23
  *  Grelne svečke          Ž4s K1/5   D22
- *  Neznan simbol          Ž5s K2/4   D21
+ *  Zračni filter (K2/4; tovarniška shema: 06395)          Ž5s K2/4   D21
  *  Zavore / ročna         Ž6s K2/5   D19
  *  Rezerva goriva         Ž9s K2/6   D18
  *  Lučka temperature      Ž10s K3/2  D5
@@ -479,11 +479,12 @@ void loop() {
   dbgGap = 0;
   n += snprintf(buf+n, sizeof buf-n,
     ",\"lamps\":{\"olje\":%s,\"bat\":%s,\"temp\":%s,\"zavore\":%s,\"nivo\":%s,\"dolge\":%s,"
-    "\"smer\":%s,\"utrip\":%s,\"poz\":%s,\"megle\":%s,\"svecke\":%s,\"gorivo\":%s}}",
+    "\"smer\":%s,\"utrip\":%s,\"poz\":%s,\"megle\":%s,\"svecke\":%s,\"gorivo\":%s,\"filter\":%s}}",
     olje?"true":"false", bat?"true":"false", digitalRead(P_TEMPL)==LOW?"true":"false",
     on(P_ZAVORE)?"true":"false", (on(P_NIVO)||lvl==0)?"true":"false", on(P_DOLGE)?"true":"false",
     smer?"true":"false", utrip?"true":"false", on(P_POZ)?"true":"false", on(P_MEGLE)?"true":"false",   // zelena = žica smernikov (K4/3), rdeč trikotnik = žica vseh štirih (K4/2)
-    on(P_SVECKE)?"true":"false", on(P_REZERVA)?"true":"false");
+    on(P_SVECKE)?"true":"false", on(P_REZERVA)?"true":"false",
+    on(P_NEZNAN)?"true":"false");                         // K2/4: po tovarniški shemi lučka zamašenega zračnega filtra (06395)
   n += snprintf(buf+n-1, sizeof buf-n+1, ",\"cool\":{\"c\":%.1f,\"h\":%.1f,\"lvl\":%d,\"f1\":%d,\"f2\":%d,\"m1\":%d,\"m2\":%d,"
     "\"fu1\":%d,\"fu2\":%d,\"r1\":%lu,\"r2\":%lu,\"ok\":%d}}",
     coolC, headC, lvl, fanOn[0], fanOn[1], fanMode[0], fanMode[1], fuse[0], fuse[1],
