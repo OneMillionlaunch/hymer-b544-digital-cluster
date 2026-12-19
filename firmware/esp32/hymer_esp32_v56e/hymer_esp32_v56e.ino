@@ -1,4 +1,4 @@
-/* Hymer – GLAVNA PLOŠČA V5.6e / V5.6f (prispajkan ESP32-WROOM-32E), program 0.2 – 20. 12. 2026
+/* Hymer – GLAVNA PLOŠČA V5.6e / V5.6f (prispajkan ESP32-WROOM-32E), program 0.3 – 20. 12. 2026
  *
  * STANJE: napisano po načrtu plošče (hardware/v5.6e/design_v56e.py) in preizkušeno samo v simulaciji na računalniku.
  *         Na pravi plošči in v vozilu še NI preizkušeno. Za staro ploščo »Hymer vmesnik V1« velja program hymer_esp32_avto.
@@ -17,7 +17,7 @@
  *                  B0 ventilator 1 · B1 ventilator 2 · B2 IZHOD 1 · B3 IZHOD 2 · B4 lučka temperature na plošči 1DIN
  *                  B5 osvetlitev okna 1DIN · B6 vklop merjenja obratov iz valovitosti napajanja (izhod na 0) · B7 prosto
  *   AS5600   0x36  hitrost (magnet na pletenici), na priključku SENZOR
- *   MPU6050  0x68  tipalo nagiba: na V5.6f čip na plošči (na V5.6e modul na priključku SENZOR). Pošilja pospeške ("acc", v g);
+ *   LIS3DH   0x19  tipalo nagiba, čip na plošči V5.6f (0x18, če je SA0 na masi). Pošilja pospeške ("acc", v g);
  *                  nagib in naklon izračuna Pi, ker plošča stoji pokonci in je treba osi nastaviti (nastavitve.json, "nagib")
  *   BH1750   0x23  svetloba (samo, če ga kdo priklopi na SENZOR; števec dan/noč preklaplja po soncu)
  *
@@ -83,7 +83,8 @@ uint32_t lastW = 0, lastWms = 0;
 float rpm = 0, wHz = 0, speed = 0, tempF = -1, fuelF = -1, volt = 0;
 bool asOk = false; int16_t lastAng = -1; int32_t angAcc = 0; uint32_t lastSpdMs = 0;
 uint32_t lastSmer = 0, lastUtrip = 0;
-bool adsOk = false, bhOk = false, mpuOk = false;
+bool adsOk = false, bhOk = false, mpuOk = false;   // mpuOk = tipalo nagiba (LIS3DH) se odziva
+uint8_t lisAdr = 0x19;
 uint8_t adsCh = 0; uint32_t adsT = 0; float adsV[4] = {-1, -1, -1, -1};
 float lux = -1, acc[3] = {0, 0, 0}; bool accOk = false; uint32_t nextSlow = 0;
 float ohmT = -1, ohmF = -1;
@@ -135,6 +136,19 @@ float adsRead() {
 }
 float toOhm(float v) { return (v < 0 || v > 3.15f) ? -1 : R_PULL * v / (3.3f - v); }
 bool on(uint8_t pin) { return digitalRead(pin) == LOW; }
+
+// ---------- LIS3DH (tipalo nagiba) ----------
+bool lisInit() {
+  const uint8_t naslova[2] = {0x19, 0x18};
+  for (uint8_t k = 0; k < 2; k++) {
+    uint8_t a = naslova[k], id = 0;
+    if (!rd(a, 0x0F, &id, 1) || id != 0x33) continue;                              // WHO_AM_I
+    uint8_t v = 0x47; if (!wr(a, 0x20, &v, 1)) continue;                           // 50 Hz, vse tri osi
+    v = 0x88; if (!wr(a, 0x23, &v, 1)) continue;                                   // ±2 g, visoka ločljivost, branje celih vrednosti
+    lisAdr = a; return true;
+  }
+  return false;
+}
 
 // ---------- MCP23017 ----------
 bool mcpW(uint8_t r, uint8_t v) { return wr(0x20, r, &v, 1); }
@@ -323,7 +337,7 @@ void setup() {
   asOk = readAngle() >= 0;
   adsOk = adsStart(0); adsT = millis();
   Wire.beginTransmission(0x23); Wire.write(0x10); bhOk = Wire.endTransmission() == 0;
-  uint8_t wake = 0; mpuOk = wr(0x68, 0x6B, &wake, 1);
+  mpuOk = lisInit();
   valovitost = OBRATI_VIR == 2;
   mcpOk = mcpInit();
   WiFi.mode(WIFI_STA); WiFi.disconnect();
@@ -413,13 +427,13 @@ void loop() {
       probe = 0;
       if (!adsOk) { adsOk = adsStart(0); adsT = now; }
       if (!bhOk)  { Wire.beginTransmission(0x23); Wire.write(0x10); bhOk = Wire.endTransmission() == 0; }
-      if (!mpuOk) { uint8_t wk = 0; mpuOk = wr(0x68, 0x6B, &wk, 1); }
+      if (!mpuOk) mpuOk = lisInit();
     }
     uint8_t d[6];
     if (bhOk) { Wire.requestFrom((uint8_t)0x23, (uint8_t)2); if (Wire.available() >= 2) { uint16_t r = (Wire.read() << 8) | Wire.read(); lux = r / 1.2f; } }
-    if (mpuOk && rd(0x68, 0x3B, d, 6)) {                                          // pospeški v g (±2 g), zglajeni
+    if (mpuOk && rd(lisAdr, 0x28 | 0x80, d, 6)) {                                  // X, Y, Z, nižji bajt prvi; 12 bitov levo poravnanih, 1 mg na enoto
       for (uint8_t i = 0; i < 3; i++) {
-        float v = (int16_t)(d[2 * i] << 8 | d[2 * i + 1]) / 16384.0f;
+        float v = ((int16_t)(d[2 * i + 1] << 8 | d[2 * i]) >> 4) / 1000.0f;
         acc[i] = accOk ? acc[i] * 0.7f + v * 0.3f : v;
       }
       accOk = true;

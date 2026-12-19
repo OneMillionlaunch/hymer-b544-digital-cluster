@@ -495,43 +495,44 @@ silk=[(t,x,y+DV,s,r) if y>max(_prag(x),36.6) else (t,x,y,s,r) for t,x,y,s,r in s
 keepouts=[(x0,y0+DV,x1,y1+DV) for x0,y0,x1,y1 in keepouts]
 TOP=TOP+DV
 
-# ================= V5.6f (20. 12.): tipalo nagiba MPU-6050 kot čip + dvižna upora vodila I2C =================
+# ================= V5.6f (20. 12.): tipalo nagiba LIS3DH kot čip + dvižna upora vodila I2C =================
 # Dodano PO premiku telesa plošče, zato so tu KONČNE koordinate. Tipalo svetlobe odpade (dan/noč po soncu iz GPS-a),
 # modul za nagib na kablu tudi: čip je na plošči, osi in ničlo nastavi Pi (nastavitve.json, "nagib").
-# Dvižna upora 4,7 k na SDA in SCL: odkar sta ADS1115 in MPU čipa (ne modula s svojimi upori), jih na vodilu sicer ne bi bilo.
+# LIS3DHTR (C15134, 2,2 $) namesto MPU-6050 (C24112, 21,5 $ pri JLCPCB 20. 12. 2026).
+# Dvižna upora 4,7 k na SDA in SCL: odkar sta ADS1115 in tipalo nagiba čipa (ne modula s svojimi upori), jih na vodilu sicer ne bi bilo.
 XO[0]=0.0
-def QFN24_MPU(ref,xc,yc):
-    """MPU-6050 (QFN-24, 4 x 4 mm, korak 0,5). Nožica 1 levo zgoraj, štetje v nasprotni smeri urinega kazalca (pogled od zgoraj).
-    Blazinice 0,25 x 0,7, središča 1,95 mm od sredine. Srednja ploskev čipa po navodilu proizvajalca NI prispajkana (ni blazinice).
-    Uporabljene nožice so ročno razpeljane do blazinic 0,8 x 0,8 na mreži, kamor se priklopi usmerjevalnik."""
-    N={1:'GND',8:'V33',9:'GND',10:'MREG',11:'GND',13:'V33',18:'GND',20:'MCP_',23:'SCL',24:'SDA'}
-    o=[-1.25+0.5*k for k in range(6)]
+def LGA16_LIS3DH(ref,xc,yc):
+    """LIS3DHTR (LGA-16, 3 x 3 mm, korak 0,5; razpored 5 blazinic levo/desno, 3 zgoraj/spodaj). Nožica 1 levo zgoraj, štetje v
+    nasprotni smeri urinega kazalca (pogled od zgoraj): 1-5 levo navzdol, 6-8 spodaj, 9-13 desno navzgor, 14-16 zgoraj.
+    1 Vdd_IO · 4 SCL · 5 GND · 6 SDA · 7 SA0 (na 3,3 V: naslov 0x19) · 8 CS (na 3,3 V: I2C) · 10 RES (GND) · 12 GND · 14 Vdd.
+    Blazinice 0,28 x 0,6, središča 1,2 mm od sredine. Uporabljene nožice so ročno razpeljane do blazinic 0,8 x 0,8 na mreži."""
+    N={1:'V33',4:'SCL',5:'GND',6:'SDA',7:'V33',8:'V33',10:'GND',12:'GND',14:'V33'}
     lega={}
-    for k in range(6):
-        lega[1+k]=(-1.95,-o[k],'L'); lega[7+k]=(o[k],-1.95,'S'); lega[13+k]=(1.95,o[k],'D'); lega[19+k]=(-o[k],1.95,'Z')
+    for k in range(5): lega[1+k]=(-1.2,1.0-0.5*k,'L'); lega[9+k]=(1.2,-1.0+0.5*k,'D')
+    for k in range(3): lega[6+k]=(-0.5+0.5*k,-1.2,'S'); lega[14+k]=(0.5-0.5*k,1.2,'Z')
     for pin,(dx,dy,st) in lega.items():
         n=N.get(pin)
-        if st in 'LD': P(ref,pin,xc+dx,yc+dy,n or f'NC_{ref}{pin}','R',0.7,0.25,'T')
-        else: P(ref,pin,xc+dx,yc+dy,n or f'NC_{ref}{pin}','R',0.25,0.7,'T')
-    def pot(n,tocke):
+        if st in 'LD': P(ref,pin,xc+dx,yc+dy,n or f'NC_{ref}{pin}','R',0.6,0.28,'T')
+        else: P(ref,pin,xc+dx,yc+dy,n or f'NC_{ref}{pin}','R',0.28,0.6,'T')
+    def pot(n,tocke,pad=True):
         for (x0,y0),(x1,y1) in zip(tocke,tocke[1:]): _crta(n,xc+x0,yc+y0,xc+x1,yc+y1)
-        x,y=tocke[-1]; ZONE(n,xc+x-0.4,yc+y-0.4,xc+x+0.4,yc+y+0.4)
-    Y1,Y2,YE=2.8,3.4,7*G
-    # spodaj: 8 V33, 9 GND, 10 MREG, 11 GND
-    pot('V33',[(-0.75,-1.9),(-0.75,-Y1),(-3*G,-Y1),(-3*G,-YE)]); pot('GND',[(-0.25,-1.9),(-0.25,-Y2),(-G,-Y2),(-G,-YE)])
-    pot('MREG',[(0.25,-1.9),(0.25,-Y2),(G,-Y2),(G,-YE)]);        pot('GND',[(0.75,-1.9),(0.75,-Y1),(3*G,-Y1),(3*G,-YE)])
-    # zgoraj: 20 CPOUT, 23 SCL, 24 SDA
-    pot('MCP_',[(0.75,1.9),(0.75,Y2),(G,Y2),(G,YE)]); pot('SCL',[(-0.75,1.9),(-0.75,Y2),(-G,Y2),(-G,YE)]); pot('SDA',[(-1.25,1.9),(-1.25,Y1),(-3*G,Y1),(-3*G,YE)])
-    # levo: 1 GND; desno: 13 V33, 18 GND
-    pot('GND',[(-1.9,1.25),(-7*G,1.25),(-7*G,2*G)]); pot('V33',[(1.9,-1.25),(7*G,-1.25),(7*G,-2*G)]); pot('GND',[(1.9,1.25),(7*G,1.25),(7*G,2*G)])
-    part(ref,'MPU-6050','C24112','QFN-24 4x4',xc,yc,0); box(xc-2.0,yc-2.0,xc+2.0,yc+2.0); label('NAGIB',xc-6.6,yc-0.2,0.6,90)
-    silk.append(('o',xc-2.6,yc+2.6,0.6,0))                       # oznaka nožice 1
+        if pad:
+            x,y=tocke[-1]; ZONE(n,xc+x-0.4,yc+y-0.4,xc+x+0.4,yc+y+0.4)
+    pot('V33',[(-1.2,1.0),(-5*G,1.0),(-5*G,2*G)])                       # 1 Vdd_IO
+    pot('SCL',[(-1.2,-0.5),(-7*G,-0.5),(-7*G,-G)])                      # 4
+    pot('GND',[(-1.2,-1.0),(-5*G,-1.0),(-5*G,-3*G)])                    # 5
+    pot('SDA',[(-0.5,-1.2),(-0.5,-2.4),(-G,-2.4),(-G,-7*G)])            # 6
+    pot('V33',[(0.0,-1.2),(0.0,-2.4),(0.5,-2.4)],pad=False)             # 7 SA0 -> k 8
+    pot('V33',[(0.5,-1.2),(0.5,-2.4),(G,-2.4),(G,-7*G)])                # 8 CS
+    pot('GND',[(1.2,-0.5),(5*G,-0.5),(5*G,-G)])                         # 10 RES
+    pot('GND',[(1.2,0.5),(5*G,0.5),(5*G,G)])                            # 12
+    pot('V33',[(0.5,1.2),(0.5,2.4),(G,2.4),(G,7*G)])                    # 14 Vdd
+    part(ref,'LIS3DHTR','C15134','LGA-16 3x3',xc,yc,0); box(xc-1.5,yc-1.5,xc+1.5,yc+1.5); label('NAGIB',xc-6.6,yc-0.2,0.6,90)
+    silk.append(('o',xc-2.1,yc+2.1,0.6,0))                       # oznaka nožice 1
 MPX,MPY=140*G,89*G
-QFN24_MPU('U30',MPX,MPY)
-R0805('C35','100 nF','C49678',152*G,84*G,'MREG','GND',vert=True)     # REGOUT
-R0805('C36','2,2 nF','C28260',152*G,92*G,'MCP_','GND',vert=True)     # CPOUT (LCSC številko preveri v JLCONE)
-R0805('C37','100 nF','C49678',156*G,84*G,'V33','GND',vert=True)      # VDD
-R0805('C38','100 nF','C49678',156*G,92*G,'V33','GND',vert=True)      # VLOGIC
+LGA16_LIS3DH('U30',MPX,MPY)
+R0805('C37','100 nF','C49678',152*G,84*G,'V33','GND',vert=True)      # Vdd
+R0805('C38','100 nF','C49678',152*G,92*G,'V33','GND',vert=True)      # Vdd_IO
 R0805('R91','4,7 kΩ','C17673',128*G,92*G,'SDA','V33',vert=True)
 R0805('R92','4,7 kΩ','C17673',128*G,84*G,'SCL','V33',vert=True)
 XO[0]=OFF

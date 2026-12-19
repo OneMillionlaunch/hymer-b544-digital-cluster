@@ -18,7 +18,7 @@ Stara plošča »Hymer vmesnik V1« še naprej uporablja `hymer_esp32_avto`. Mos
 ## Kaj dela program na V5.6e
 
 - Vse lučke, gorivo, temperatura, napetost, hitrost in hlajenje kot na V1 (iste nožice).
-- Nagib: čip MPU-6050 je na plošči V5.6f. ESP32 pošilja pospeške, nagib izračuna Pi; ker plošča stoji pokonci, se osi in
+- Nagib: čip LIS3DH je na plošči V5.6f. ESP32 pošilja pospeške, nagib izračuna Pi; ker plošča stoji pokonci, se osi in
   odčitek na ravnem nastavijo v `nastavitve.json` ("nagib"). Smeri osi so do preizkusa na mizi ugibanje.
 - Vzvratna, plovec, varovalki, VHOD 1 in 2 ter kontakt gredo prek MCP23017; izhodi: ventilatorja, IZHOD 1 in 2, piskač,
   lučka temperature in osvetlitev okna na plošči 1DIN.
