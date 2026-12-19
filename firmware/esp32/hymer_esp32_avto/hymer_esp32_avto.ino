@@ -62,7 +62,7 @@ const float ROLL_OFS = 0, PITCH_OFS = 0; // POPRAVI: odčitek na ravnem
 const float W_HZ_PER_RPM = 0.25f;  // POPRAVI: Hz na W pri 1 obratu/min (umeri s tahometrom)
 const float REV_PER_KM   = 1000.0f;// POPRAVI: obratov pletenice na km (umeri po GPS v Smeri)
 // ---------- obrati iz tresljajev (ko na vhodu W ni signala) ----------
-const bool  VIB_RPM     = true;    // false = izklopljeno
+const bool  VIB_RPM     = false;   // false = izklopljeno
 const float VIB_PER_REV = 2.0f;    // sunkov na obrat motorja (4 valji, 4 takti = 2)
 const float VIB_MIN_G   = 0.004f;  // POPRAVI: šibkejše tresenje pomeni, da motor ne teče
 const float VIB_MIN_Q   = 0.30f;   // najmanjši delež moči v vrhu (0..1), da oceni verjamemo
