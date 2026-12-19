@@ -51,7 +51,7 @@ NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oil
 OBJR = {"vib": {"hz": (0, 300), "q": (0, 1), "a": (0, 4)}, "gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
         "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
                  "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
-APPV = "A1.8"
+APPV = "A1.9"
 REZERVOAR = 70.0         # litri, če prostornina ni vpisana v daljincu (Ducato 280/290: 70 l)
 SERV = [("olje", "Olje in filter", 10000), ("zrak", "Zračni filter", 20000), ("gorivo", "Filter goriva", 20000), ("jermen", "Zobati jermen", 60000)]
 MEJE = {"headMax": 115, "egtMax": 650, "oilIdle": .5, "oilHi": 1.2, "voltMin": 13.2, "riseMax": .4}   # kot LIMDEF v index.html
@@ -2446,11 +2446,15 @@ class RisarTema(Risar):
         R = L.get("risan")
         if R:                                                   # lok z zaobljenima koncema, prelivom po višini in sijem (kot v brskalniku)
             sx, sy = (L["S"][0] - L["obm"][0]) * 2, (L["S"][1] - L["obm"][1]) * 2
-            r, pol = R["r"] * self.kx * 2, R["sirina"] * self.kx
+            # Slika je lahko raztegnjena različno po širini in višini (zaslon Tovis): lok je takrat del elipse, ne kroga,
+            # zato ga narišemo po točkah – drugače modra črta ne leži na loku iz ozadja in kaže napačno vrednost.
+            rx, ry, pol = R["r"] * self.kx * 2, R["r"] * self.ky * 2, R["sirina"] * (self.kx + self.ky) / 2.0
             m = Image.new("L", (w * 2, h * 2), 0)
             d = ImageDraw.Draw(m)
-            d.arc((sx - r - pol, sy - r - pol, sx + r + pol, sy + r + pol), min(a, b), max(a, b), fill=255, width=max(1, int(round(pol * 2))))
-            konca = [(sx + r * math.cos(math.radians(k)), sy + r * math.sin(math.radians(k))) for k in (a, b)]
+            n = max(2, int(abs(b - a) * 2) + 1)
+            tocke = [(sx + rx * math.cos(math.radians(a + (b - a) * i / n)), sy + ry * math.sin(math.radians(a + (b - a) * i / n))) for i in range(n + 1)]
+            d.line(tocke, fill=255, width=max(1, int(round(pol * 2))), joint="curve")
+            konca = [tocke[0], tocke[-1]]
             for x, y in konca:
                 d.ellipse((x - pol, y - pol, x + pol, y + pol), fill=255)
             m = m.resize((w, h), Image.BILINEAR)
@@ -2473,6 +2477,11 @@ class RisarTema(Risar):
             return
         m = Image.new("L", (w * 2, h * 2), 0)
         sx, sy, r = (L["S"][0] - L["obm"][0]) * 2, (L["S"][1] - L["obm"][1]) * 2, 4.0 * (self.w + self.h)
+        if abs(self.kx - self.ky) > 1e-6:                        # raztegnjena slika: kot na sliki ni več enak kotu na krogu
+            def razt(k):
+                t = math.degrees(math.atan2(self.ky * math.sin(math.radians(k)), self.kx * math.cos(math.radians(k))))
+                return t + 360.0 * round((k - t) / 360.0)
+            a, b = razt(a), razt(b)
         ImageDraw.Draw(m).pieslice((sx - r, sy - r, sx + r, sy + r), min(a, b), max(a, b), fill=255)
         m = ImageChops.multiply(m.resize((w, h), Image.BILINEAR), L["im"].getchannel("A"))
         kos.paste(L["im"], (L["obm"][0] - o[0], L["obm"][1] - o[1]), m)
