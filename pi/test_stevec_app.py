@@ -176,6 +176,35 @@ td = dn(sd, _u(16, 21, (2026, 12, 23)), td)
 preveri("Dan/noč: tik ob zahodu (med -1 in +1 stopinjo) še ne preklaplja", sd.nast["night"] is False, A.visina_sonca(45.55, 13.73, _u(16, 21, (2026, 12, 23))))
 td = dn(sd, _u(17, 0, (2026, 12, 23)), td)
 preveri("Dan/noč: po mraku se vklopi", sd.nast["night"] is True)
+# --- vrtljivi gumb plošče 1DIN
+sg = A.Stanje(A.AppNast(tempfile.mkdtemp())); sg.govor = lambda b, j: None; tg = 9000.0
+preveri("Gumb: privzeta svetlost podnevi 100 %, ponoči 55 %", sg.svetlost() == 1.0 and (sg.nast.nastavi("night", True), sg.svetlost())[1] == .55 and (sg.nast.nastavi("night", False), 1)[1])
+r_ = [sg.ukaz("knob", -1, tg + i * .05) for i in range(4)]
+preveri("Gumb: štirje zaskoki levo = 80 %, podoba se ne sestavlja ob vsakem zaskoku", sg.svetlost() == .8 and r_ == [False] * 4 and "80 %" in sg.sporocilo, (sg.svetlost(), sg.sporocilo))
+preveri("Gumb: podoba se sestavi enkrat, 0,3 s po zadnjem zasuku", not sg.svetlost_zrela(tg + .3) and sg.svetlost_zrela(tg + .46) and not sg.svetlost_zrela(tg + 1))
+for i in range(30): sg.ukaz("knob", -1, tg + 2)
+preveri("Gumb: svetlost ne gre pod 15 %", sg.svetlost() == .15, sg.svetlost())
+for i in range(30): sg.ukaz("knob", 1, tg + 3)
+preveri("Gumb: in ne nad 100 %", sg.svetlost() == 1.0 and sg.nast["svD"] == 1.0)
+preveri("Gumb: držanje preklopi noč (podoba se sestavi takoj) in nočna svetlost je svoja", sg.ukaz("knob", "hold", tg + 4) is True and sg.nast["night"] is True and sg.svetlost() == .55)
+sg.ukaz("knob", 1, tg + 5)
+preveri("Gumb: ponoči se nastavlja nočna svetlost, dnevna ostane", sg.nast["svN"] == .6 and sg.nast["svD"] == 1.0)
+sn_ = A.AppNast(sg.nast.pot[:-len("app_stanje.json")])
+preveri("Gumb: svetlosti preživita ponovni zagon", sn_["svN"] == .6 and sn_["svD"] == 1.0 and sn_["night"] is True)
+sg.stran = "drive"; pp = []
+for i in range(7): sg.ukaz("knob", "press", tg + 6); pp.append(sg.stran)
+preveri("Gumb: pritisk na mestu kroži po pogledih", pp == ["nav", "park", "cool", "service", "settings", "drive", "nav"], pp)
+for i in range(30):
+    tg += .1; sg.sprejmi({"speed": 60.0, "rpm": 2.0, "engine": True}, tg); sg.korak(.1, tg)
+sg.stran = "drive"; pp = []
+for i in range(3): sg.ukaz("knob", "press", tg); pp.append(sg.stran)
+preveri("Gumb: med vožnjo samo Vožnja in Navigacija", pp == ["nav", "drive", "nav"], pp)
+preveri("Gumb: med vožnjo svetlost in dan/noč delata", sg.ukaz("knob", -1, tg) is False and sg.ukaz("knob", "hold", tg) is True and sg.zavrnjen != "knob")
+preveri("Gumb: neveljaven ukaz ne naredi ničesar", sg.ukaz("knob", 5, tg) is False and sg.ukaz("knob", "x", tg) is False and sg.ukaz("knob", True, tg) is False)
+sg.sprejmi({"izklop": 27}, tg)
+preveri("Odštevanje do izklopa se pokaže na zaslonu", "27 s" in sg.sporocilo and sg.sporocilo_do > tg, sg.sporocilo)
+sg.sprejmi({"house": {"v": 12.85, "a": -5.0}, "water": {"fresh": .5, "grey": 1.0}, "tFr": 4.5}, tg)
+preveri("Podatki zadnje enote (po pretvorbi na mostu) pridejo v Kamp", sg.O["house"] == {"v": 12.85, "a": -5.0} and sg.O["water"] == {"fresh": .5, "grey": 1.0} and sg.S["tFr"] == 4.5)
 s = A.Stanje(A.AppNast(tempfile.mkdtemp())); s.govor = lambda b, j: None; t = 2000.0
 tek(20, {"speed": 60.0, "rpm": 2.5, "fuel": .5, "temp": .45, "volt": 12.4, "engine": True})
 preveri("Alternator ne polni po 15 s nizke napetosti", any("ALTERNATOR NE POLNI (12,4 V)" in x for x in s.alarmi_zdaj), s.alarmi_zdaj)

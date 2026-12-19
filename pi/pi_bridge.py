@@ -7,7 +7,10 @@
 * Ukaze s števca (samo ventilatorja: {"cmd":"fan","n":1|2,"mode":"auto"|"on"|"off"}) preveri
   in jih pošlje ESP32 – vse ostalo zavrže.
 * Doda podatke o Pi-ju: temperatura procesorja (piTemp) in stanje kontakta (ign).
-* Ob odvzemu kontakta (vhod GPIO) počaka 30 s in Pi varno ugasne.
+* Ob odvzemu kontakta počaka 30 s in Pi varno ugasne; dotik vrtljivega gumba ali ukaz z daljinca vmes pomeni
+  »ostajam« (kamp, privzeto 20 minut po zadnjem dotiku). Plošči V5.6e se javlja ({"cmd":"hb"}) in ji pred izklopom
+  pošlje {"cmd":"off"}, da ta 30 s pozneje spusti napajanje. Pretvorbe za V5.6e in zadnjo enoto: dodatki.py.
+* Vrtljivi gumb plošče 1DIN (GPIO 27/22/23) pošilja števcu ukaze knob.
 * Lokalni daljinec: telefon v istem omrežju odpre http://<pi>:8080 (daljinec.html) in prek
   ws://<pi>:8766 pošilja ukaze števcu (tema, pogled, desni pas, radio ...). Zaščiten s PIN-om
   iz nastavitve.json ("pin"); ukazi gredo samo do števca, nikoli do ESP32.
@@ -19,6 +22,11 @@ import asyncio, glob, json, os, random, re, socket, subprocess, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 SERIAL_GLOB = ["/dev/ttyUSB*", "/dev/ttyACM*"]
+try:                     # plošča V5.6e: ESP32 je na nožicah 8/10 letvice. Na Pi 5 je to /dev/ttyAMA0 (config.txt: dtparam=uart0=on).
+    if "Pi 5" in open("/proc/device-tree/model").read():      # na starejših Pi-jih je ttyAMA0 Bluetooth – tam ga ne odpiramo
+        SERIAL_GLOB.append("/dev/ttyAMA0")
+except OSError:
+    pass
 BAUD = 115200
 WS_PORT = 8765
 IGN_GPIO = 17            # vhod s kontakta prek optospojnika (V1: »Pi 11 / GND«); optospojnik vleče na maso = kontakt vklopljen
@@ -36,7 +44,18 @@ except Exception as e:   # brez modula most dela kot prej – podatke samo posre
     merilnik, MER = None, None
     print("Modul merilnik ni na voljo – kilometri in umeritve so izklopljeni:", e, flush=True)
 
+try:                     # pretvorbe za ploščo V5.6e in zadnjo enoto, vrtljivi gumb, izklop (dodatki.py v isti mapi)
+    import dodatki
+except Exception as e:
+    dodatki = None
+    print("Modul dodatki ni na voljo – plošča V5.6e, zadnja enota in vrtljivi gumb so izklopljeni:", e, flush=True)
+
 clients = set()
+plosca_v56 = False      # ESP32 se je predstavil kot plošča V5.6e (v paketu je polje "v56")
+esp_ign = None          # zadnje stanje kontakta, kot ga vidi ESP32 (True/False), in kdaj
+esp_ign_t = 0.0
+esp_cut = None          # ESP32 napoveduje izklop napajanja čez toliko sekund
+izklop = None           # dodatki.Izklop, ko je nadzor kontakta vklopljen
 ser_out = None          # odprta serijska povezava za ukaze proti ESP32
 last_from_esp = 0.0
 
@@ -87,6 +106,28 @@ def nastavitve():
             return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
+
+
+_nast_kes = [0.0, {}]
+
+
+def nast_kes():
+    """Nastavitve za pretvorbe: datoteko prebere največ enkrat na 5 s (paketi prihajajo desetkrat na sekundo)."""
+    if time.time() - _nast_kes[0] > 5:
+        _nast_kes[0], _nast_kes[1] = time.time(), nastavitve()
+    return _nast_kes[1]
+
+
+async def poslji_esp(obj):
+    """Ukaz mostu za ESP32 (javljanje, izklop). Vrne True, če je šel na žico."""
+    if ser_out is None:
+        return False
+    try:
+        await asyncio.to_thread(ser_out.write, (json.dumps(obj, separators=(",", ":")) + "\n").encode())
+        return True
+    except Exception as e:
+        print("Ukaza ni bilo mogoče poslati:", e, flush=True)
+        return False
 
 
 def remote_pin():
@@ -234,6 +275,18 @@ async def port_reader(port):
 
 def meri(obj):
     """Paket ESP32 popravi z umeritvami in mu doda kilometre."""
+    global plosca_v56, esp_ign, esp_ign_t, esp_cut
+    if isinstance(obj.get("v56"), dict):
+        plosca_v56 = True
+        c = obj["v56"].get("cut")
+        esp_cut = c if isinstance(c, int) and not isinstance(c, bool) and c >= 0 else None
+        if isinstance(obj.get("ign"), bool):
+            esp_ign, esp_ign_t = obj["ign"], time.time()
+    if dodatki:
+        try:
+            obj = dodatki.pretvori(obj, nast_kes())
+        except Exception as e:
+            print("Dodatki (pretvorba):", e, flush=True)
     if not MER:
         return obj
     try:
@@ -276,48 +329,146 @@ async def serial_loop():
         await asyncio.sleep(2)
 
 
-def kontakt_vklopljen():
-    """Nadzor kontakta vklopi šele, ko je GPIO 17 res ožičen (nastavitve.json: "kontakt": true).
-    Na mizi je izklopljen – sicer bi se Pi brez signala kontakta po 30 s ugasnil."""
-    try:
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "nastavitve.json")) as f:
-            return bool(json.load(f).get("kontakt", False))
-    except (OSError, ValueError):
-        return False
+def kontakt_nacin():
+    """Kako most nadzira kontakt (nastavitve.json, "kontakt"):
+      true   – vhod GPIO 17 (optični sklopnik na plošči)
+      "ne"   – nadzor izklopljen: Pi se ne ugasne sam (ostane samo varovalo plošče V5.6e po 4 urah)
+      false ali ni vpisano – stara plošča: Pi se ne ugasne sam (miza). Plošča V5.6e pa kontakt meri sama in ga
+               pošilja v vsakem paketu, zato pri njej nadzor dela tudi brez nastavitve."""
+    k = nastavitve().get("kontakt")
+    return "gpio" if k is True else "ne" if k == "ne" else "esp"
+
+
+async def ugasni_pi(razlog):
+    print(razlog, "– varen izklop", flush=True)
+    await poslji_esp({"cmd": "off"})          # ESP32 po tem ukazu čez 30 s spusti napajanje plošče
+    if MER:
+        MER.shrani()
+    subprocess.run(["sudo", "systemctl", "poweroff"])
 
 
 async def pi_loop():
-    """Vsako sekundo pošlje stanje Pi-ja in nadzira kontakt."""
+    """Vsako sekundo pošlje stanje Pi-ja, se javi ESP32 in nadzira kontakt."""
+    global izklop
     ign = None
-    if not kontakt_vklopljen():
-        print("Nadzor kontakta izklopljen (način za mizo) – Pi se ne bo sam ugasnil", flush=True)
-    else:
+    nacin = kontakt_nacin()
+    n = nastavitve()
+    if nacin == "ne":
+        print("Nadzor kontakta izklopljen – Pi se ne bo sam ugasnil", flush=True)
+    elif nacin == "esp":
+        print("Nadzor kontakta: samo s ploščo V5.6e (stanje kontakta pošilja ESP32); s staro ploščo se Pi ne ugasne sam", flush=True)
+    elif nacin == "gpio":
       try:
         from gpiozero import DigitalInputDevice
         ign = DigitalInputDevice(IGN_GPIO, pull_up=True)   # aktivno nizko: value = 1, ko optospojnik sklene na maso
       except Exception as e:
         print("GPIO za kontakt ni na voljo:", e, flush=True)
+    if dodatki and nacin != "ne":
+        s_ = n.get("izklopS", SHUTDOWN_DELAY)
+        k_ = n.get("kampMin", 20)
+        ok = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+        izklop = dodatki.Izklop(s_ if ok(s_) else SHUTDOWN_DELAY, (k_ if ok(k_) else 20) * 60)
     off_since = None
+    zadnji_hb = 0.0
     while True:
-        on = bool(ign.value) if ign else True
+        zdaj = time.time()
+        if zdaj - zadnji_hb >= 3:                 # javljanje: dokler Pi dela, ESP32 po odvzemu kontakta drži napajanje
+            zadnji_hb = zdaj
+            await poslji_esp({"cmd": "hb"})
+        if ign:
+            on = bool(ign.value)
+        elif nacin == "esp" and plosca_v56 and esp_ign is not None and zdaj - esp_ign_t < 5:
+            on = esp_ign
+        else:
+            on = None                              # stanja kontakta ne poznamo: ne ugašaj
         pkt = {"ign": on} if ign else {}
         t = cpu_temp()
         if t is not None:
             pkt["piTemp"] = round(t, 1)
-        await broadcast(pkt)
-        if not on:
-            off_since = off_since or time.time()
-            if time.time() - off_since > SHUTDOWN_DELAY:
-                print("Kontakt izklopljen – varen izklop", flush=True)
-                if MER:
-                    MER.shrani()
-                subprocess.run(["sudo", "systemctl", "poweroff"])
+        if esp_cut is not None and esp_cut <= 60 and zdaj - last_from_esp < 5:
+            # varovalo na plošči: ESP32 bo čez manj kot minuto izklopil napajanje ne glede na Pi
+            await broadcast(dict(pkt, izklop=esp_cut))
+            if esp_cut <= 45:
+                await ugasni_pi("Plošča napoveduje izklop napajanja")
                 return
-        else:
-            off_since = None
+        elif on is None:
+            await broadcast(pkt)
+        elif izklop:
+            dej, sek = izklop.korak(on, zdaj)
+            if dej == "opozori":
+                pkt["izklop"] = sek
+            await broadcast(pkt)
+            if dej == "ugasni":
+                await ugasni_pi("Kontakt izklopljen")
+                return
+        else:                                      # brez modula dodatki: kot prej, 30 s po odvzemu kontakta
+            await broadcast(pkt)
+            if not on:
+                off_since = off_since or zdaj
+                if zdaj - off_since > SHUTDOWN_DELAY:
+                    await ugasni_pi("Kontakt izklopljen")
+                    return
+            else:
+                off_since = None
         if t is not None and t > 85:
             print("OPOZORILO: Pi se pregreva", t, throttled(), flush=True)
         await asyncio.sleep(1)
+
+
+# ---------------- vrtljivi gumb na plošči 1DIN ----------------
+GUMB_A, GUMB_B, GUMB_T = 27, 22, 23     # letvica Pi: nožice 13, 15, 16 (prek 470 Ω na plošči V5.6e)
+
+
+def dotik():
+    if izklop:
+        izklop.dotik(time.time())
+
+
+def gumb_zazeni(zanka):
+    """Vrtenje -> {"remote":{"cmd":"knob","arg":±1}}, kratek pritisk -> "press", držanje 1 s -> "hold".
+    Brez plošče 1DIN nožice mirujejo na notranjih uporih in se ne zgodi nič. Izklop: nastavitve.json "gumb": false."""
+    n = nastavitve()
+    if not dodatki or n.get("gumb") is False:
+        return None
+    try:
+        from gpiozero import DigitalInputDevice, Button
+        a = DigitalInputDevice(GUMB_A, pull_up=True)
+        b = DigitalInputDevice(GUMB_B, pull_up=True)
+        t = Button(GUMB_T, pull_up=True, hold_time=1.0, bounce_time=0.03)
+    except Exception as e:
+        print("Vrtljivi gumb ni na voljo:", e, flush=True)
+        return None
+    daj = dodatki.Dajalnik(n.get("gumbKorak", 2), bool(n.get("gumbObrni")), 1 - a.value, 1 - b.value)
+    zaklep = threading.Lock()
+
+    def poslji(arg):
+        dotik()
+        asyncio.run_coroutine_threadsafe(broadcast({"remote": {"cmd": "knob", "arg": arg}}), zanka)
+
+    def zasuk():
+        with zaklep:
+            k = daj.spremeni(1 - a.value, 1 - b.value)       # value = 1 pomeni sklenjeno na maso
+        if k:
+            poslji(k)
+
+    for d in (a, b):
+        d.when_activated = zasuk
+        d.when_deactivated = zasuk
+    drzan = [False]
+
+    def drzi():
+        drzan[0] = True
+        poslji("hold")
+
+    def spusti():
+        if not drzan[0]:
+            poslji("press")
+        drzan[0] = False
+
+    t.when_held = drzi
+    t.when_released = spusti
+    print("Vrtljivi gumb: GPIO %d/%d, tipka GPIO %d" % (GUMB_A, GUMB_B, GUMB_T), flush=True)
+    return a, b, t
 
 
 # ---------------- lokalni daljinec ----------------
@@ -437,6 +588,7 @@ async def remote_handler(ws, *_):
                 await ws.send(json.dumps({"said": [[c, a] for c, a in uk]}))
                 continue
             if cmd in REMOTE_CMDS and REMOTE_CMDS[cmd](arg):
+                dotik()                       # ukaz z daljinca: nekdo še uporablja števec (podaljša kamp)
                 await broadcast({"remote": {"cmd": cmd, "arg": arg}})
             else:
                 await ws.send(json.dumps({"err": "cmd"}))
@@ -479,6 +631,7 @@ async def main():
     async with websockets.serve(ws_handler, "127.0.0.1", WS_PORT, max_size=65536), \
                websockets.serve(remote_handler, "0.0.0.0", REMOTE_WS, max_size=4096):
         print("Most posluša na ws://127.0.0.1:%d" % WS_PORT, flush=True)
+        gumb = gumb_zazeni(asyncio.get_running_loop())      # predmeti morajo ostati živi, dokler most teče
         print("Daljinec: http://%s  (ali http://%s)  PIN %s" % (info["url"], info["host"], info["pin"]), flush=True)
         await asyncio.gather(serial_loop(), pi_loop(), meril_loop(), glas_loop())
 

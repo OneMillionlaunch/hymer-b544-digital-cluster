@@ -26,6 +26,7 @@ cp index.html pi_bridge.py pi_loader.py "$CILJ/"
 [ -f daljinec.html ] && cp daljinec.html "$CILJ/"
 [ -f pi_ble.py ] && cp pi_ble.py "$CILJ/"
 [ -f merilnik.py ] && cp merilnik.py "$CILJ/"
+[ -f dodatki.py ] && cp dodatki.py "$CILJ/"      # plošča V5.6e, zadnja enota, vrtljivi gumb, izklop
 [ -f glas.py ] && cp glas.py "$CILJ/"          # glasovni ukazi (mikrofon na Pi-ju potrebuje še vosk in model – glej glas.py)
 # samostojna aplikacija števca (brez brskalnika) – izbira z: bash izberi_stevec.sh app | brskalnik
 [ -f stevec_app.py ] && cp stevec_app.py "$CILJ/"
@@ -128,6 +129,8 @@ echo "== Napajanje: pretvornik 5 V / 10 A prek navadnega USB-C (brez USB-PD) =="
 # Brez tega Pi 5 omeji USB vrata na 600 mA (ESP32, GPS) in javlja nizko napajanje.
 CFG=/boot/firmware/config.txt
 grep -q '^usb_max_current_enable=1' "$CFG" || echo 'usb_max_current_enable=1' | sudo tee -a "$CFG" >/dev/null
+# Plošča V5.6e: ESP32 je s Pi-jem povezan prek letvice (nožici 8 in 10). Na Pi 5 to vklopi serijska vrata /dev/ttyAMA0.
+grep -q '^dtparam=uart0=on' "$CFG" || echo 'dtparam=uart0=on' | sudo tee -a "$CFG" >/dev/null
 TMP=$(mktemp)
 sudo rpi-eeprom-config > "$TMP"
 if ! grep -q '^PSU_MAX_CURRENT=5000' "$TMP"; then

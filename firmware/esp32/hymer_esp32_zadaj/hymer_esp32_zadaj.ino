@@ -12,7 +12,7 @@
  *
  * Kam pošilja:
  *   1) USB (115200): ena vrstica JSON na 2 s, z vsemi surovimi vrednostmi – za preizkus na mizi.
- *   2) ESP-NOW (brezžično, brez usmerjevalnika, kanal 1): krajši paket {"rear":1,...} vsem v dosegu. Sprejem na sprednji plošči še ni napisan.
+ *   2) ESP-NOW (brezžično, brez usmerjevalnika, kanal 1): krajši paket {"rear":1,...} vsem v dosegu. Sprejme ga glavna plošča V5.6e (program hymer_esp32_v56e) in ga posreduje Pi-ju.
  *
  * Bluetooth: enota samo POSLUŠA oddaje v okolici in jih izpiše na USB ({"ble":...}). Tako se bo dalo prebrati obliko oddaje
  *   brezžičnih tipal nivoja (npr. Simarine STR1), ko bo tipalo pri roki. Pretvorba v odstotke za nobeno tipalo še ni napisana.

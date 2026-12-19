@@ -51,13 +51,15 @@ NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oil
 OBJR = {"vib": {"hz": (0, 300), "q": (0, 1), "a": (0, 4)}, "gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
         "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
                  "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
-APPV = "A1.11"
+APPV = "A1.12"
 REZERVOAR = 70.0         # litri, če prostornina ni vpisana v daljincu (Ducato 280/290: 70 l)
 SERV = [("olje", "Olje in filter", 10000), ("zrak", "Zračni filter", 20000), ("gorivo", "Filter goriva", 20000), ("jermen", "Zobati jermen", 60000)]
 MEJE = {"headMax": 115, "egtMax": 650, "oilIdle": .5, "oilHi": 1.2, "voltMin": 13.2, "riseMax": .4}   # kot LIMDEF v index.html
 OPOZ = {"olje": "Tlak olja", "bat": "Polnjenje", "temp": "Temperatura motorja", "zavore": "Zavore", "filter": "Zračni filter",
         "voda": "Voda v filtru goriva", "gorivo": "Rezerva goriva"}
-MOVING_OK = {"page": ("drive", "nav"), "night": 1, "voice": 1, "sentry": 1, "side": 1, "radio": 1}
+MOVING_OK = {"page": ("drive", "nav"), "night": 1, "voice": 1, "sentry": 1, "side": 1, "radio": 1, "knob": 1}
+STRANI_GUMB = ("drive", "nav", "park", "cool", "service", "settings")     # vrstni red pogledov za tipko vrtljivega gumba
+SV_MIN, SV_KORAK = .15, .05                                               # najmanjša svetlost in korak na en zaskok gumba
 EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PODATKE …": "WAITING FOR DATA…",
       "NI SIGNALA GPS – HITROST JE OCENA": "NO GPS SIGNAL – SPEED IS AN ESTIMATE",
       "KILOMETRI NISO VNESENI – vpiši jih v daljincu": "ODOMETER NOT SET – enter it in Hymer Remote",
@@ -67,6 +69,7 @@ EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PO
       "Zračni filter": "Air filter", "Filter goriva": "Fuel filter", "Zobati jermen": "Timing belt", "čez": "in",
       "ZAMUJEN": "OVERDUE", "Servis zabeležen": "Service logged", "Med vožnjo ni dovoljeno": "Not allowed while driving",
       "Nočni način": "Night mode", "Ta stran v aplikaciji še ni narejena": "This page is not built in the app yet",
+      "Svetlost": "Brightness", "Dnevni način": "Day mode", "Izklop čez": "Power off in", "pritisni gumb, če ostaneš": "press the knob to stay",
       "Retro podoba": "Retro skin",
       "NIZEK TLAK OLJA – varno ustavite in ugasnite motor": "LOW OIL PRESSURE – stop safely and switch off the engine",
       "PREGREVANJE – varno ustavite": "OVERHEATING – stop safely", "Odprta bivalna vrata": "Habitation door open",
@@ -142,7 +145,7 @@ def tr(jezik, b):
 
 class AppNast:
     """Nastavitve aplikacije, ki morajo preživeti ponovni zagon (app_stanje.json)."""
-    PRIVZETO = {"night": False, "lang": "sl", "servis": {}, "sentry": False, "voice": False, "auto": True, "radioI": 0, "ckey": "", "cmdN": 0, "tema": "retroskin", "zaslon": [], "daljinec_ok": False, "hlajenje": False}
+    PRIVZETO = {"night": False, "lang": "sl", "servis": {}, "sentry": False, "voice": False, "auto": True, "radioI": 0, "ckey": "", "cmdN": 0, "tema": "retroskin", "zaslon": [], "daljinec_ok": False, "hlajenje": False, "svD": 1.0, "svN": .55}
 
     def __init__(self, mapa=None):
         self.pot = os.path.join(mapa or HERE, "app_stanje.json")
@@ -2600,6 +2603,7 @@ class Stanje:
         self.nast = nast or AppNast(os.path.join("/tmp", "hymer-app-%d" % os.getpid()))
         self.ukazi = []                          # ukazi z daljinca, ki čakajo na glavno zanko
         self.sonce_noc = None                    # zadnje stanje po soncu (None: še ni lege z GPS-a)
+        self.sv_caka = None                      # čas zadnjega zasuka gumba: podoba se z novo svetlostjo sestavi, ko se gumb umiri
         self.daljinec, self.daljinec_viden, self.daljinec_t = None, False, None
         self.zagon_t = None                      # čas zahtevanega zagonskega preizkusa
         self.sporocilo, self.sporocilo_do = "", 0.0
@@ -2869,6 +2873,11 @@ class Stanje:
                     self.ukazi.append((v["cmd"], v.get("arg")))
                     self._daljinec_tu()
                     continue
+                elif k == "izklop":                # most odšteva do izklopa po odvzemu kontakta
+                    if st(v) and 0 <= v <= 3600:
+                        J = self.nast["lang"]
+                        self.povej("%s %d s – %s" % (tr(J, "Izklop čez"), int(v), tr(J, "pritisni gumb, če ostaneš")), t, 1.6)
+                    continue
                 elif k == "remoteInfo" and isinstance(v, dict):
                     self.daljinec = {i: str(v.get(i, "")) for i in ("pin", "url", "host")}
                     self.daljinec_t = self.daljinec_t or t
@@ -2917,11 +2926,50 @@ class Stanje:
             if self.nast["night"] != noc:
                 self.ukazi.append(("night", noc))
 
+    def svetlost(self):
+        """Svetlost podobe 0..1: posebej za dan in za noč, nastavlja se z vrtljivim gumbom."""
+        v = self.nast["svN" if self.nast["night"] else "svD"]
+        return min(1.0, max(SV_MIN, v)) if isinstance(v, float) else (.55 if self.nast["night"] else 1.0)
+
+    def svetlost_zrela(self, t):
+        """True enkrat, ko je od zadnjega zasuka gumba minilo 0,3 s: takrat se podoba sestavi z novo svetlostjo."""
+        if self.sv_caka is not None and t - self.sv_caka >= .3:
+            self.sv_caka = None
+            return True
+        return False
+
+    def _gumb(self, arg, t):
+        """Vrtljivi gumb plošče 1DIN: vrtenje = svetlost, kratek pritisk = naslednji pogled, držanje = dan/noč."""
+        J = self.nast["lang"]
+        if isinstance(arg, int) and not isinstance(arg, bool) and arg in (1, -1):
+            k = "svN" if self.nast["night"] else "svD"
+            nova = round(min(1.0, max(SV_MIN, self.svetlost() + arg * SV_KORAK)), 2)
+            if nova != self.nast[k]:
+                self.nast.nastavi(k, nova)
+                self.sv_caka = t
+            self.povej("%s %d %%" % (tr(J, "Svetlost"), round(nova * 100)), t, 1.5)
+            return False
+        if arg == "hold":
+            self.nast.nastavi("night", not self.nast["night"])
+            self.povej(tr(J, "Nočni način") if self.nast["night"] else tr(J, "Dnevni način"), t, 2.0)
+            return True
+        if arg == "press":
+            if self.vozi(t):
+                krog = MOVING_OK["page"]
+            else:
+                krog = STRANI_GUMB
+            i = krog.index(self.stran) if self.stran in krog else -1
+            self.kam_samodejno = False
+            self.stran = krog[(i + 1) % len(krog)]
+        return False
+
     def ukaz(self, cmd, arg, t):
         """Izvede ukaz z daljinca. Vrne True, če je treba podobo sestaviti znova (svetlost)."""
         J = self.nast["lang"]
         if cmd == "_stanje":
             return False
+        if cmd == "knob":
+            return self._gumb(arg, t)
         if self.vozi(t):
             ok = MOVING_OK.get(cmd)
             if not ok or (isinstance(ok, tuple) and arg not in ok):
@@ -3453,7 +3501,9 @@ def predvajaj_uvod(zaslon, zw, zh, n, stanje=None, svetlost=1.0, hitrost=1.0, po
 def tek_zaslon():
     n = nastavitve()
     nast = AppNast()
-    svetlost = lambda: .55 if nast["night"] else 1.0
+    def svetlost():                                    # posebej za dan in noč (vrtljivi gumb); meje kot v Stanje.svetlost
+        v = nast["svN" if nast["night"] else "svD"]
+        return min(1.0, max(SV_MIN, v)) if isinstance(v, float) else (.55 if nast["night"] else 1.0)
     # Podoba števca se pripravi že med čakanjem na zaslon – za velikost zaslona iz prejšnjega zagona.
     pripravljen = {}
 
@@ -3535,13 +3585,17 @@ def tek_zaslon():
             if stanje.ukazi:                                       # ukazi z daljinca
                 with stanje.z:
                     cakajo, stanje.ukazi = stanje.ukazi, []
+                znova = False
                 for cmd, arg in cakajo:
-                    if cmd != "_stanje":
+                    if cmd not in ("_stanje", "knob"):
                         log("Ukaz:", cmd, repr(arg)[:40])
                     if stanje.ukaz(cmd, arg, zdaj):
-                        risar = naredi_risarja(zw, zh, n, svetlost(), stanje.nast["tema"], stanje.nast["lang"])   # nočni način, nova tema ali jezik
-                        risar.vse_znova()                          # nova podoba čez staro, brez vmesne črnine
-                        t_celo = 0.0
+                        znova = True
+                if znova:                                          # več ukazov hkrati (hitro vrtenje gumba): podobo sestavi enkrat
+                    stanje.sv_caka = None
+                    risar = naredi_risarja(zw, zh, n, svetlost(), stanje.nast["tema"], stanje.nast["lang"])   # nočni način, nova tema ali jezik
+                    risar.vse_znova()                              # nova podoba čez staro, brez vmesne črnine
+                    t_celo = 0.0
                 izhod.put({"state": stanje.za_daljinec(zdaj)})
                 t_stanje = zdaj
             elif zdaj - t_stanje > 3:                              # kot localPush v brskalniku: daljinec vidi tudi samodejne spremembe
@@ -3552,6 +3606,10 @@ def tek_zaslon():
                     except queue.Empty:
                         break
                 izhod.put({"state": stanje.za_daljinec(zdaj)})
+            if stanje.svetlost_zrela(zdaj):                        # gumb se je umiril: podoba z novo svetlostjo
+                risar = naredi_risarja(zw, zh, n, svetlost(), stanje.nast["tema"], stanje.nast["lang"])
+                risar.vse_znova()
+                t_celo = 0.0
             st = stanje.korak(zdaj - zadnji, zdaj)
             zadnji = zdaj
             if stanje.cas_za_posodobitev(zdaj):
