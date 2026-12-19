@@ -457,6 +457,19 @@ R0805('R83','4,7 kΩ','C17673',45*G,86*G,'VINB','RP1',vert=True)
 # (kondenzatorja za tipko VKLOP ni: tipko se drži, dokler se plošča ne zbudi – odločitev 18. 12.)
 XO[0]=OFF
 
+# ---------- prag na vhodih lučk: 470 Ω vzporedno z diodo sklopnika ----------
+# Brez njega sklopnik vklopi že pri ~2 V. V vozilu je na žici dolgih luči pri kratkih lučeh 3,6 V (stara masa žarometa),
+# zato je modri znak gorel ves čas. S 470 Ω (ob 2,2 kΩ zaporedno) vhod vklopi šele nad ~6,5 V; pri 12 V gre skozi diodo še ~2,3 mA.
+# Ne dobijo ga: W (izmenični signal alternatorja), K3/4 in K3/6 (olje, akumulator: lučki z lastnim tokokrogom), PI (kontakt: med zaganjanjem
+# napetost pade in Pi se ne sme ugasniti), IN1/IN2 (prosta vhoda za poljubno napetost).
+PRAG={'K1/4','K1/5','K2/4','K2/5','K2/6','K3/2','K4/2','K4/3','K4/4','K4/5','K4/6','VZV','PLOV','VAR1','VAR2'}
+for k,(name,inp,com,out,rv) in enumerate(chans):
+    if name not in PRAG: continue
+    i=k+1; cx=snap(9.525+CP*k); yy=21.6
+    P(f'R{100+i}',1,cx+0.77,yy,f'M{i}','R',0.5,0.6,'T'); P(f'R{100+i}',2,cx+1.77,yy,com,'R',0.5,0.6,'T')
+    part(f'R{100+i}','470 Ω','C25117','0402',cx+1.27,yy,0)
+    ZONE(f'M{i}',cx+0.42,yy,cx+0.75,22.6); ZONE(com,cx+1.79,yy,cx+2.12,22.6)
+
 # ================= V5.6e: telo plošče višje za 7,62 mm (12 korakov mreže) =================
 # Vrsta sklopnikov spodaj ostane, vse nad njo (čipi, ESP32, sponke, pas +5 V) gre gor; levi napajalni del ostane, gor gredo le sponke.
 # Pi 5 in njegova distančnika ostanejo na mestu (Pi je že prej segal čez zgornji rob), zato se zunanja mera plošče ne spremeni.
