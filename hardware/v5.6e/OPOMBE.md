@@ -15,11 +15,20 @@ Datoteke za naročilo: `Hymer_V5.6f_Gerber.zip`, `Hymer_V5.6f_BOM.csv`, `Hymer_V
 - poročilo »tuje sledi preblizu blazinic« v `preveri.py` je pri okroglih blazinicah sponk lažno (šteje jih kot pravokotnike);
   prava najmanjša razdalja sled–blazinica sponke je 0,21 mm
 
-## Še odprto pred naročilom (v JLCONE)
-- v JLCONE 20. 12. preverjeno s seznamom delov prejšnje različice (z MPU-6050): vseh 48 vrst delov na zalogi, številke se ujemajo;
-  LIS3DHTR (C15134) na zalogi 341 kosov. S končnim seznamom (LIS3DHTR) plošča še ni bila naložena.
-- odtis in zasuk čipa U30 v predogledu postavitve JLCONE (nožica 1 levo zgoraj, kot na sliki `Hymer_V5.6f_tipalo_nagiba.png`);
-  odtis je narisan po razporedu 5 + 3 + 5 + 3 blazinic, mere blazinic niso primerjane z odtisom v knjižnici JLCPCB
-- pri vrsticah sponk KF301 in letvic JLCONE sam ne označi kljukice (opozorilo »multiple types«): treba jih je označiti ročno
-- držalo ploščate varovalke (še ni na plošči): LCSC C142933 (178.6764.0001, 30 A), na zalogi 6601 kosov; odtis je treba narisati po podatkovnem listu
-- smer osi čipa: nastavi se v programu na Pi-ju (`nastavitve.json`, "nagib"), ko bo plošča na mizi
+## Popravki 20. 12. (po pregledu postavitve v JLCONE)
+- **Priključek JDIN (ploščati kabel 2×7):** vrsti blazinic sta zamenjani (blazinica 1 je zdaj levo spodaj, ob zarezi ohišja).
+  Prej je bil odtis zrcalen glede na ploščo 1DIN in bi kabel 1 : 1 zamenjal pare (L1↔L2, L3↔L4, LW↔ENA, ENB↔ENS, WAKE↔GND).
+  Plošča je na novo povezana: 0 neuspelih, 0 kršitev, najmanjši razmik 0,152 mm, 159 omrežij povezanih.
+- **Sponke KF301:** zasuk v datoteki postavitve obrnjen za 180° (prej je odprtina za žico gledala v notranjost plošče).
+  Enako popravljeno na plošči ZADAJ V1. V nagnjenem 3D pogledu JLCONE odprtine zdaj gledajo proti robu.
+
+## Stanje v JLCONE (20. 12.)
+- plošča je v košarici s končnimi datotekami: 5 plošč + 2 sestavljeni, ENIG, Standard PCBA, zgornja stran;
+  47 vrst delov, vse na zalogi; vrstice KF301 in letvic je treba označiti ročno
+- v predogledu preverjeno: U30 (nožica 1 levo zgoraj), D1, D2, D3, DZ1, C19/C20, Q1, U24, U25, U28, optični sklopniki
+- ni preverjeno od blizu: D11–D16, lučke LD71–73, usmeritev priključkov JST XH (pri teh velja napis na plošči);
+  mere blazinic U30 niso primerjane z odtisom v knjižnici JLCPCB
+- zareza priključka JDIN je v predogledu spodaj na obeh ploščah (glavni in 1DIN); razpored nožic glede na zarezo
+  je vzet po običajnem pravilu za te priključke, s podatkovnim listom dela C11215 ni bil primerjan
+- držalo ploščate varovalke ni na plošči (ni zanesljivih mer odtisa): varovalka gre v držalo na žici +30
+- smer osi čipa nagiba se nastavi v programu na Pi-ju (`nastavitve.json`, "nagib"), ko bo plošča na mizi

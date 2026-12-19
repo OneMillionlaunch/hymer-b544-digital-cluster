@@ -57,7 +57,7 @@ def TERM(ref,x,nets,labs):                             # KF301 5,08 mm, 2 ali 3 
     n=len(nets)
     for i,(net,l) in enumerate(zip(nets,labs)):
         P(ref,i+1,sn(x+5.08*i),sn(58.4),net,'C',2.3,None,'TB',1.3); label(l,sn(x+5.08*i),53.2,0.7,90)
-    part(ref,f'KF301-5.0-{n}P','C474881' if n==2 else 'C474882','KF301',sn(x+2.54*(n-1)),58.4,0,True); box(sn(x)-2.0,54.6,sn(x+5.08*(n-1))+2.5,61.8)
+    part(ref,f'KF301-5.0-{n}P','C474881' if n==2 else 'C474882','KF301',sn(x+2.54*(n-1)),58.4,180,True); box(sn(x)-2.0,54.6,sn(x+5.08*(n-1))+2.5,61.8)
 def _crta(net,x0,y0,x1,y1,w=0.25): ZONE(net,min(x0,x1)-w/2,min(y0,y1)-w/2,max(x0,x1)+w/2,max(y0,y1)+w/2)
 def VSSOP10(ref,val,lcsc,xc,yc,nets):                  # korak 0,5; uporabljene nožice razpeljane na blazinice 0,8 x 0,8 v mreži
     for k in range(5):

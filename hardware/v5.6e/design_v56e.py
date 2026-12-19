@@ -109,7 +109,7 @@ for gr in groups:
             n=gr[k]; net='GND' if n.startswith('GND') else {'P5V':'V5'}.get(n,n)
             P(ref,i+1,snap(x),snap(58.4),net,'C',2.3,None,'TB',1.3); TERMX[n]=snap(x)
             label('GND' if n.startswith('GND') else lab.get(n,n),snap(x),52.3,0.75,90); x+=5.08; k+=1
-        part(ref,f'KF301-5.0-{s}P','C474881' if s==2 else 'C474882','KF301',snap(x-5.08*(s+1)/2-0.0),58.4,0,True)
+        part(ref,f'KF301-5.0-{s}P','C474881' if s==2 else 'C474882','KF301',snap(x-5.08*(s+1)/2-0.0),58.4,180,True)
         parts[-1]['fp']='KF301'
         box(snap(x-5.08*s)-2.0,54.6,snap(x-5.08)+2.5,61.8)
     x+=2.54
@@ -181,7 +181,7 @@ sn=snap
 def TERM2(ref,x,nets,labs,ly=52.9):
     for i,(n,l) in enumerate(zip(nets,labs)):
         P(ref,i+1,sn(x+5.08*i),sn(58.4),n,'C',2.3,None,'TB',1.3); label(l,sn(x+5.08*i),ly,0.75,90)
-    part(ref,'KF301-5.0-2P','C474881','KF301',sn(x+2.54),58.4,0,True); box(sn(x)-2.0,54.6,sn(x+5.08)+2.5,61.8)
+    part(ref,'KF301-5.0-2P','C474881','KF301',sn(x+2.54),58.4,180,True); box(sn(x)-2.0,54.6,sn(x+5.08)+2.5,61.8)
 TERM2('JIN',9.525,['P30X','GND'],['+30','GND'],54.0)
 TERM2('JMON',19.685,['GND','VINB'],['GND','12V'])
 # D1 navpično: anoda zgoraj (P30X), katoda spodaj (VPRO)
@@ -219,7 +219,7 @@ for i,cx in enumerate((32.385,35.56,38.735)):
     C1206(f'C{10+i}','22µF 25V','C12891',sn(cx),sn(44.45),'V5','GND')
 ZONE('V5',L1X+4.6-1.7,44.9,40.2,L1Y+2.3); ZONE('V5',L1X+4.6-1.7,sn(44.45)+0.9,40.2,48.9)
 P('JOUT',1,sn(38.735),sn(58.4),'V5','C',2.3,None,'TB',1.3); P('JOUT',2,sn(43.815),sn(58.4),'GND','C',2.3,None,'TB',1.3)
-part('JOUT','KF301-5.0-2P','C474881','KF301',sn(41.275),58.4,0,True); box(sn(38.735)-2.0,54.6,sn(43.815)+2.5,61.8)
+part('JOUT','KF301-5.0-2P','C474881','KF301',sn(41.275),58.4,180,True); box(sn(38.735)-2.0,54.6,sn(43.815)+2.5,61.8)
 ZONE('V5',37.4,44.45+0.9,40.1,62.4)
 label('5V Pi',sn(38.735)-2.3,52.0,0.75,90); label('GND',sn(43.815),53.5,0.75,90)
 # povratna vezava, kompenzacija, frekvenca
@@ -235,7 +235,7 @@ label('HYMER CLUSTER v5.6f · Daniel Klavs · Koper · 2026',60.0,30.9,0.95)
 def TERM3(ref,x,nets,labs):
     for i,(n,l) in enumerate(zip(nets,labs)):
         P(ref,i+1,sn(x+5.08*i),sn(58.4),n,'C',2.3,None,'TB',1.3); label(l,sn(x+5.08*i),52.6,0.75,90)
-    part(ref,'KF301-5.0-3P','C474882','KF301',sn(x+5.08),58.4,0,True); box(sn(x)-2.0,54.6,sn(x+10.16)+2.5,61.8)
+    part(ref,'KF301-5.0-3P','C474882','KF301',sn(x+5.08),58.4,180,True); box(sn(x)-2.0,54.6,sn(x+10.16)+2.5,61.8)
 TERM3('JOW',52.07,['V33','OW','GND'],['3V3','TEMP','GND'])
 TERM3('JTK',69.85,['TK1','TK2','GND'],['REZ 1','REZ 2','GND'])
 R0805('R40','4,7 kΩ','C17673',sn(57.15),sn(36.83),'OW','V33',vert=True)
@@ -304,7 +304,7 @@ for j,(vx,vy) in enumerate([(47.6,5.08),(49.5,5.08),(51.4,5.08),(9.5,6.35),(14.6
     P('GV',j+1,sn(vx),sn(vy),'GND','C',1.0,None,'TB',0.3)
 # sponka 24 V na spodnjem robu (zice od spodaj)
 P('J24',1,sn(84.0),sn(8.0),'V24','C',2.3,None,'TB',1.3); P('J24',2,sn(89.08),sn(8.0),'GND','C',2.3,None,'TB',1.3)
-part('J24','KF301-5.0-2P','C474881','KF301',sn(86.5),sn(8.0),180,True); box(sn(84.0)-2.0,sn(8.0)-3.4,sn(89.08)+2.5,sn(8.0)+3.8)
+part('J24','KF301-5.0-2P','C474881','KF301',sn(86.5),sn(8.0),0,True); box(sn(84.0)-2.0,sn(8.0)-3.4,sn(89.08)+2.5,sn(8.0)+3.8)
 label('24V',sn(84.0),13.6,0.75,90); label('GND',sn(89.08),13.6,0.75,90)
 label('24 V ZASLON (po želji)',40.0,17.6,0.7)
 
@@ -404,9 +404,9 @@ XO[0]=0.0
 JDX,JDY=116*G,71*G
 JD=['V5','V5','GND','GND','DL1','DL2','DL3','DL4','DLW','ENA','ENB','ENS','WAKE','GND']
 for n in range(14):
-    P('JDIN',n+1,JDX-7.62+2.54*(n//2),JDY+(1.27 if n%2==0 else -1.27),JD[n],'R' if n==0 else 'C',1.8,None,'TB',1.1)
+    P('JDIN',n+1,JDX-7.62+2.54*(n//2),JDY+(-1.27 if n%2==0 else 1.27),JD[n],'R' if n==0 else 'C',1.8,None,'TB',1.1)
 part('JDIN','IDC 2x7 2,54','C11215','IDC-2x7',JDX,JDY,0,True); box(JDX-10.2,JDY-4.5,JDX+10.2,JDY+4.5)
-label('1DIN PLOŠČA (kabel 2x7)',JDX,JDY-5.6,0.7); label('1',JDX-9.3,JDY+1.3,0.7)
+label('1DIN PLOŠČA (kabel 2x7)',JDX,JDY-5.6,0.7); label('1',JDX-9.3,JDY-1.3,0.7)
 ZONE('V5',JDX-7.62-0.7,JDY-1.27,JDX-7.62+0.7,60.4)
 SMA('D14',104*G,37*G,'K3_4','DL1','D'); SMA('D15',110*G,37*G,'K3_6','DL2','D'); SMA('D16',116*G,37*G,'K1_5','DL3','D')
 label('OLJE AKU SVEČ',110*G,18.9,0.6)
