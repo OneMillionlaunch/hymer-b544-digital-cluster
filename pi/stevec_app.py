@@ -51,7 +51,7 @@ NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oil
 OBJR = {"vib": {"hz": (0, 300), "q": (0, 1), "a": (0, 4)}, "gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
         "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
                  "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
-APPV = "A1.5"
+APPV = "A1.6"
 REZERVOAR = 70.0         # litri, če prostornina ni vpisana v daljincu (Ducato 280/290: 70 l)
 SERV = [("olje", "Olje in filter", 10000), ("zrak", "Zračni filter", 20000), ("gorivo", "Filter goriva", 20000), ("jermen", "Zobati jermen", 60000)]
 MEJE = {"headMax": 115, "egtMax": 650, "oilIdle": .5, "oilHi": 1.2, "voltMin": 13.2, "riseMax": .4}   # kot LIMDEF v index.html
@@ -1025,11 +1025,20 @@ class Risar:
         self.bg_off = bg.copy()
         for x, y, w, h, c in LUCKE.values():
             self._zamegljen(self.bg_off, (x, y, w, h), c, 0.88)
+        # Kos prižgane lučke: okno sega malo čez rob (mehak prehod), zato so v njem sosednje lučke zakrite enako kot
+        # na ugasnjenem ozadju – sicer bi se ob prižgani lučki videl še rob sosednjih nad in pod njo.
+        self.lucka_okno = {k: R(v[0] - 9, v[1] - 9, v[2] + 18, v[3] + 18) for k, v in LUCKE.items()}
+        self.lucka_kos = {}
+        for k, o in self.lucka_okno.items():
+            ena = self.bg_on.copy()
+            for j, (x, y, w, h, c) in LUCKE.items():
+                if j != k and abs(x - LUCKE[k][0]) < 200 and abs(y - LUCKE[k][1]) < 120:
+                    self._zamegljen(ena, (x, y, w, h), c, 0.88)
+            self.lucka_kos[k] = ena.crop(o)
         if svetlost != 1.0:                                   # nočni način: vse temnejše (kot brightness(.55) v brskalniku)
             self.bg_on = ImageEnhance.Brightness(self.bg_on).enhance(svetlost)
             self.bg_off = ImageEnhance.Brightness(self.bg_off).enhance(svetlost)
-        self.lucka_okno = {k: R(v[0] - 9, v[1] - 9, v[2] + 18, v[3] + 18) for k, v in LUCKE.items()}
-        self.lucka_kos = {k: self.bg_on.crop(b) for k, b in self.lucka_okno.items()}
+            self.lucka_kos = {k: ImageEnhance.Brightness(v).enhance(svetlost) for k, v in self.lucka_kos.items()}
         # --- kazalci (s sijem) in pokrovčki ---
         self.k_velik = self._kazalec(S["kazalec"], -18, -34, 1.17, 4)
         self.k_mali = self._kazalec(S["kazalec_mali"], -13, -32.5, .58, 3)
@@ -1121,8 +1130,9 @@ class Risar:
         if kl == getattr(self, "_osn_kl", None):
             return self._osn, False
         im = self.bg_off.copy()
-        for k in luci:
-            im.paste(self.lucka_kos[k], self.lucka_okno[k][:2])
+        for k in luci:                                        # svetlejša točka zmaga: sosednji prižgani lučki si ne zakrijeta robov
+            o = self.lucka_okno[k]
+            im.paste(ImageChops.lighter(im.crop(o), self.lucka_kos[k]), o[:2])
         for (x, w, cx), c in zip(ODO_X, odo):
             self._pisi(im, c, cx, 387, self.f_odo, "#f4f4f4")
         self._pisi(im, kl[2], 491, 425, self.f_trip, "#dcecf2")
