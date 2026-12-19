@@ -35,7 +35,7 @@ ESP32 priklopi z USB kablom. Pošilja eno JSON vrstico na paket (115200 baud), n
 | rearDistance | cm, 0–500 |
 | tpms | [SL, SD, ZL, ZD] bar, 0–10 |
 | engine, handbrake, reverse, left, right, bsL, bsR, motion, door, step, mains | true / false |
-| lamps | {olje, bat, temp, zavore, nivo, …: true/false} – vsaka lučka ima svojo veljavnost 2 s |
+| lamps | {olje, bat, temp, zavore, voda, …: true/false} – vsaka lučka ima svojo veljavnost 2 s |
 | gps | {lat, lon, hdg} |
 
 Pošiljaj vsaj 5× na sekundo. Kar se 2 s ne osveži, števec šteje za neznano.

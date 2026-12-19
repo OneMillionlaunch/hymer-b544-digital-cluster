@@ -7,7 +7,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import zajem as Z
 M = Z.MERILO
-LUCKE = ["poz", "dolge", "megle", "smer", "utrip", "svecke", "nivo", "zstek", "bat", "olje", "temp", "gorivo", "zavore", "filter"]
+LUCKE = ["poz", "dolge", "megle", "smer", "utrip", "svecke", "voda", "zstek", "bat", "olje", "temp", "gorivo", "zavore", "filter"]
 MIR = {"speed": 0, "rpm": 0, "fuel": 0, "temp": 0, "odo": 0, "trip": 0}
 SKRITO = ".needle,.sneedle,.hv,#spd .odo,#spd .odo2,#tC,#rng,#trip,#info{visibility:hidden!important}"
 SAMO = "html,body,#stage{background:transparent!important}#stage *{visibility:hidden!important}#stage clipPath *,#stage defs *,%s,%s *{visibility:visible!important}"

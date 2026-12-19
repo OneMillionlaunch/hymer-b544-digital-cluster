@@ -122,7 +122,7 @@ def tek(sek, pkt, korak=.1):
     global t, d
     for i in range(int(sek / korak)):
         t += korak; s.sprejmi(pkt, t); d = s.korak(korak, t)
-tek(8, {"speed": 60.0, "rpm": 2.5, "fuel": .5, "temp": .45, "volt": 14.1, "engine": True, "lamps": {"olje": False, "temp": False, "nivo": False, "bat": False}})
+tek(8, {"speed": 60.0, "rpm": 2.5, "fuel": .5, "temp": .45, "volt": 14.1, "engine": True, "lamps": {"olje": False, "temp": False, "voda": False, "bat": False}})
 preveri("Brez napak ni opozoril", d["alarm"] == "" and s.zgod.v == [])
 tek(1, {"speed": 60.0, "rpm": 2.5, "fuel": .5, "temp": .45, "volt": 14.1, "engine": True, "lamps": {"olje": True}})
 preveri("Lučka olja med tekom motorja: samo lučka, brez napisa čez števec", "NIZEK TLAK OLJA" not in d["alarm"], d["alarm"])
@@ -138,6 +138,15 @@ tek(1, {"speed": 0.0, "rpm": .8, "fuel": .5, "temp": .45, "engine": True, "oilPr
 al = " | ".join(s.alarmi_zdaj)
 preveri("Meje: tlak olja, glava motorja, nivo, varovalka, vrata, Pi", all(x in al for x in ("TLAK OLJA 0,3 bar pod mejo 0,5 bar", "GLAVA MOTORJA 121 °C", "NIZEK NIVO HLADILNE", "VAROVALKA VENTILATORJA 1", "Odprta bivalna vrata", "Raspberry Pi se pregreva (85 °C)")), al)
 preveri("Veliko opozoril: v vrstici se menjajo", ("/%d)" % len(s.alarmi_zdaj)) in d["alarm"] and len(s.alarmi_zdaj) >= 6, d["alarm"])
+def tek2(pkt):
+    st = A.Stanje(A.AppNast(tempfile.mkdtemp())); st.govor = lambda b, j: None; tt = 5000.0
+    for i in range(80):
+        tt += .1; st.sprejmi(pkt, tt); st.korak(.1, tt)
+    return st
+s2 = tek2({"speed": 0.0, "rpm": .8, "engine": True, "volt": 14.1, "lamps": {"voda": True}})
+preveri("Lučka K1/4: opozorilo je voda v filtru goriva, ne nivo hladilne", any("VODA V FILTRU GORIVA" in x for x in s2.alarmi_zdaj) and not any("HLADILNE" in x for x in s2.alarmi_zdaj), s2.alarmi_zdaj)
+s3 = tek2({"speed": 0.0, "rpm": .8, "engine": True, "volt": 14.1, "lamps": {"nivo": True}})
+preveri("Staro ime lučke (nivo) iz starejšega ESP32 prižge isto lučko", s3.lamps.get("voda") is True and any("VODA V FILTRU GORIVA" in x for x in s3.alarmi_zdaj), s3.lamps)
 s = A.Stanje(A.AppNast(tempfile.mkdtemp())); s.govor = lambda b, j: None; t = 2000.0
 tek(20, {"speed": 60.0, "rpm": 2.5, "fuel": .5, "temp": .45, "volt": 12.4, "engine": True})
 preveri("Alternator ne polni po 15 s nizke napetosti", any("ALTERNATOR NE POLNI (12,4 V)" in x for x in s.alarmi_zdaj), s.alarmi_zdaj)

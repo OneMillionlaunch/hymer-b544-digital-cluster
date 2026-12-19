@@ -8,7 +8,7 @@ Measured on Daniel's cluster. Pin 1 is on the **left** with the PCB facing down.
 
 | Pin | Wire colour | Function |
 |---|---|---|
-| K1/4 | white-yellow | Coolant level lamp (Ž3) |
+| K1/4 | white-yellow (factory diagram: white-blue or white-yellow) | Water in fuel filter lamp (Ž3; factory no. 06371) |
 | K1/5 | brown-white | Glow plug lamp (Ž4) |
 | K2/1 | blue-red | Fuel sender, gauge input A1 |
 | K2/2 | light blue-green | not used |
@@ -46,7 +46,7 @@ Only the signal wire Ž…s is taken from each dummy bulb. The commons come from
 
 | ESP32 | Signal |
 |---|---|
-| D23 | Coolant level (K1/4) |
+| D23 | Water in fuel filter (K1/4) |
 | D22 | Glow plugs (K1/5) |
 | D21 | Unknown symbol (K2/4) |
 | D19 | Brake (K2/5) |

@@ -38,7 +38,7 @@ ODO_X = [(402.5, 22.5, 413.75), (430.8, 24.2, 442.9), (460.8, 24.7, 473.15),
 LUCKE = {  # id: (x, y, š, v, barva zakritja) – kot pravokotniki SL_* v index.html
     "poz": (87, 53, 80, 48, "#090c0e"), "dolge": (87, 107, 80, 48, "#090c0e"), "megle": (87, 161, 80, 48, "#090c0e"),
     "smer": (87, 212, 80, 48, "#090c0e"), "utrip": (87, 261, 80, 48, "#090c0e"), "svecke": (87, 306, 80, 48, "#090c0e"),
-    "nivo": (87, 357, 80, 48, "#090c0e"), "zstek": (87, 409, 80, 48, "#090c0e"),
+    "voda": (87, 357, 80, 48, "#090c0e"), "zstek": (87, 409, 80, 48, "#090c0e"),
     "bat": (1351, 269, 114, 52, "#110e0f"), "olje": (1502, 269, 114, 52, "#110e0f"), "temp": (1655, 269, 114, 52, "#110e0f"),
     "gorivo": (1351, 347, 114, 52, "#110e0f"), "zavore": (1502, 347, 114, 52, "#110e0f"), "filter": (1655, 347, 114, 52, "#110e0f")}
 UTRIPA = ("smer", "utrip")
@@ -51,12 +51,12 @@ NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oil
 OBJR = {"vib": {"hz": (0, 300), "q": (0, 1), "a": (0, 4)}, "gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
         "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
                  "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
-APPV = "A1.9"
+APPV = "A1.10"
 REZERVOAR = 70.0         # litri, če prostornina ni vpisana v daljincu (Ducato 280/290: 70 l)
 SERV = [("olje", "Olje in filter", 10000), ("zrak", "Zračni filter", 20000), ("gorivo", "Filter goriva", 20000), ("jermen", "Zobati jermen", 60000)]
 MEJE = {"headMax": 115, "egtMax": 650, "oilIdle": .5, "oilHi": 1.2, "voltMin": 13.2, "riseMax": .4}   # kot LIMDEF v index.html
 OPOZ = {"olje": "Tlak olja", "bat": "Polnjenje", "temp": "Temperatura motorja", "zavore": "Zavore", "filter": "Zračni filter",
-        "nivo": "Nivo hladilne tekočine", "gorivo": "Rezerva goriva"}
+        "voda": "Voda v filtru goriva", "gorivo": "Rezerva goriva"}
 MOVING_OK = {"page": ("drive", "nav"), "night": 1, "voice": 1, "sentry": 1, "side": 1, "radio": 1}
 EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PODATKE …": "WAITING FOR DATA…",
       "NI SIGNALA GPS – HITROST JE OCENA": "NO GPS SIGNAL – SPEED IS AN ESTIMATE",
@@ -72,6 +72,7 @@ EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PO
       "PREGREVANJE – varno ustavite": "OVERHEATING – stop safely", "Odprta bivalna vrata": "Habitation door open",
       "Izvlečena stopnica": "Step extended", "Priklopljen kabel 230 V": "230 V cable connected",
       "NIZEK NIVO HLADILNE TEKOČINE – takoj ustavite": "LOW COOLANT LEVEL – stop immediately",
+      "VODA V FILTRU GORIVA – izpustite vodo iz filtra": "WATER IN FUEL FILTER – drain the filter",
       "GLAVA MOTORJA": "CYLINDER HEAD", "zmanjšajte obremenitev": "reduce the load",
       "VAROVALKA VENTILATORJA": "FAN FUSE", "ventilator nima napajanja": "the fan has no power",
       "Krmilnik ventilatorjev ne odgovarja – deluje samo originalno termostikalo": "Fan controller not responding – only the original thermoswitch works",
@@ -2107,7 +2108,7 @@ class RisarTema(Risar):
                           ((435, 283, 505, 332), (1132, 206), 1.0, "gol"), ((715, 283, 825, 332), (1112, 278), 1.0, "gol")],
                  "cisti": [((790, 80, 832, 132), (834, 80)), ((790, 283, 832, 335), (834, 283))],   # ostanki napisov desno od zemljevida: prekrij s čistim ozadjem zraven
                  "lucke": {"x": (52, 104), "y0": 56, "korak": 48,
-                           "red": (("poz", "dolge", "megle", "smer", "utrip", "svecke", "nivo"), ("zstek", "bat", "olje", "temp", "gorivo", "zavore", "filter"))}},
+                           "red": (("poz", "dolge", "megle", "smer", "utrip", "svecke", "voda"), ("zstek", "bat", "olje", "temp", "gorivo", "zavore", "filter"))}},
     }
 
     @property
@@ -2742,12 +2743,12 @@ class Stanje:
         for k, b in (("door", "Odprta bivalna vrata"), ("step", "Izvlečena stopnica"), ("mains", "Priklopljen kabel 230 V")):
             if sv(k, t) and S.get(k) is True:
                 out.append(tr(J, b))
-        nivo = self._luc("nivo", t)
-        if nivo:
-            out.append(tr(J, "NIZEK NIVO HLADILNE TEKOČINE – takoj ustavite"))
+        # K1/4 je po tovarniški shemi lučka »voda v filtru goriva« (06371), ne nivo hladilne tekočine (popravek 19. 12.)
+        if self._luc("voda", t):
+            out.append(tr(J, "VODA V FILTRU GORIVA – izpustite vodo iz filtra"))
         c = O.get("cool")
         if sv("cool", t) and c:
-            if c.get("lvl") == 0 and not nivo:
+            if c.get("lvl") == 0:
                 out.append(tr(J, "NIZEK NIVO HLADILNE TEKOČINE – takoj ustavite"))
             if c.get("h", 0) > MEJE["headMax"]:
                 out.append("%s %d °C – %s" % (tr(J, "GLAVA MOTORJA"), round(c["h"]), tr(J, "zmanjšajte obremenitev")))
@@ -2837,6 +2838,8 @@ class Stanje:
                     self.S[k] = v
                 elif k == "lamps" and isinstance(v, dict):
                     for i, on in v.items():
+                        if i == "nivo":      # starejši program ESP32 pošilja lučko K1/4 še pod starim imenom
+                            i = "voda"
                         if i in LUCKE and isinstance(on, bool):
                             self.lamps[i] = on
                             self.cas["lamp:" + i] = t

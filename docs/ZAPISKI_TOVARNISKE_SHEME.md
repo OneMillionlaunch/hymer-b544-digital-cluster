@@ -34,8 +34,9 @@ zato velja: A = K4, B = K3, C = K2, D = K1, številka kontakta je zrcalna (pri 6
 ## Kaj to pomeni
 - Vezava plošče se ujema s tovarniško na vseh kontaktih, ki jih beremo.
 - K2/4 (»neznan simbol«) je zamašen zračni filter – dodano v program ESP32 kot `filter`.
-- K1/4 je po shemah za 1,93 D/TD lučka za vodo v filtru goriva, ne nivo hladilne tekočine. V programu in na števcu je še vedno
-  »nivo hladilne tekočine« – ČAKA na potrditev na vozilu (znak na originalnem števcu, barva žice).
+- K1/4 je po shemah za 1,93 D/TD lučka za vodo v filtru goriva, ne nivo hladilne tekočine. Popravljeno 19. 12. (aplikacija A1.10,
+  program ESP32, spletni prikaz): lučka se imenuje `voda`, opozorilo je »VODA V FILTRU GORIVA«. Opozorilo za nizek nivo hladilne
+  tekočine ostane samo za dodatni plovec (krmilnik hlajenja). Znak lučke je ostal isti; na vozilu še ni preverjeno.
 - Lučka zavor združuje več stikal; pri nekaterih Hymerjih je nanjo vezana tudi vstopna stopnica.
 - Plovec goriva: ko nivo pada, upornost raste. Vrednosti upornosti v priročniku niso navedene.
 - Alternator je v shemah narisan samo s sponkama B+ in D+. Sponke W shema ne kaže; ali jo ima Danielov alternator, je treba

@@ -83,7 +83,7 @@ void loop() {
     "{\"speed\":%.1f,\"rpm\":%.2f,\"temp\":%.3f,\"fuel\":%.3f,\"volt\":%.2f,"
     "\"oilPressure\":%.2f,\"boost\":%.2f,\"egt\":%.0f,\"oilTemp\":%.0f,"
     "\"engine\":%s,\"handbrake\":%s,\"reverse\":false,\"left\":%s,\"right\":%s,"
-    "\"lamps\":{\"olje\":%s,\"bat\":%s,\"temp\":false,\"zavore\":%s,\"nivo\":false,"
+    "\"lamps\":{\"olje\":%s,\"bat\":%s,\"temp\":false,\"zavore\":%s,\"voda\":false,"
     "\"dolge\":%s,\"smer\":%s,\"poz\":true,\"megle\":false,\"svecke\":%s,\"gorivo\":%s}}",
     speed, rpm, temp, fuel, volt, oilP, boost, egt, oilT,
     engine ? "true" : "false", handbrake ? "true" : "false",

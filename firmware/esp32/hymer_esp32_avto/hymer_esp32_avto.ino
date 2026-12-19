@@ -5,7 +5,7 @@
  * Ko lučka sveti, je pin LOW.
  *
  *  Signal                 Veglia     ESP32 (tiskanina »Hymer vmesnik V1«)
- *  Nivo vode              Ž3s K1/4   D23
+ *  Voda v filtru goriva   Ž3s K1/4   D23   (tovarniška shema: 06371, tipalo 07033)
  *  Grelne svečke          Ž4s K1/5   D22
  *  Zračni filter (K2/4; tovarniška shema: 06395)          Ž5s K2/4   D21
  *  Zavore / ročna         Ž6s K2/5   D19
@@ -51,7 +51,7 @@
 
 // ---------- pini ----------
 // razpored za tiskanino »Hymer vmesnik V1«
-const uint8_t P_NIVO=23, P_SVECKE=22, P_NEZNAN=21, P_ZAVORE=19, P_REZERVA=18, P_TEMPL=5,
+const uint8_t P_VODA=23, P_SVECKE=22, P_NEZNAN=21, P_ZAVORE=19, P_REZERVA=18, P_TEMPL=5,
               P_OLJE=4, P_BAT=15, P_UTRIP=32, P_SMER=33, P_MEGLE=25, P_DOLGE=26, P_POZ=27,
               P_REVERSE=13, P_RPM=14, I2C_SDA=17, I2C_SCL=16;
 
@@ -347,7 +347,7 @@ void setup() {
   esp_task_wdt_init(3, true);
 #endif
   esp_task_wdt_add(NULL);
-  const uint8_t ins[] = {P_NIVO,P_SVECKE,P_NEZNAN,P_ZAVORE,P_REZERVA,P_OLJE,P_BAT,P_UTRIP,P_SMER,P_MEGLE,P_DOLGE,P_POZ,P_REVERSE};
+  const uint8_t ins[] = {P_VODA,P_SVECKE,P_NEZNAN,P_ZAVORE,P_REZERVA,P_OLJE,P_BAT,P_UTRIP,P_SMER,P_MEGLE,P_DOLGE,P_POZ,P_REVERSE};
   for (uint8_t p : ins) pinMode(p, INPUT_PULLUP);
   pinMode(P_TEMPL, INPUT_PULLUP);   // na vmesniku V1 notranji pull-up (D5)
   pinMode(P_RPM, INPUT_PULLUP);
@@ -478,10 +478,10 @@ void loop() {
                                       (unsigned long)dbgAn, (unsigned long)dbgOv, (unsigned long)dbgEr, (unsigned long)dbgIn, (unsigned)dbgCnt, (unsigned)dbgId, (unsigned long)dbgEc, dbgTx, dbgRc, (unsigned long)dbgGap);
   dbgGap = 0;
   n += snprintf(buf+n, sizeof buf-n,
-    ",\"lamps\":{\"olje\":%s,\"bat\":%s,\"temp\":%s,\"zavore\":%s,\"nivo\":%s,\"dolge\":%s,"
+    ",\"lamps\":{\"olje\":%s,\"bat\":%s,\"temp\":%s,\"zavore\":%s,\"voda\":%s,\"dolge\":%s,"
     "\"smer\":%s,\"utrip\":%s,\"poz\":%s,\"megle\":%s,\"svecke\":%s,\"gorivo\":%s,\"filter\":%s}}",
     olje?"true":"false", bat?"true":"false", digitalRead(P_TEMPL)==LOW?"true":"false",
-    on(P_ZAVORE)?"true":"false", (on(P_NIVO)||lvl==0)?"true":"false", on(P_DOLGE)?"true":"false",
+    on(P_ZAVORE)?"true":"false", on(P_VODA)?"true":"false", on(P_DOLGE)?"true":"false",
     smer?"true":"false", utrip?"true":"false", on(P_POZ)?"true":"false", on(P_MEGLE)?"true":"false",   // zelena = žica smernikov (K4/3), rdeč trikotnik = žica vseh štirih (K4/2)
     on(P_SVECKE)?"true":"false", on(P_REZERVA)?"true":"false",
     on(P_NEZNAN)?"true":"false");                         // K2/4: po tovarniški shemi lučka zamašenega zračnega filtra (06395)
