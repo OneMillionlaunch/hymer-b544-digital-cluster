@@ -22,9 +22,14 @@ Datoteke za naročilo: `Hymer_V5.6f_Gerber.zip`, `Hymer_V5.6f_BOM.csv`, `Hymer_V
 - **Sponke KF301:** zasuk v datoteki postavitve obrnjen za 180° (prej je odprtina za žico gledala v notranjost plošče).
   Enako popravljeno na plošči ZADAJ V1. V nagnjenem 3D pogledu JLCONE odprtine zdaj gledajo proti robu.
 
+- **Piskač na plošči (BZ1):** aktiven piskač 5 V TMB12A05 (C781860, premer 12 mm, razmik nožic 7,6 mm) ob U23.
+  Plus na +5 V, minus na izhod BUZO (ULN2003, nožica 10), vzporedno s sponko PISK. Plošča na novo povezana:
+  0 neuspelih, 0 kršitev, 159 omrežij povezanih. V predogledu JLCONE je oznaka + modela na strani blazinice +5 V.
+  Napis PI nad optičnim sklopnikom je delno pod robom piskača.
+
 ## Stanje v JLCONE (20. 12.)
-- plošča je v košarici s končnimi datotekami: 5 plošč + 2 sestavljeni, ENIG, Standard PCBA, zgornja stran;
-  47 vrst delov, vse na zalogi; vrstice KF301 in letvic je treba označiti ročno
+- plošča je v košarici s končnimi datotekami: 5 plošč, vseh 5 sestavljenih (količino je v košarici nastavil Daniel), ENIG, Standard PCBA, zgornja stran;
+  48 vrst delov, vse na zalogi; vrstice KF301 in letvic je treba označiti ročno
 - v predogledu preverjeno: U30 (nožica 1 levo zgoraj), D1, D2, D3, DZ1, C19/C20, Q1, U24, U25, U28, optični sklopniki
 - ni preverjeno od blizu: D11–D16, lučke LD71–73, usmeritev priključkov JST XH (pri teh velja napis na plošči);
   mere blazinic U30 niso primerjane z odtisom v knjižnici JLCPCB

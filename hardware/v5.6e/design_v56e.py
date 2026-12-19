@@ -536,3 +536,12 @@ R0805('C38','100 nF','C49678',152*G,92*G,'V33','GND',vert=True)      # Vdd_IO
 R0805('R91','4,7 kΩ','C17673',128*G,92*G,'SDA','V33',vert=True)
 R0805('R92','4,7 kΩ','C17673',128*G,84*G,'SCL','V33',vert=True)
 XO[0]=OFF
+# ================= V5.6f: piskač na plošči (aktiven, 5 V, TMB12A05, premer 12 mm, razmik nožic 7,6 mm) =================
+# + na V5, - na izhod BUZO (ULN2003, nožica 10; isti izhod kot sponka PISK). Končne koordinate.
+XO[0]=0.0
+BZX,BZY=338*G,64*G
+P('BZ1',1,BZX-6*G,BZY,'V5','R',1.9,None,'TB',1.0)
+P('BZ1',2,BZX+6*G,BZY,'BUZO','C',1.9,None,'TB',1.0)
+part('BZ1','piskač TMB12A05 5 V','C781860','BUZ-12x9.5',BZX,BZY,0,True)
+label('+',BZX-6*G,BZY+2.0,0.9); label('PISK',BZX,BZY+2.6,0.6)
+XO[0]=OFF
