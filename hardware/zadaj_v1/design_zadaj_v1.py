@@ -100,7 +100,7 @@ R0805('R38','15 kΩ','C17475',sn(29.845),sn(38.1),'CMPN','COMP',vert=True)
 R0805('C14','2,7 nF','C237203',sn(29.845),sn(33.655),'GND','CMPN',vert=True)
 R0805('R39','200 kΩ','C17539',sn(27.305),sn(28.575),'GND','RT',vert=True)
 ELKO('C19',12.0,10.5,'VINB','GND')
-label('12V -> 5,1V',30.0,52.0,0.8)
+label('12V -> 5,1V',36.5,30.5,0.7)
 # ---------- 3,3 V: V5 ali USB (prek diod) -> AMS1117 ----------
 SMA('D11',sn(44.45),sn(46.355),'VREG','V5','R'); ZONE('V5',39.9,45.6,42.0,47.2)
 SMA('D12',sn(45.72),sn(27.305),'VREG','VBUS','D')
@@ -183,4 +183,14 @@ for k,x in enumerate((99.06,106.68,111.76,116.84)):
 # prosta vhoda: 1 = merilni (0–25 V), 2 = da/ne (12 V)
 R0805('R30','100 kΩ','C96346',X(124.46),Y1,'A_IN1','IN1T',vert=True); R0805('R31','15 kΩ','C17475',X(124.46),Y2,'GND','A_IN1',vert=True); R0805('C30','100 nF','C49678',X(127.0),Y2,'GND','A_IN1',vert=True)
 R0805('R32','100 kΩ','C96346',X(129.54),Y1,'D_IN2','IN2T',vert=True); R0805('R33','47 kΩ','C17713',X(129.54),Y2,'GND','D_IN2',vert=True)
+# ---------- radarska tipala nivoja (npr. Simarine STR1: rdeča +8–35 V, črna masa, zelena izhod 0–5 V) ----------
+# sponke: +12V (neposredno z vhoda), GND, RADAR 1, RADAR 2. Izhod 0–5 V -> delilnik 47k/47k (do 2,5 V) -> ADS1115 (I2C 0x48), 100 nF filter.
+TERM('JR1',20.32,['P30X','GND'],['+12V','GND'])
+TERM('JR2',30.48,['RD1T','RD2T'],['RADAR 1','RADAR 2'])
+AX,AY=sn(34.29),sn(13.97)
+VSSOP10('U6','ADS1115IDGSR','C37593',AX,AY,{1:'GND',3:'GND',4:'A_R1',5:'A_R2',6:'GND',7:'GND',8:'V33',9:'SDA',10:'SCL'}); label('ADS1115',AX,AY-7.2,0.6)
+R0805('C31','100 nF','C49678',sn(39.37),AY,'GND','V33',vert=True)
+for k,x in enumerate((24.13,41.91)):
+    R0805(f'R{42+2*k}','47 kΩ','C17713',X(x),sn(18.415),f'A_R{k+1}',f'RD{k+1}T',vert=True); R0805(f'R{43+2*k}','47 kΩ','C17713',X(x),sn(13.335),'GND',f'A_R{k+1}',vert=True)
+    R0805(f'C{32+k}','100 nF','C49678',X(x+2.54),sn(13.335),'GND',f'A_R{k+1}',vert=True)
 label('HYMER ZADAJ V1 · Daniel Klavs · Koper · 2026',72.0,29.5,0.8)
