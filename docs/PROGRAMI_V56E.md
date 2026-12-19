@@ -1,4 +1,4 @@
-# Programi za nove plošče (V5.6e, 1DIN, zadnja enota)
+# Programi za nove plošče (V5.6e/V5.6f, 1DIN, zadnja enota)
 
 Stanje 20. 12. 2026: vse je napisano po načrtih plošč in preverjeno s simulacijo in samodejnimi preverbami na računalniku.
 **Na pravih ploščah še nič od tega ni teklo**, ker plošč še ni.
@@ -9,7 +9,7 @@ Stanje 20. 12. 2026: vse je napisano po načrtih plošč in preverjeno s simulac
 |---|---|---|
 | ESP32 na glavni plošči V5.6e | `firmware/esp32/hymer_esp32_v56e/hymer_esp32_v56e.ino` | simulacija, 21 preverb |
 | ESP32 na zadnji enoti | `firmware/esp32/hymer_esp32_zadaj/hymer_esp32_zadaj.ino` | simulacija |
-| Pretvorbe, vrtljivi gumb, izklop | `pi/dodatki.py` | `python3 test_dodatki.py`, 27 preverb |
+| Pretvorbe, nagib, vrtljivi gumb, izklop | `pi/dodatki.py` | `python3 test_dodatki.py`, 32 preverb |
 | Most na Pi-ju | `pi/pi_bridge.py` | `python3 test_most.py`, 11 preverb |
 | Števec | `pi/stevec_app.py` (A1.12) | `python3 test_stevec_app.py`, 240 preverb |
 
@@ -17,7 +17,9 @@ Stara plošča »Hymer vmesnik V1« še naprej uporablja `hymer_esp32_avto`. Mos
 
 ## Kaj dela program na V5.6e
 
-- Vse lučke, gorivo, temperatura, napetost, hitrost, nagib in hlajenje kot na V1 (iste nožice).
+- Vse lučke, gorivo, temperatura, napetost, hitrost in hlajenje kot na V1 (iste nožice).
+- Nagib: čip MPU-6050 je na plošči V5.6f. ESP32 pošilja pospeške, nagib izračuna Pi; ker plošča stoji pokonci, se osi in
+  odčitek na ravnem nastavijo v `nastavitve.json` ("nagib"). Smeri osi so do preizkusa na mizi ugibanje.
 - Vzvratna, plovec, varovalki, VHOD 1 in 2 ter kontakt gredo prek MCP23017; izhodi: ventilatorja, IZHOD 1 in 2, piskač,
   lučka temperature in osvetlitev okna na plošči 1DIN.
 - Lučka temperature na 1DIN ob vklopu kontakta 2 s sveti (preizkus), potem sveti ob lučki K3/2 ali nad 110 °C.
@@ -48,6 +50,7 @@ Vse so po želji; brez njih se dodatni podatki preprosto ne pokažejo. Opis je n
 ```json
 {
   "wHzNaObrat": 0.25,
+  "nagib": {"gor": "+y", "naprej": "+z", "desno": "-x", "roll0": 0, "pitch0": 0},
   "oljeTlak": {"v0": 0.5, "v1": 4.5, "bar": 10},
   "tipalaSpredaj": ["tOut", "tIn"],
   "tipalaZadaj": ["tFr"],

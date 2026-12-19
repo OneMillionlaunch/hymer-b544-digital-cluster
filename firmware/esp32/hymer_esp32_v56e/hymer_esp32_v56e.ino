@@ -1,4 +1,4 @@
-/* Hymer – GLAVNA PLOŠČA V5.6e (prispajkan ESP32-WROOM-32E), program 0.1 – 20. 12. 2026
+/* Hymer – GLAVNA PLOŠČA V5.6e / V5.6f (prispajkan ESP32-WROOM-32E), program 0.2 – 20. 12. 2026
  *
  * STANJE: napisano po načrtu plošče (hardware/v5.6e/design_v56e.py) in preizkušeno samo v simulaciji na računalniku.
  *         Na pravi plošči in v vozilu še NI preizkušeno. Za staro ploščo »Hymer vmesnik V1« velja program hymer_esp32_avto.
@@ -17,8 +17,9 @@
  *                  B0 ventilator 1 · B1 ventilator 2 · B2 IZHOD 1 · B3 IZHOD 2 · B4 lučka temperature na plošči 1DIN
  *                  B5 osvetlitev okna 1DIN · B6 vklop merjenja obratov iz valovitosti napajanja (izhod na 0) · B7 prosto
  *   AS5600   0x36  hitrost (magnet na pletenici), na priključku SENZOR
- *   MPU6050  0x68  nagib in naklon, na priključku SENZOR
- *   BH1750   0x23  svetloba (če je priklopljen)
+ *   MPU6050  0x68  tipalo nagiba: na V5.6f čip na plošči (na V5.6e modul na priključku SENZOR). Pošilja pospeške ("acc", v g);
+ *                  nagib in naklon izračuna Pi, ker plošča stoji pokonci in je treba osi nastaviti (nastavitve.json, "nagib")
+ *   BH1750   0x23  svetloba (samo, če ga kdo priklopi na SENZOR; števec dan/noč preklaplja po soncu)
  *
  * Zadnja enota (Hymer_ZADAJ_V1) pošilja brezžično (ESP-NOW, kanal 1). Ta program njen paket samo posreduje Pi-ju: {"zadaj":{...},"rssi":-60}
  *
@@ -49,7 +50,6 @@ const uint8_t P_VODA=23, P_SVECKE=22, P_FILTER=21, P_ZAVORE=19, P_REZERVA=18, P_
 // ---------- kalibracija (POPRAVI po meritvah) ----------
 const float R_PULL     = 220.0f;   // upor 3V3 → tipalo
 const float VOLT_SCALE = 5.7f;     // (47k+10k)/10k
-const float ROLL_OFS = 0, PITCH_OFS = 0;
 const float W_HZ_PER_RPM   = 0.25f;  // POPRAVI: Hz na sponki W pri 1 obratu/min (na Pi-ju: nastavitev "wHzNaObrat")
 const float NAP_HZ_PER_RPM = 1.50f;  // POPRAVI: Hz valovitosti napajanja pri 1 obratu/min (trifazni alternator: 6 × W)
 const uint8_t OBRATI_VIR = 0;        // 0 = samodejno (žica W; če je ni, valovitost napajanja), 1 = samo W, 2 = samo valovitost
@@ -85,7 +85,7 @@ bool asOk = false; int16_t lastAng = -1; int32_t angAcc = 0; uint32_t lastSpdMs 
 uint32_t lastSmer = 0, lastUtrip = 0;
 bool adsOk = false, bhOk = false, mpuOk = false;
 uint8_t adsCh = 0; uint32_t adsT = 0; float adsV[4] = {-1, -1, -1, -1};
-float lux = -1, roll = 0, pitch = 0; uint32_t nextSlow = 0;
+float lux = -1, acc[3] = {0, 0, 0}; bool accOk = false; uint32_t nextSlow = 0;
 float ohmT = -1, ohmF = -1;
 uint16_t mvOt = 0, mvOp = 0, mvT1 = 0, mvT2 = 0;
 // MCP
@@ -417,11 +417,13 @@ void loop() {
     }
     uint8_t d[6];
     if (bhOk) { Wire.requestFrom((uint8_t)0x23, (uint8_t)2); if (Wire.available() >= 2) { uint16_t r = (Wire.read() << 8) | Wire.read(); lux = r / 1.2f; } }
-    if (mpuOk && rd(0x68, 0x3B, d, 6)) {
-      float ax = (int16_t)(d[0] << 8 | d[1]), ay = (int16_t)(d[2] << 8 | d[3]), az = (int16_t)(d[4] << 8 | d[5]);
-      float r = atan2f(ay, az) * 57.2958f - ROLL_OFS, p = atan2f(-ax, sqrtf(ay * ay + az * az)) * 57.2958f - PITCH_OFS;
-      roll = roll * 0.7f + clampf(r, -45, 45) * 0.3f; pitch = pitch * 0.7f + clampf(p, -45, 45) * 0.3f;
-    } else if (mpuOk) mpuOk = false;
+    if (mpuOk && rd(0x68, 0x3B, d, 6)) {                                          // pospeški v g (±2 g), zglajeni
+      for (uint8_t i = 0; i < 3; i++) {
+        float v = (int16_t)(d[2 * i] << 8 | d[2 * i + 1]) / 16384.0f;
+        acc[i] = accOk ? acc[i] * 0.7f + v * 0.3f : v;
+      }
+      accOk = true;
+    } else if (mpuOk) { mpuOk = false; accOk = false; }
     mvOt = analogReadMilliVolts(P_OILT); mvOp = analogReadMilliVolts(P_OILP);
     mvT1 = analogReadMilliVolts(P_TK1); mvT2 = analogReadMilliVolts(P_TK2);
   }
@@ -445,7 +447,6 @@ void loop() {
   if (asOk)       n += snprintf(buf+n, sizeof buf-n, ",\"speed\":%.1f", speed);
   if (tempF >= 0) n += snprintf(buf+n, sizeof buf-n, ",\"temp\":%.3f", tempF);
   if (fuelF >= 0) n += snprintf(buf+n, sizeof buf-n, ",\"fuel\":%.3f", fuelF);
-  if (mpuOk)      n += snprintf(buf+n, sizeof buf-n, ",\"roll\":%.1f,\"pitch\":%.1f", roll, pitch);
   if (bhOk && lux >= 0) n += snprintf(buf+n, sizeof buf-n, ",\"lux\":%.0f", lux);
   n += snprintf(buf+n, sizeof buf-n,
     ",\"lamps\":{\"olje\":%s,\"bat\":%s,\"temp\":%s,\"zavore\":%s,\"voda\":%s,\"dolge\":%s,"
@@ -463,7 +464,9 @@ void loop() {
     mvOt, mvOp, mvT1, mvT2, mcpOk ? !(mcpA & 0x08) : -1, mcpOk ? !(mcpA & 0x10) : -1, outOn[0], outOn[1], lwOn, hold, offUkaz, cutS,
     (piKdaj && now - piMs < PI_ZIV_MS) ? 1 : 0, nowOk);
   for (uint8_t i = 0; i < owN && n < (int)sizeof buf - 12; i++) n += snprintf(buf+n, sizeof buf-n, "%s%.1f", i ? "," : "", owC[i]);
-  n += snprintf(buf+n, sizeof buf-n, "]}}");
+  n += snprintf(buf+n, sizeof buf-n, "]");
+  if (mpuOk && accOk) n += snprintf(buf+n, sizeof buf-n, ",\"acc\":[%.3f,%.3f,%.3f]", acc[0], acc[1], acc[2]);
+  n += snprintf(buf+n, sizeof buf-n, "}}");
   Serial.println(buf);
 
   if (zadajNov) {                                   // paket zadnje enote gre naprej v svoji vrstici

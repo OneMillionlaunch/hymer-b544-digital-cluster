@@ -32,6 +32,16 @@ preveri("Paket, ki ni slovar, gre skozi nespremenjen", D.pretvori([1, 2], {}) ==
 r = D.pretvori({"wHz": float("nan"), "v56": "x", "zadaj": 5, "speed": 50}, {"wHzNaObrat": 0.25, "oljeTlak": {"v0": 1, "v1": 1, "bar": 5}})
 preveri("Pokvarjene vrednosti in nastavitve ne podrejo ničesar", r == {"speed": 50}, r)
 
+# ---------- nagib ----------
+import math
+preveri("Nagib: plošča pokonci na ravnem = 0 / 0", D.nagib([0.0, 1.0, 0.0]) == (0.0, 0.0), D.nagib([0.0, 1.0, 0.0]))
+s5, c5 = math.sin(math.radians(5)), math.cos(math.radians(5))
+preveri("Nagib: 5° v stran in 5° naprej, vsak na svoji osi", D.nagib([-s5, c5, 0.0]) == (5.0, 0.0) and D.nagib([0.0, c5, s5]) == (0.0, 5.0), (D.nagib([-s5, c5, 0.0]), D.nagib([0.0, c5, s5])))
+preveri("Nagib: druga lega čipa po nastavitvi in odštet odčitek na ravnem", D.nagib([0.0, s5, -c5], {"gor": "-z", "naprej": "+y", "desno": "+x", "pitch0": 2.0}) == (0.0, 3.0), D.nagib([0.0, s5, -c5], {"gor": "-z", "naprej": "+y", "desno": "+x", "pitch0": 2.0}))
+preveri("Nagib: napačna nastavitev (dve smeri na isti osi) in tipalo brez težnosti ne dasta podatka", D.nagib([0, 1, 0], {"gor": "+y", "naprej": "-y"}) is None and D.nagib([0.0, 0.0, 0.0]) is None and D.nagib([1, 2]) is None)
+r = D.pretvori({"v56": {"acc": [-s5, c5, 0.0], "ow": []}}, {})
+preveri("Nagib pride v paket kot roll in pitch", r == {"roll": 5.0, "pitch": 0.0}, r)
+
 # ---------- vrtljivi gumb ----------
 def vrti(d, zaporedje):
     return [k for k in (d.spremeni(a, b) for a, b in zaporedje) if k]

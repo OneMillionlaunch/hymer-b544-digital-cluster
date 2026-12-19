@@ -167,7 +167,7 @@ an=[('R30','220 Ω','C17557','V33','FUEL'),('R31','220 Ω','C17557','V33','TEMP'
 for k,(r,v,l,a,b) in enumerate(an):
     R0805(r,v,l,snap(9.525+3.81*k),snap(40.0),a,b,vert=True)
 # ---------- napajanje ----------
-label('HYMER B544 · V5.6e',95,37.7,1.0)
+label('HYMER B544 · V5.6f',95,37.7,1.0)
 
 # ================= V5 razširitev (levo, x 0..OFF) =================
 XO[0]=0.0
@@ -229,7 +229,7 @@ R0805('R38','15 kΩ','C17475',sn(29.845),sn(38.1),'CMPN','COMP',vert=True)
 R0805('C14','2,7 nF','C237203',sn(29.845),sn(33.655),'GND','CMPN',vert=True)
 R0805('R39','200 kΩ','C17539',sn(27.305),sn(28.575),'GND','RT',vert=True)
 label('5,1V 5A',35.5,40.6,0.9)
-label('HYMER CLUSTER v5.6e · Daniel Klavs · Koper · 2026',60.0,30.9,0.95)
+label('HYMER CLUSTER v5.6f · Daniel Klavs · Koper · 2026',60.0,30.9,0.95)
 
 # ---- V5.2: opcijski priključki (DS18B20 1-Wire, 2x nivo rezervoarja) ----
 def TERM3(ref,x,nets,labs):
@@ -494,3 +494,44 @@ outlines=[(x0,y0+DV,x1,y1+DV) if (y0+y1)/2>_prag((x0+x1)/2) else (x0,y0,x1,y1) f
 silk=[(t,x,y+DV,s,r) if y>max(_prag(x),36.6) else (t,x,y,s,r) for t,x,y,s,r in silk]
 keepouts=[(x0,y0+DV,x1,y1+DV) for x0,y0,x1,y1 in keepouts]
 TOP=TOP+DV
+
+# ================= V5.6f (20. 12.): tipalo nagiba MPU-6050 kot čip + dvižna upora vodila I2C =================
+# Dodano PO premiku telesa plošče, zato so tu KONČNE koordinate. Tipalo svetlobe odpade (dan/noč po soncu iz GPS-a),
+# modul za nagib na kablu tudi: čip je na plošči, osi in ničlo nastavi Pi (nastavitve.json, "nagib").
+# Dvižna upora 4,7 k na SDA in SCL: odkar sta ADS1115 in MPU čipa (ne modula s svojimi upori), jih na vodilu sicer ne bi bilo.
+XO[0]=0.0
+def QFN24_MPU(ref,xc,yc):
+    """MPU-6050 (QFN-24, 4 x 4 mm, korak 0,5). Nožica 1 levo zgoraj, štetje v nasprotni smeri urinega kazalca (pogled od zgoraj).
+    Blazinice 0,25 x 0,7, središča 1,95 mm od sredine. Srednja ploskev čipa po navodilu proizvajalca NI prispajkana (ni blazinice).
+    Uporabljene nožice so ročno razpeljane do blazinic 0,8 x 0,8 na mreži, kamor se priklopi usmerjevalnik."""
+    N={1:'GND',8:'V33',9:'GND',10:'MREG',11:'GND',13:'V33',18:'GND',20:'MCP_',23:'SCL',24:'SDA'}
+    o=[-1.25+0.5*k for k in range(6)]
+    lega={}
+    for k in range(6):
+        lega[1+k]=(-1.95,-o[k],'L'); lega[7+k]=(o[k],-1.95,'S'); lega[13+k]=(1.95,o[k],'D'); lega[19+k]=(-o[k],1.95,'Z')
+    for pin,(dx,dy,st) in lega.items():
+        n=N.get(pin)
+        if st in 'LD': P(ref,pin,xc+dx,yc+dy,n or f'NC_{ref}{pin}','R',0.7,0.25,'T')
+        else: P(ref,pin,xc+dx,yc+dy,n or f'NC_{ref}{pin}','R',0.25,0.7,'T')
+    def pot(n,tocke):
+        for (x0,y0),(x1,y1) in zip(tocke,tocke[1:]): _crta(n,xc+x0,yc+y0,xc+x1,yc+y1)
+        x,y=tocke[-1]; ZONE(n,xc+x-0.4,yc+y-0.4,xc+x+0.4,yc+y+0.4)
+    Y1,Y2,YE=2.8,3.4,7*G
+    # spodaj: 8 V33, 9 GND, 10 MREG, 11 GND
+    pot('V33',[(-0.75,-1.9),(-0.75,-Y1),(-3*G,-Y1),(-3*G,-YE)]); pot('GND',[(-0.25,-1.9),(-0.25,-Y2),(-G,-Y2),(-G,-YE)])
+    pot('MREG',[(0.25,-1.9),(0.25,-Y2),(G,-Y2),(G,-YE)]);        pot('GND',[(0.75,-1.9),(0.75,-Y1),(3*G,-Y1),(3*G,-YE)])
+    # zgoraj: 20 CPOUT, 23 SCL, 24 SDA
+    pot('MCP_',[(0.75,1.9),(0.75,Y2),(G,Y2),(G,YE)]); pot('SCL',[(-0.75,1.9),(-0.75,Y2),(-G,Y2),(-G,YE)]); pot('SDA',[(-1.25,1.9),(-1.25,Y1),(-3*G,Y1),(-3*G,YE)])
+    # levo: 1 GND; desno: 13 V33, 18 GND
+    pot('GND',[(-1.9,1.25),(-7*G,1.25),(-7*G,2*G)]); pot('V33',[(1.9,-1.25),(7*G,-1.25),(7*G,-2*G)]); pot('GND',[(1.9,1.25),(7*G,1.25),(7*G,2*G)])
+    part(ref,'MPU-6050','C24112','QFN-24 4x4',xc,yc,0); box(xc-2.0,yc-2.0,xc+2.0,yc+2.0); label('NAGIB',xc-6.6,yc-0.2,0.6,90)
+    silk.append(('o',xc-2.6,yc+2.6,0.6,0))                       # oznaka nožice 1
+MPX,MPY=140*G,89*G
+QFN24_MPU('U30',MPX,MPY)
+R0805('C35','100 nF','C49678',152*G,84*G,'MREG','GND',vert=True)     # REGOUT
+R0805('C36','2,2 nF','C28260',152*G,92*G,'MCP_','GND',vert=True)     # CPOUT (LCSC številko preveri v JLCONE)
+R0805('C37','100 nF','C49678',156*G,84*G,'V33','GND',vert=True)      # VDD
+R0805('C38','100 nF','C49678',156*G,92*G,'V33','GND',vert=True)      # VLOGIC
+R0805('R91','4,7 kΩ','C17673',128*G,92*G,'SDA','V33',vert=True)
+R0805('R92','4,7 kΩ','C17673',128*G,84*G,'SCL','V33',vert=True)
+XO[0]=OFF

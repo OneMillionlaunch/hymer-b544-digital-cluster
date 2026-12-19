@@ -14,6 +14,9 @@ NASTAVITVE (~/cockpit/nastavitve.json), vse po želji:
   "tipalaZadaj": ["tFr"]                            enako za tipala na zadnji enoti
   "vhod1": "door", "vhod2": "step"                  kaj pomenita VHOD 1 in VHOD 2 na glavni plošči (door, step, mains)
   "voda": {"cista": "a", "odpadna": "b"}            vir nivoja: "a"/"b" = stopenjska sonda REZ A/B, "r1"/"r2" = RADAR 1/2 na zadnji enoti
+  "nagib": {"gor": "+y", "naprej": "+z", "desno": "-x", "roll0": 0, "pitch0": 0}
+                            tipalo nagiba na plošči V5.6f: katera os čipa kaže gor, naprej in desno (plošča stoji pokonci),
+                            in odčitek na ravnem (roll0, pitch0), ki se odšteje
   "gumbKorak": 2, "gumbObrni": false                vrtljivi gumb: prehodov na en zaskok (EC11E18244A5: 2) in smer
   "izklopS": 30, "kampMin": 20                      sekunde do izklopa po odvzemu kontakta; minute delovanja v kampu po zadnjem dotiku
 """
@@ -30,6 +33,29 @@ def _ntc_c(mv, r25, b, r_gor=10000.0, vcc=3300.0):
         return None
     r = r_gor * mv / (vcc - mv)
     return 1.0 / (1.0 / 298.15 + math.log(r / r25) / b) - 273.15
+
+
+_OSI = {"+x": (0, 1), "-x": (0, -1), "+y": (1, 1), "-y": (1, -1), "+z": (2, 1), "-z": (2, -1)}
+NAGIB_PRIVZETO = {"gor": "+y", "naprej": "+z", "desno": "-x"}
+
+
+def nagib(acc, n=None):
+    """Pospeški čipa (v g) -> (roll, pitch) v stopinjah, ali None. Osi so nastavljive, ker je od lege čipa na plošči in
+    plošče v vozilu odvisno, katera kaže kam. Privzeto: plošča pokonci, deli gledajo proti motorju."""
+    if not (isinstance(acc, list) and len(acc) == 3 and all(_ST(v) and -4 <= v <= 4 for v in acc)):
+        return None
+    n = n if isinstance(n, dict) else {}
+    v = {}
+    for ime, privzeto in NAGIB_PRIVZETO.items():
+        i, p = _OSI.get(n.get(ime), _OSI[privzeto])
+        v[ime] = acc[i] * p
+    if len({_OSI.get(n.get(k), _OSI[NAGIB_PRIVZETO[k]])[0] for k in NAGIB_PRIVZETO}) < 3:
+        return None                                                  # dve smeri na isti osi: nastavitev je napačna
+    if math.hypot(v["gor"], v["desno"], v["naprej"]) < 0.5:
+        return None                                                  # tipalo ne meri težnosti (okvara)
+    r = math.degrees(math.atan2(v["desno"], v["gor"])) - (n["roll0"] if _ST(n.get("roll0")) else 0)
+    p = math.degrees(math.atan2(v["naprej"], math.hypot(v["desno"], v["gor"]))) - (n["pitch0"] if _ST(n.get("pitch0")) else 0)
+    return round(min(max(r, -45.0), 45.0), 1), round(min(max(p, -45.0), 45.0), 1)
 
 
 def _temperature(vrednosti, kljuci, ven):
@@ -64,6 +90,9 @@ def pretvori(obj, nast=None):
             c = _ntc_c(v["ot"], t["r25"], t["b"])
             if c is not None and -40 <= c <= 180:
                 ven["oilTemp"] = round(c, 1)
+        np_ = nagib(v.get("acc"), n.get("nagib"))
+        if np_:
+            ven["roll"], ven["pitch"] = np_
         _temperature(v.get("ow"), n.get("tipalaSpredaj"), ven)
         for i in (1, 2):
             k = n.get("vhod%d" % i)
