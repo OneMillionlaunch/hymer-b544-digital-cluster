@@ -132,7 +132,7 @@ for s in (1,-1):
         ZONE(net,J4X+fx-0.125,min(y0,J4Y+s*7.0),J4X+fx+0.125,max(y0,J4Y+s*7.0))
         xa,xb=(J4X-1.5,J4X-0.125) if fx<0 else (J4X+0.125,J4X+1.5)
         ZONE(net,xa,J4Y+s*7.0-0.1 if s==1 else J4Y+s*7.0-0.9,xb,J4Y+s*7.0+0.9 if s==1 else J4Y+s*7.0+0.1)
-R0805('R21','5,1 kΩ','C27834',sn(58.42),sn(18.415),'GND','CC1',vert=True); R0805('R22','5,1 kΩ','C27834',sn(58.42),sn(6.985),'CC2','GND',vert=True)
+R0805('R40','5,1 kΩ','C27834',sn(58.42),sn(18.415),'GND','CC1',vert=True); R0805('R41','5,1 kΩ','C27834',sn(58.42),sn(6.985),'CC2','GND',vert=True)
 CHX,CHY=sn(62.865),sn(9.525)
 SOIC('U3','CH340C','C84681',CHX,CHY,16,{1:'GND',2:'URX',3:'UTX',4:'V33',5:'DP',6:'DM',13:'DTR',14:'RTS',16:'V33'},5.4,1.6); label('CH340C',CHX+4.4,CHY+2.7,0.6)
 R0805('C2','100 nF','C49678',sn(74.93),sn(12.065),'GND','V33',vert=True)
