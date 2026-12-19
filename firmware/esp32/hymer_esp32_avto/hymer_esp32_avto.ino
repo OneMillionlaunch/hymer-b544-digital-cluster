@@ -109,6 +109,7 @@ char rx[96]; uint8_t rxN = 0;
 #define VN 256                    // vzorcev na okno (0,51 s pri 500 Hz); novo okno vsakih 0,26 s
 const float VIB_FS = 500.0f;
 static float vbuf[3][VN], vRe[VN], vIm[VN], vHann[VN];
+uint32_t vibUs = 0;
 uint16_t vN = 0; uint32_t nextVib = 0, vibGood = 0, vibLast = 0, vibRetry = 0; bool wSeen = false;
 float vibHz = 0, vibQ = 0, vibA = 0, rpmV = 0;
 // diagnostika tipala tresljajev (vidna v polju "vib"): analize, prelivi FIFO, napake branja, ponovni zagoni, zadnje stanje FIFO, oznaka čipa
@@ -261,9 +262,8 @@ bool vibInit() {
   v = 0x01; wr(0x68, 0x1A, &v, 1);                       // nizkoprepustni filter 184 Hz
   v = 0x01; wr(0x68, 0x19, &v, 1);                       // 1 kHz / 2 = 500 vzorcev na sekundo
   v = 0x00; wr(0x68, 0x1C, &v, 1);                       // območje ±2 g
-  v = 0x08; wr(0x68, 0x23, &v, 1);                       // v FIFO gredo samo pospeški
-  v = 0x04; wr(0x68, 0x6A, &v, 1);                       // izprazni FIFO
-  v = 0x40; wr(0x68, 0x6A, &v, 1);                       // vklopi FIFO
+  v = 0x00; wr(0x68, 0x23, &v, 1); wr(0x68, 0x6A, &v, 1); // FIFO izklopljen: vzorce beremo neposredno (FIFO se je ob napakah na vodilu zamaknil)
+  vibUs = micros();
   for (int i = 0; i < VN; i++) vHann[i] = 0.5f - 0.5f * cosf(6.2831853f * i / VN);
   vN = 0;
   return true;
@@ -318,37 +318,28 @@ void vibAnalyze(uint32_t now) {
   } else if (now - vibGood > 3000) rpmV = 0;
 }
 
+// Vsaki 2 ms prebere en vzorec pospeškov neposredno iz tipala. Zamujen ali neuspel vzorec nadomesti s prejšnjim;
+// po daljši luknji (več kot 20 ms) okno začne znova, da analiza ne dela na pokvarjenih podatkih.
 void vibPoll(uint32_t now) {
-  uint8_t c[2];
-  if (!rd(0x68, 0x72, c, 2)) { dbgEc++; return; }
-  uint16_t cnt = ((uint16_t)c[0] << 8) | c[1]; dbgCnt = cnt;
-  if (cnt >= 1000) {                                     // FIFO se je prelil (zastoj): začni znova
-    uint8_t v = 0x04; wr(0x68, 0x6A, &v, 1); v = 0x40; wr(0x68, 0x6A, &v, 1);
-    vN = 0; dbgOv++; return;
-  }
-  // kratka branja (največ 5 vzorcev): dolga branja po 120 bajtov so na pravi plošči padala
-  for (uint8_t krog = 0; krog < 6 && cnt >= 6; krog++) {
-    uint8_t n = cnt / 6 > 5 ? 30 : (cnt / 6) * 6, d[30];
-    if (!rd(0x68, 0x74, d, n)) {
-      dbgEr++;
-      if (!rd(0x68, 0x74, d, n)) {                       // tudi drugi poskus ni uspel: vzorci niso več poravnani, začni znova
-        uint8_t v = 0x04; wr(0x68, 0x6A, &v, 1); v = 0x40; wr(0x68, 0x6A, &v, 1);
-        vN = 0; dbgOv++; return;
-      }
-    }
-    cnt -= n;
-    for (uint8_t i = 0; i < n; i += 6) {
-      for (uint8_t ax = 0; ax < 3; ax++) vbuf[ax][vN] = (int16_t)((d[i + 2 * ax] << 8) | d[i + 2 * ax + 1]);
-      if (++vN >= VN) {
-        vibAnalyze(now);
-        for (uint8_t ax = 0; ax < 3; ax++) memmove(vbuf[ax], vbuf[ax] + VN / 2, sizeof(float) * (VN / 2));
-        vN = VN / 2;
-      }
+  uint32_t us = micros();
+  if ((int32_t)(us - vibUs) < 0) return;
+  uint32_t k = 1 + (us - vibUs) / 2000; vibUs += k * 2000;
+  static int16_t zad[3] = {0, 0, 0}; uint8_t d[6];
+  if (rd(0x68, 0x3B, d, 6)) { for (uint8_t ax = 0; ax < 3; ax++) zad[ax] = (int16_t)((d[2 * ax] << 8) | d[2 * ax + 1]); }
+  else dbgEr++;
+  if (k > 10) { vN = 0; dbgOv++; k = 1; }
+  while (k--) {
+    for (uint8_t ax = 0; ax < 3; ax++) vbuf[ax][vN] = zad[ax];
+    if (++vN >= VN) {
+      vibAnalyze(now);
+      for (uint8_t ax = 0; ax < 3; ax++) memmove(vbuf[ax], vbuf[ax] + VN / 2, sizeof(float) * (VN / 2));
+      vN = VN / 2;
     }
   }
 }
 
 void setup() {
+  Serial.setTxBufferSize(2048);                          // cela vrstica gre v medpomnilnik: izpis ne ustavlja vzorčenja
   Serial.begin(115200);
 #if ESP_ARDUINO_VERSION_MAJOR >= 3                      // zamrznjen ESP32 se po 3 s sam ponovno zažene
   { esp_task_wdt_config_t c = {3000, 0, true}; esp_task_wdt_reconfigure(&c); }
@@ -362,6 +353,7 @@ void setup() {
   pinMode(P_RPM, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(P_RPM), onW, FALLING);
   Wire.begin(I2C_SDA, I2C_SCL, 400000);
+  Wire.setTimeOut(10);                                   // napaka na vodilu ustavi zanko največ 10 ms (prej 50)
   asOk = readAngle() >= 0;
   adsOk = adsStart(0); adsT = millis();
   Wire.beginTransmission(0x23); Wire.write(0x10); bhOk = Wire.endTransmission() == 0;   // BH1750 neprekinjeno, 1 lx
@@ -399,8 +391,8 @@ void loop() {
     adsCh = (adsCh + 1) % 4; adsStart(adsCh); adsT = now;
   }
 
-  // --- tresljaji: vsakih 20 ms poberi nabrane vzorce iz tipala ---
-  if (mpuOk && VIB_RPM && (int32_t)(now - nextVib) >= 0) { nextVib = now + 20; vibPoll(now); }
+  // --- tresljaji: vzorec pospeškov vsaki 2 ms ---
+  if (mpuOk && VIB_RPM) vibPoll(now);
   // tipalo je obmolknilo (padec napetosti ob zagonu motorja ga ponastavi, FIFO se izklopi): stare ocene ne kažemo, tipalo zbudimo znova
   if (mpuOk && VIB_RPM && now - vibLast > 1500) {
     rpmV = 0; vibHz = 0; vibQ = 0; vibA = 0;
