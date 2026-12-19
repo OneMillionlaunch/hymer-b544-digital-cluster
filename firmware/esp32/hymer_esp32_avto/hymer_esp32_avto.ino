@@ -112,7 +112,7 @@ static float vbuf[3][VN], vRe[VN], vIm[VN], vHann[VN];
 uint16_t vN = 0; uint32_t nextVib = 0, vibGood = 0, vibLast = 0, vibRetry = 0; bool wSeen = false;
 float vibHz = 0, vibQ = 0, vibA = 0, rpmV = 0;
 // diagnostika tipala tresljajev (vidna v polju "vib"): analize, prelivi FIFO, napake branja, ponovni zagoni, zadnje stanje FIFO, oznaka čipa
-uint32_t dbgAn = 0, dbgOv = 0, dbgEr = 0, dbgIn = 0; uint16_t dbgCnt = 0; uint8_t dbgId = 0;
+uint32_t dbgAn = 0, dbgOv = 0, dbgEr = 0, dbgIn = 0, dbgEc = 0; uint16_t dbgCnt = 0; uint8_t dbgId = 0;
 
 void IRAM_ATTR onW() { wPulses++; }
 
@@ -130,9 +130,13 @@ bool wr(uint8_t a, uint8_t r, const uint8_t *d, uint8_t n) {
   Wire.beginTransmission(a); Wire.write(r); for (uint8_t i = 0; i < n; i++) Wire.write(d[i]);
   return Wire.endTransmission() == 0;
 }
+int dbgTx = 0, dbgRc = 0; uint32_t dbgGap = 0;          // diagnostika vodila: zadnja napaka pošiljanja, zadnja prekratka dolžina, najdaljši zastoj zanke
 bool rd(uint8_t a, uint8_t r, uint8_t *d, uint8_t n) {
   Wire.beginTransmission(a); Wire.write(r);
-  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(a, n) != n) return false;
+  int tx = Wire.endTransmission(false);
+  if (tx != 0) { if (a == 0x68) dbgTx = tx; return false; }
+  int rc = Wire.requestFrom(a, n);
+  if (rc != n) { if (a == 0x68) dbgRc = 1000 + rc; while (Wire.available()) Wire.read(); return false; }
   for (uint8_t i = 0; i < n; i++) d[i] = Wire.read();
   return true;
 }
@@ -316,15 +320,22 @@ void vibAnalyze(uint32_t now) {
 
 void vibPoll(uint32_t now) {
   uint8_t c[2];
-  if (!rd(0x68, 0x72, c, 2)) { dbgEr++; return; }
+  if (!rd(0x68, 0x72, c, 2)) { dbgEc++; return; }
   uint16_t cnt = ((uint16_t)c[0] << 8) | c[1]; dbgCnt = cnt;
   if (cnt >= 1000) {                                     // FIFO se je prelil (zastoj): začni znova
     uint8_t v = 0x04; wr(0x68, 0x6A, &v, 1); v = 0x40; wr(0x68, 0x6A, &v, 1);
     vN = 0; dbgOv++; return;
   }
-  for (uint8_t krog = 0; krog < 3 && cnt >= 6; krog++) {
-    uint8_t n = cnt / 6 > 20 ? 120 : (cnt / 6) * 6, d[120];
-    if (!rd(0x68, 0x74, d, n)) { dbgEr++; return; }
+  // kratka branja (največ 5 vzorcev): dolga branja po 120 bajtov so na pravi plošči padala
+  for (uint8_t krog = 0; krog < 6 && cnt >= 6; krog++) {
+    uint8_t n = cnt / 6 > 5 ? 30 : (cnt / 6) * 6, d[30];
+    if (!rd(0x68, 0x74, d, n)) {
+      dbgEr++;
+      if (!rd(0x68, 0x74, d, n)) {                       // tudi drugi poskus ni uspel: vzorci niso več poravnani, začni znova
+        uint8_t v = 0x04; wr(0x68, 0x6A, &v, 1); v = 0x40; wr(0x68, 0x6A, &v, 1);
+        vN = 0; dbgOv++; return;
+      }
+    }
     cnt -= n;
     for (uint8_t i = 0; i < n; i += 6) {
       for (uint8_t ax = 0; ax < 3; ax++) vbuf[ax][vN] = (int16_t)((d[i + 2 * ax] << 8) | d[i + 2 * ax + 1]);
@@ -362,6 +373,7 @@ void setup() {
 
 void loop() {
   uint32_t now = millis();
+  { static uint32_t zadnji = 0; if (zadnji && now - zadnji > dbgGap) dbgGap = now - zadnji; zadnji = now; }
   esp_task_wdt_reset();
   readCommands();
 
@@ -470,9 +482,10 @@ void loop() {
   if (tempF >= 0) n += snprintf(buf+n, sizeof buf-n, ",\"temp\":%.3f", tempF);
   if (fuelF >= 0) n += snprintf(buf+n, sizeof buf-n, ",\"fuel\":%.3f", fuelF);
   if (mpuOk)      n += snprintf(buf+n, sizeof buf-n, ",\"roll\":%.1f,\"pitch\":%.1f", roll, pitch);
-  if (mpuOk && VIB_RPM) n += snprintf(buf+n, sizeof buf-n, ",\"rpmEst\":%s,\"vib\":{\"hz\":%.1f,\"q\":%.2f,\"a\":%.4f,\"an\":%lu,\"ov\":%lu,\"er\":%lu,\"in\":%lu,\"cnt\":%u,\"id\":%u}",
+  if (mpuOk && VIB_RPM) n += snprintf(buf+n, sizeof buf-n, ",\"rpmEst\":%s,\"vib\":{\"hz\":%.1f,\"q\":%.2f,\"a\":%.4f,\"an\":%lu,\"ov\":%lu,\"er\":%lu,\"in\":%lu,\"cnt\":%u,\"id\":%u,\"ec\":%lu,\"tx\":%d,\"rc\":%d,\"gap\":%lu}",
                                       rpmEst?"true":"false", vibHz, clampf(vibQ, 0, 1), clampf(vibA, 0, 4),
-                                      (unsigned long)dbgAn, (unsigned long)dbgOv, (unsigned long)dbgEr, (unsigned long)dbgIn, (unsigned)dbgCnt, (unsigned)dbgId);
+                                      (unsigned long)dbgAn, (unsigned long)dbgOv, (unsigned long)dbgEr, (unsigned long)dbgIn, (unsigned)dbgCnt, (unsigned)dbgId, (unsigned long)dbgEc, dbgTx, dbgRc, (unsigned long)dbgGap);
+  dbgGap = 0;
   n += snprintf(buf+n, sizeof buf-n,
     ",\"lamps\":{\"olje\":%s,\"bat\":%s,\"temp\":%s,\"zavore\":%s,\"nivo\":%s,\"dolge\":%s,"
     "\"smer\":%s,\"utrip\":%s,\"poz\":%s,\"megle\":%s,\"svecke\":%s,\"gorivo\":%s}}",
