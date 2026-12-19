@@ -51,7 +51,7 @@ NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oil
 OBJR = {"vib": {"hz": (0, 300), "q": (0, 1), "a": (0, 4)}, "gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
         "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
                  "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
-APPV = "A1.7"
+APPV = "A1.8"
 REZERVOAR = 70.0         # litri, če prostornina ni vpisana v daljincu (Ducato 280/290: 70 l)
 SERV = [("olje", "Olje in filter", 10000), ("zrak", "Zračni filter", 20000), ("gorivo", "Filter goriva", 20000), ("jermen", "Zobati jermen", 60000)]
 MEJE = {"headMax": 115, "egtMax": 650, "oilIdle": .5, "oilHi": 1.2, "voltMin": 13.2, "riseMax": .4}   # kot LIMDEF v index.html
@@ -2101,10 +2101,13 @@ class RisarTema(Risar):
         "vfd": {"zem": (98, 14, 906, 386), "kosi": [((118, 28, 472, 292), (104, 248), .5, "polje"), ((520, 48, 900, 362), (710, 223), .5, "polje")]},
         "minimal": {"zem": (98, 14, 906, 386), "kosi": [((205, 95, 395, 268), (106, 276), .6, "polje"), ((535, 95, 875, 268), (694, 276), .6, "polje")]},
         "center": {"zem": (12, 66, 444, 392), "kosi": []},
-        # loki: vrednosti na sredini ostanejo na svojem mestu (izrezi brez premika), zemljevid je za njimi; napisi so v pasu med njimi
-        "arcs": {"zem": (372, 20, 790, 392), "napisi": (372, 130, 790, 282), "vozilo": .56, "kratko": True,
-                 "kosi": [((425, 46, 715, 74), (425, 46), 1.0, "polje"), ((425, 80, 805, 128), (425, 80), 1.0, "polje"),
-                          ((440, 283, 820, 332), (440, 283), 1.0, "polje"), ((480, 356, 760, 390), (480, 356), 1.0, "polje")]},
+        # loki: zemljevid je sam na sredini; lučke gredo v dva stolpca levo od loka hitrosti, vrednosti (hladilna, gorivo, zunaj, km) desno od loka obratov
+        "arcs": {"zem": (410, 20, 790, 392),
+                 "kosi": [((425, 82, 520, 130), (1120, 62), 1.0, "gol"), ((725, 82, 815, 130), (1122, 134), 1.0, "gol"),
+                          ((435, 283, 505, 332), (1132, 206), 1.0, "gol"), ((715, 283, 825, 332), (1112, 278), 1.0, "gol")],
+                 "cisti": [((790, 80, 832, 132), (834, 80)), ((790, 283, 832, 335), (834, 283))],   # ostanki napisov desno od zemljevida: prekrij s čistim ozadjem zraven
+                 "lucke": {"x": (52, 104), "y0": 56, "korak": 48,
+                           "red": (("poz", "dolge", "megle", "smer", "utrip", "svecke", "nivo"), ("zstek", "bat", "olje", "temp", "gorivo", "zavore", "filter"))}},
     }
 
     @property
@@ -2140,6 +2143,11 @@ class RisarTema(Risar):
             m = Image.new("L", kos.size, 0)
             dm = ImageDraw.Draw(m)
             x, y = int(round(dx * fx)), int(round(dy * fy))
+            if oblika == "gol":                                  # prestavljen kos brez okvirja: prenese se samo napis, ne temno ozadje pod njim
+                tla = Image.new("RGB", kos.size, tuple(sorted(kos.resize((8, 8)).getdata())[32]))
+                cilj = (x, y, x + kos.size[0], y + kos.size[1])
+                im.paste(ImageChops.add(im.crop(cilj), ImageChops.subtract(kos, tla)), (x, y))
+                continue
             if oblika == "krog":
                 dm.ellipse((0, 0, kos.size[0] - 1, kos.size[1] - 1), fill=255)
             else:
@@ -2149,6 +2157,25 @@ class RisarTema(Risar):
                 d.ellipse((x, y, x + kos.size[0] - 1, y + kos.size[1] - 1), outline=rob_b)
             else:
                 d.rounded_rectangle((x, y, x + kos.size[0] - 1, y + kos.size[1] - 1), radius=max(2, int(8 * fy)), outline=rob_b)
+        for b, (ox, oy) in N.get("cisti", ()):
+            b = R(b)
+            im.paste(im.crop((int(round(ox * fx)), int(round(oy * fy)), int(round(ox * fx)) + b[2] - b[0], int(round(oy * fy)) + b[3] - b[1])), b[:2])
+        L = N.get("lucke")
+        if L:
+            prizgane = set(self._osn_kl[0])                      # iste lučke (in isti utrip) kot na živi sliki
+            if getattr(self, "_nav_ugasnjene", None) is None:
+                self._nav_ugasnjene = {}
+        if L:                                                    # lučke iz vrstic na sredini prestavi v stolpca ob robu
+            for s_, imena in enumerate(L["red"]):
+                for i, k in enumerate(imena):
+                    if k in self.lucka_kos:
+                        lk = self.lucka_kos[k][2]
+                        if k not in prizgane:                    # ugasnjena: temen obris istega znaka
+                            lk = self._nav_ugasnjene.get(k)
+                            if lk is None:
+                                a = self.lucka_kos[k][2].getchannel("A").point(lambda v: 0 if v < 90 else min(255, int((v - 90) * 1.1)))
+                                lk = self._nav_ugasnjene[k] = Image.merge("RGBA", (*Image.new("RGB", a.size, (int(52 * sv), int(60 * sv), int(72 * sv))).split(), a))
+                        im.paste(lk, (int(round(L["x"][s_] * fx - lk.size[0] / 2.0)), int(round((L["y0"] + i * L["korak"]) * fy - lk.size[1] / 2.0))), lk)
         self._nav_napisi(im, p, nap, zem, bool(N.get("kratko")))
         self._trakovi(im, st.get("opomba") or opomba, st.get("alarm") or alarm, st.get("vrh") or "")
         return im
