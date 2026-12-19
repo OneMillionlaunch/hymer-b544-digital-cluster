@@ -147,6 +147,35 @@ s2 = tek2({"speed": 0.0, "rpm": .8, "engine": True, "volt": 14.1, "lamps": {"vod
 preveri("Lučka K1/4: opozorilo je voda v filtru goriva, ne nivo hladilne", any("VODA V FILTRU GORIVA" in x for x in s2.alarmi_zdaj) and not any("HLADILNE" in x for x in s2.alarmi_zdaj), s2.alarmi_zdaj)
 s3 = tek2({"speed": 0.0, "rpm": .8, "engine": True, "volt": 14.1, "lamps": {"nivo": True}})
 preveri("Staro ime lučke (nivo) iz starejšega ESP32 prižge isto lučko", s3.lamps.get("voda") is True and any("VODA V FILTRU GORIVA" in x for x in s3.alarmi_zdaj), s3.lamps)
+# --- nočni način po soncu (Koper 45,55 N, 13,73 E; 21. 12. 2026: sonce vzide okoli 7.40, zaide okoli 16.25 po našem času)
+import calendar
+_u = lambda h, m=0, dan=(2026, 12, 21): calendar.timegm(dan + (h - 1, m, 0))          # naš zimski čas -> UTC
+preveri("Sonce: opoldne visoko, ob polnoči globoko pod obzorjem", 20 < A.visina_sonca(45.55, 13.73, _u(12)) < 22 and A.visina_sonca(45.55, 13.73, _u(0)) < -60, A.visina_sonca(45.55, 13.73, _u(12)))
+preveri("Sonce: vzhod in zahod na pravi uri (Koper, 21. 12.)", A.visina_sonca(45.55, 13.73, _u(7, 20)) < -1 < 1 < A.visina_sonca(45.55, 13.73, _u(8, 5)) and A.visina_sonca(45.55, 13.73, _u(16, 0)) > 1 > -1 > A.visina_sonca(45.55, 13.73, _u(16, 50)), [round(A.visina_sonca(45.55, 13.73, _u(*x)), 1) for x in ((7, 20), (8, 5), (16, 0), (16, 50))])
+preveri("Sonce: poleti ob 20h še dan (21. 6., poletni čas)", A.visina_sonca(45.55, 13.73, calendar.timegm((2026, 6, 21, 18, 0, 0))) > 5)
+def dn(st, ura, tt, gps=True):
+    for i in range(5):
+        tt += .1; st.sprejmi({"speed": 50.0, "rpm": 2.0, "engine": True, "gps": {"lat": 45.55, "lon": 13.73, "t": ura * 1000.0}} if gps else {"speed": 50.0, "rpm": 2.0, "engine": True}, tt); st.korak(.1, tt)
+    for c, a_ in st.ukazi:
+        st.ukaz(c, a_, tt)
+    st.ukazi = []
+    return tt
+sd = A.Stanje(A.AppNast(tempfile.mkdtemp())); sd.govor = lambda b, j: None
+td = dn(sd, 0, 7000.0, gps=False)
+preveri("Dan/noč: brez GPS-a se ne zgodi nič", sd.nast["night"] is False and sd.sonce_noc is None)
+td = dn(sd, _u(22), td)
+preveri("Dan/noč: prva lega ponoči vklopi nočni način (tudi med vožnjo)", sd.nast["night"] is True, sd.sonce_noc)
+sd.ukaz("night", False, td); td = dn(sd, _u(23), td)
+preveri("Dan/noč: ročni izklop ponoči ostane", sd.nast["night"] is False)
+td = dn(sd, _u(9, 0, (2026, 12, 22)), td)
+sd.ukaz("night", True, td); td = dn(sd, _u(12, 0, (2026, 12, 22)), td)
+preveri("Dan/noč: ročni vklop podnevi ostane (predor)", sd.nast["night"] is True)
+td = dn(sd, _u(18, 0, (2026, 12, 22)), td); td = dn(sd, _u(9, 0, (2026, 12, 23)), td)
+preveri("Dan/noč: ob zori se izklopi", sd.nast["night"] is False)
+td = dn(sd, _u(16, 21, (2026, 12, 23)), td)
+preveri("Dan/noč: tik ob zahodu (med -1 in +1 stopinjo) še ne preklaplja", sd.nast["night"] is False, A.visina_sonca(45.55, 13.73, _u(16, 21, (2026, 12, 23))))
+td = dn(sd, _u(17, 0, (2026, 12, 23)), td)
+preveri("Dan/noč: po mraku se vklopi", sd.nast["night"] is True)
 s = A.Stanje(A.AppNast(tempfile.mkdtemp())); s.govor = lambda b, j: None; t = 2000.0
 tek(20, {"speed": 60.0, "rpm": 2.5, "fuel": .5, "temp": .45, "volt": 12.4, "engine": True})
 preveri("Alternator ne polni po 15 s nizke napetosti", any("ALTERNATOR NE POLNI (12,4 V)" in x for x in s.alarmi_zdaj), s.alarmi_zdaj)

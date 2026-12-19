@@ -51,7 +51,7 @@ NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oil
 OBJR = {"vib": {"hz": (0, 300), "q": (0, 1), "a": (0, 4)}, "gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
         "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
                  "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
-APPV = "A1.10"
+APPV = "A1.11"
 REZERVOAR = 70.0         # litri, če prostornina ni vpisana v daljincu (Ducato 280/290: 70 l)
 SERV = [("olje", "Olje in filter", 10000), ("zrak", "Zračni filter", 20000), ("gorivo", "Filter goriva", 20000), ("jermen", "Zobati jermen", 60000)]
 MEJE = {"headMax": 115, "egtMax": 650, "oilIdle": .5, "oilHi": 1.2, "voltMin": 13.2, "riseMax": .4}   # kot LIMDEF v index.html
@@ -187,6 +187,19 @@ def pw(arr, f):
 
 
 DEC = ","                                    # decimalni znak: vejica v slovenščini, pika v angleščini
+
+
+def visina_sonca(lat, lon, ura):
+    """Višina sonca nad obzorjem v stopinjah (ura: sekunde od 1. 1. 1970, UTC). Točnost okoli pol stopinje – dovolj za dan/noč."""
+    d = ura / 86400.0 - 10957.5                                   # dni od 1. 1. 2000 opoldne
+    g = math.radians((357.529 + 0.98560028 * d) % 360)
+    lam = math.radians((280.459 + 0.98564736 * d) % 360 + 1.915 * math.sin(g) + 0.020 * math.sin(2 * g))
+    eps = math.radians(23.439 - 0.00000036 * d)
+    dek = math.asin(math.sin(eps) * math.sin(lam))
+    rekt = math.atan2(math.cos(eps) * math.sin(lam), math.cos(lam))
+    kot = math.radians((280.46061837 + 360.98564736629 * d + lon) % 360) - rekt
+    f = math.radians(lat)
+    return math.degrees(math.asin(math.sin(f) * math.sin(dek) + math.cos(f) * math.cos(dek) * math.cos(kot)))
 
 
 def nastavi_jezik(jezik):
@@ -2586,6 +2599,7 @@ class Stanje:
         self.z = threading.Lock()
         self.nast = nast or AppNast(os.path.join("/tmp", "hymer-app-%d" % os.getpid()))
         self.ukazi = []                          # ukazi z daljinca, ki čakajo na glavno zanko
+        self.sonce_noc = None                    # zadnje stanje po soncu (None: še ni lege z GPS-a)
         self.daljinec, self.daljinec_viden, self.daljinec_t = None, False, None
         self.zagon_t = None                      # čas zahtevanega zagonskega preizkusa
         self.sporocilo, self.sporocilo_do = "", 0.0
@@ -2885,6 +2899,24 @@ class Stanje:
         self.sporocilo, self.sporocilo_do = besedilo, t + s
 
     # ----- ukazi z daljinca -----
+    def _dan_noc(self, g, t):
+        """Nočni način samodejno po soncu: preklopi ob mraku in ob zori (in ob prvi legi po zagonu). Ročni preklop vmes
+        ostane do naslednjega mraka ali zore. Brez lege z GPS-a in brez prave ure se ne zgodi nič."""
+        if not g:
+            return
+        ura = g.get("t")
+        ura = ura / 1000.0 if ura and ura > 1e11 else ura if ura and ura > 1.7e9 else t if t > 1.7e9 else None
+        if ura is None:
+            return
+        v = visina_sonca(g["lat"], g["lon"], ura)
+        noc = True if v < -1.0 else False if v > 1.0 else self.sonce_noc       # med -1 in +1 stopinjo ostane, kar je
+        if noc is None:
+            noc = v < 0
+        if noc != self.sonce_noc:
+            self.sonce_noc = noc
+            if self.nast["night"] != noc:
+                self.ukazi.append(("night", noc))
+
     def ukaz(self, cmd, arg, t):
         """Izvede ukaz z daljinca. Vrne True, če je treba podobo sestaviti znova (svetlost)."""
         J = self.nast["lang"]
@@ -3159,6 +3191,7 @@ class Stanje:
             self._varovanje(t)
             g = self.O.get("gps") if self.svez("gps", t, 3.0) else None
             self.nav.korak(dt, g, D["speed"] if zivo else 0.0)
+            self._dan_noc(g, t)
             self._kamera(t)
             if self.stran not in ("drive", "nav") and not (self.stran == "cam" and self.kam_samodejno) and zivo and S["speed"] > 2:
                 self.stran = "drive"
