@@ -111,6 +111,8 @@ const float VIB_FS = 500.0f;
 static float vbuf[3][VN], vRe[VN], vIm[VN], vHann[VN];
 uint16_t vN = 0; uint32_t nextVib = 0, vibGood = 0, vibLast = 0, vibRetry = 0; bool wSeen = false;
 float vibHz = 0, vibQ = 0, vibA = 0, rpmV = 0;
+// diagnostika tipala tresljajev (vidna v polju "vib"): analize, prelivi FIFO, napake branja, ponovni zagoni, zadnje stanje FIFO, oznaka čipa
+uint32_t dbgAn = 0, dbgOv = 0, dbgEr = 0, dbgIn = 0; uint16_t dbgCnt = 0; uint8_t dbgId = 0;
 
 void IRAM_ATTR onW() { wPulses++; }
 
@@ -250,7 +252,7 @@ void fft(float *re, float *im, int n) {
 }
 
 bool vibInit() {
-  uint8_t v;
+  uint8_t v; dbgIn++; rd(0x68, 0x75, &dbgId, 1);
   v = 0x01; if (!wr(0x68, 0x6B, &v, 1)) return false;   // zbudi, ura z žiroskopa (natančnejša)
   v = 0x01; wr(0x68, 0x1A, &v, 1);                       // nizkoprepustni filter 184 Hz
   v = 0x01; wr(0x68, 0x19, &v, 1);                       // 1 kHz / 2 = 500 vzorcev na sekundo
@@ -264,7 +266,7 @@ bool vibInit() {
 }
 
 void vibAnalyze(uint32_t now) {
-  vibLast = now;
+  vibLast = now; dbgAn++;
   static float P[VN / 2];
   for (int k = 0; k < VN / 2; k++) P[k] = 0;
   for (int ax = 0; ax < 3; ax++) {
@@ -314,15 +316,15 @@ void vibAnalyze(uint32_t now) {
 
 void vibPoll(uint32_t now) {
   uint8_t c[2];
-  if (!rd(0x68, 0x72, c, 2)) return;
-  uint16_t cnt = ((uint16_t)c[0] << 8) | c[1];
+  if (!rd(0x68, 0x72, c, 2)) { dbgEr++; return; }
+  uint16_t cnt = ((uint16_t)c[0] << 8) | c[1]; dbgCnt = cnt;
   if (cnt >= 1000) {                                     // FIFO se je prelil (zastoj): začni znova
     uint8_t v = 0x04; wr(0x68, 0x6A, &v, 1); v = 0x40; wr(0x68, 0x6A, &v, 1);
-    vN = 0; return;
+    vN = 0; dbgOv++; return;
   }
   for (uint8_t krog = 0; krog < 3 && cnt >= 6; krog++) {
     uint8_t n = cnt / 6 > 20 ? 120 : (cnt / 6) * 6, d[120];
-    if (!rd(0x68, 0x74, d, n)) return;
+    if (!rd(0x68, 0x74, d, n)) { dbgEr++; return; }
     cnt -= n;
     for (uint8_t i = 0; i < n; i += 6) {
       for (uint8_t ax = 0; ax < 3; ax++) vbuf[ax][vN] = (int16_t)((d[i + 2 * ax] << 8) | d[i + 2 * ax + 1]);
@@ -459,7 +461,7 @@ void loop() {
   return;
 #endif
 
-  char buf[900]; int n = 0;
+  char buf[1000]; int n = 0;
   n += snprintf(buf+n, sizeof buf-n, "{\"rpm\":%.2f,\"volt\":%.2f,\"engine\":%s,\"reverse\":%s,\"handbrake\":%s,"
                 "\"left\":%s,\"right\":%s",
                 rpmOut, clampf(volt, 0, 20), engine?"true":"false", on(P_REVERSE)?"true":"false", on(P_ZAVORE)?"true":"false",
@@ -468,8 +470,9 @@ void loop() {
   if (tempF >= 0) n += snprintf(buf+n, sizeof buf-n, ",\"temp\":%.3f", tempF);
   if (fuelF >= 0) n += snprintf(buf+n, sizeof buf-n, ",\"fuel\":%.3f", fuelF);
   if (mpuOk)      n += snprintf(buf+n, sizeof buf-n, ",\"roll\":%.1f,\"pitch\":%.1f", roll, pitch);
-  if (mpuOk && VIB_RPM) n += snprintf(buf+n, sizeof buf-n, ",\"rpmEst\":%s,\"vib\":{\"hz\":%.1f,\"q\":%.2f,\"a\":%.4f}",
-                                      rpmEst?"true":"false", vibHz, clampf(vibQ, 0, 1), clampf(vibA, 0, 4));
+  if (mpuOk && VIB_RPM) n += snprintf(buf+n, sizeof buf-n, ",\"rpmEst\":%s,\"vib\":{\"hz\":%.1f,\"q\":%.2f,\"a\":%.4f,\"an\":%lu,\"ov\":%lu,\"er\":%lu,\"in\":%lu,\"cnt\":%u,\"id\":%u}",
+                                      rpmEst?"true":"false", vibHz, clampf(vibQ, 0, 1), clampf(vibA, 0, 4),
+                                      (unsigned long)dbgAn, (unsigned long)dbgOv, (unsigned long)dbgEr, (unsigned long)dbgIn, (unsigned)dbgCnt, (unsigned)dbgId);
   n += snprintf(buf+n, sizeof buf-n,
     ",\"lamps\":{\"olje\":%s,\"bat\":%s,\"temp\":%s,\"zavore\":%s,\"nivo\":%s,\"dolge\":%s,"
     "\"smer\":%s,\"utrip\":%s,\"poz\":%s,\"megle\":%s,\"svecke\":%s,\"gorivo\":%s}}",
