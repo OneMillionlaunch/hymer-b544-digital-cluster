@@ -12,7 +12,7 @@ Measured on Daniel's cluster. Pin 1 is on the **left** with the PCB facing down.
 | K1/5 | brown-white | Glow plug lamp (Ž4) |
 | K2/1 | blue-red | Fuel sender, gauge input A1 |
 | K2/2 | light blue-green | not used |
-| K2/4 | orange | Unknown symbol lamp (Ž5) |
+| K2/4 | orange | Air filter clogged lamp (Ž5; factory no. 06395) |
 | K2/5 | white-black | Brake / handbrake lamp (Ž6) |
 | K2/6 | white-red | Fuel reserve lamp (Ž9) |
 | K3/1 | green-white | Coolant temp sender, gauge input B1 |
@@ -48,7 +48,7 @@ Only the signal wire Ž…s is taken from each dummy bulb. The commons come from
 |---|---|
 | D23 | Water in fuel filter (K1/4) |
 | D22 | Glow plugs (K1/5) |
-| D21 | Unknown symbol (K2/4) |
+| D21 | Air filter clogged (K2/4) |
 | D19 | Brake (K2/5) |
 | D18 | Fuel reserve (K2/6) |
 | D5 | Coolant temp lamp (K3/2) |

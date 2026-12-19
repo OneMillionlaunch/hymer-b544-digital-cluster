@@ -119,7 +119,7 @@ function bare(c1,r1,c2,r2,col=0xc9ced4,rad=.35){const a=H(c1,r1,BOT-.35),b=H(c2,
  m.position.copy(a).lerp(b,.5);m.quaternion.setFromUnitVectors(V(0,1,0),b.clone().sub(a).normalize());BUS.add(m);
  const steps=Math.round(len/PT);for(let i=0;i<=steps;i++){const t=i/steps;joint(Math.round(c1+(c2-c1)*t),Math.round(r1+(r2-r1)*t))}}
 /* kanali */
-const CH=[['Nivo vode',0xd8c86a,'M','D18'],['Grelne svečke',0x8b6b4a,'M','D22'],['Neznan simbol',0xff8a1f,'P','D2'],['Zavore',0xb0b0b0,'P','D27'],['Rezerva goriva',0xe02020,'P','D33'],['Lučka temp.',0x2f5fe0,'P','D36'],
+const CH=[['Voda v filtru goriva',0xd8c86a,'M','D18'],['Grelne svečke',0x8b6b4a,'M','D22'],['Zamašen zračni filter',0xff8a1f,'P','D2'],['Zavore',0xb0b0b0,'P','D27'],['Rezerva goriva',0xe02020,'P','D33'],['Lučka temp.',0x2f5fe0,'P','D36'],
  ['Motorno olje',0x8b4a2a,'Q','D25'],['Akumulator D+',0x8a2be2,'Q','D26'],['Utripalke',0xffb000,'M','D13'],['Smerniki',0x26c24a,'M','D14'],['Meglenke',0x7fd0ff,'M','D23'],['Dolge luči',0x2a4bff,'M','D4'],
  ['Pozicijske',0x6ad06a,'M','D19'],['Obrati W',0x555555,'M','D32'],['Vzvratna',0xd8d27a,'M','D21']];
 // napajalni vhodi levo

@@ -308,10 +308,10 @@ const MCPA=i=>({p:'esp32',v:V(-20+i*6,28,6),d:V(0,1,0)}),RL=i=>({p:'releji',v:V(
 const ENG={tank:{p:'motor',v:V(82,10,0),d:V(1,0,0)},ntc:{p:'motor',v:V(30,-74,8),d:V(0,1,0)},r86:i=>({p:'motor',v:V(150+i*40,-20,14),d:V(0,0,1)}),fz:i=>({p:'motor',v:V(150+i*40,40,0),d:V(0,1,0)})};
 const AS=i=>({p:'senzor',v:V(16,-6+i*4,-10),d:V(1,0,0)}),LS=i=>({p:'blenda',v:V(70+i*3,52,62),d:V(0,-1,0)});
 const WIRES=[
- ['Coolant level lamp','K1/4 white/yellow','PC817 (B) → D18',K(0,3),T(0),0xf3e6a0],
+ ['Water in fuel filter lamp','K1/4 white/yellow','PC817 (B) → D18',K(0,3),T(0),0xf3e6a0],
  ['Glow plugs','K1/5 brown/grey','PC817 (B) → D22',K(0,4),T(1),0x8a7a6a],
  ['Fuel sender','K2/1 blue-red','220 Ω from 3V3 + 1k → D35 (analog)',K(1,0),T(2),0x3a6bd0],
- ['Unknown symbol','K2/4 orange','PC817 (A, anode K3/3) → D2',K(1,3),T(3),0xff8a1f],
+ ['Air filter clogged','K2/4 orange','PC817 (A, anode K3/3) → D2',K(1,3),T(3),0xff8a1f],
  ['Brakes / handbrake','K2/5 white-black','PC817 (A, anode K3/3) → D27',K(1,4),T(4),0xdddddd],
  ['Fuel reserve','K2/6 red','PC817 (A, anode K3/3) → D33',K(1,5),T(5),0xe02020],
  ['Temperature sender','K3/1 green','220 Ω from 3V3 + 1k → D34 (analog)',K(2,0),T(6),0x1fbf4f],

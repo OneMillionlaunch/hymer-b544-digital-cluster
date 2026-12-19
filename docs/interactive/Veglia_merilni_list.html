@@ -76,10 +76,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 <div id="toast" role="status"></div>
 <script>
 {
-const LAMPS=['1 Nivo vode','2 Grelne svečke','3 Masa','4 Gorivo – merilnik','5 Neuporabljeno','6 Prazno','7 Neznan simbol','8 Zavore','9 Rezerva goriva','10 Masa','11 Temperatura vode','12 Masa','13 Motorno olje','14 Masa','15 Akumulator / alternator','16 Masa','17 Utripalke','18 Smerniki','19 Meglenke','20 Dolge luči','21 Pozicijske luči'];
+const LAMPS=['1 Voda v filtru goriva','2 Grelne svečke','3 Masa','4 Gorivo – merilnik','5 Neuporabljeno','6 Prazno','7 Zamašen zračni filter','8 Zavore','9 Rezerva goriva','10 Masa','11 Temperatura vode','12 Masa','13 Motorno olje','14 Masa','15 Akumulator / alternator','16 Masa','17 Utripalke','18 Smerniki','19 Meglenke','20 Dolge luči','21 Pozicijske luči'];
 const TARGETS=['— izberi —','A2 (skupni)','A3 (skupni)','A1 (tipalo goriva)','B1 (tipalo temp.)',...LAMPS,'osvetlitev armature','hitrost / obrati','ni povezave','drugo (v opombo)'];
 const PINS=[['K1/4','bela/rumena'],['K1/5','rjava/siva'],['K2/2','sv. modra'],['K2/4','oranžna'],['K2/5','bela-črna'],['K2/6','rdeča'],['K3/2','modra'],['K3/3','oranžna'],['K4/1',''],['K4/2',''],['K4/3',''],['K4/4',''],['K4/5',''],['K4/6','']];
-const L3=['1 Nivo vode','2 Grelne svečke','7 Neznan simbol','8 Zavore','9 Rezerva goriva','11 Temperatura vode (lučka)','13 Motorno olje','15 Akumulator','17 Utripalke','18 Smerniki','19 Meglenke','20 Dolge luči','21 Pozicijske luči','Osvetlitev armature'];
+const L3=['1 Voda v filtru goriva','2 Grelne svečke','7 Zamašen zračni filter','8 Zavore','9 Rezerva goriva','11 Temperatura vode (lučka)','13 Motorno olje','15 Akumulator','17 Utripalke','18 Smerniki','19 Meglenke','20 Dolge luči','21 Pozicijske luči','Osvetlitev armature'];
 let S={};try{S=JSON.parse(localStorage.getItem('veglia')||'{}')}catch(e){}
 const save=()=>{try{localStorage.setItem('veglia',JSON.stringify(S))}catch(e){};prog()};
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

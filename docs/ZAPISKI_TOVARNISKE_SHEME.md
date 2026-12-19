@@ -25,8 +25,8 @@ zato velja: A = K4, B = K3, C = K2, D = K1, številka kontakta je zrcalna (pri 6
 | K3/2 | B5 | modra | lučka previsoke temperature (06350), termostikalo 03029 |
 | K3/1 | B6 | zeleno-bela | tipalo temperature hladilne tekočine (04700) za merilnik 07415 |
 | K2/6 | C1 | belo-rdeča | rezerva goriva (06345) |
-| K2/5 | C2 | oranžno-črna | zavore (06338): ročna 03006, nivo zavorne tekočine 07003, obraba ploščic 07015/07016 |
-| K2/4 | C3 | belo-črna | zamašen zračni filter (06395), stikalo 03014 |
+| K2/5 | C2 | belo-črna (BN) | zavore (06337): ročna 03006, nivo zavorne tekočine 07003, obraba ploščic 07015/07016 |
+| K2/4 | C3 | oranžna (na vozilu izmerjeno) | zamašen zračni filter (06395), stikalo 03014 |
 | K2/1 | C6 | modro-rdeča | plovec goriva (07050) za merilnik 07400 |
 | K1/5 | D1 | rjavo-bela | svečke (06367), krmilnik 10101 |
 | K1/4 | D2 | belo-modra ali belo-rumena | voda v filtru goriva (06371), tipalo 07033 |
@@ -42,3 +42,6 @@ zato velja: A = K4, B = K3, C = K2, D = K1, številka kontakta je zrcalna (pri 6
 - Alternator je v shemah narisan samo s sponkama B+ in D+. Sponke W shema ne kaže; ali jo ima Danielov alternator, je treba
   pogledati na vozilu. Signala za obrate na vtičih števca ni.
 - Lučka dolgih luči je med žico dolgih luči in maso; 3,6 V na tej žici pri kratkih lučeh (izmerjeno 19. 12.) torej pride iz vozila.
+
+Popravek 19. 12.: v prvi različici te tabele sta bili barvi žic K2/4 in K2/5 zamenjani. Shema 13 v priročniku kaže zavorno lučko na C2 z belo-črno žico,
+kar se ujema z meritvijo na vozilu (K2/5 belo-črna, K2/4 oranžna). Funkciji kontaktov se nista spremenili.
