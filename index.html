@@ -49,11 +49,14 @@ footer{padding:40px 0 48px;font-size:15px;color:#A9A596;background:#171914}foote
 @media(max-width:860px){nav a:not(.btn){display:none}.hero .c,.ord,footer .c{grid-template-columns:minmax(0,1fr)}.hero img{width:114%;margin-left:-7%}.fl,.two{grid-template-columns:minmax(0,1fr);gap:26px}.sec{padding-top:64px;padding-bottom:64px}.ord{gap:36px}}
 @media(max-width:560px){.c{padding-left:18px;padding-right:18px}form{padding:20px}form .h{grid-column:1/-1}fieldset{grid-template-columns:1fr}.ba img{height:260px;object-fit:cover}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-</style></head><body id="top">
+[hidden]{display:none!important}.scr{display:grid;gap:44px;margin-top:40px}figure{margin:0}.scr img{border-radius:12px;background:#000}figcaption{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px 32px;margin-top:16px}.scr+.cap{margin-top:28px}figcaption h3{font-size:24px}
+.th{margin-top:20px}.th img{aspect-ratio:1860/586;object-fit:contain}
+.kit{background:#D9D8D9;color:#1B1C19}.kit p,.kit ul{color:#3B3C38}.kit .cap{color:#55564F}.kit li::marker{color:#B84A00}.kit video{background:#C9C7C9}
+@media(max-width:1000px){nav{gap:18px;font-size:15px}}@media(max-width:860px){figcaption{grid-template-columns:1fr}}</style></head><body id="top">
 <header><div class="c"><a class="logo" href="#top"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 34 34" fill="none"><circle cx="17" cy="17" r="15" stroke="#1B1C19" stroke-width="3"/><path d="M17 17L25 9" stroke="#D94F00" stroke-width="4" stroke-linecap="round"/><circle cx="17" cy="17" r="3" fill="#1B1C19"/></svg>Camper Gauge</a>
-<nav><a href="#video">Video</a><a href="#themes">Themes</a><a href="#fit">Compatibility</a><a href="#faq">FAQ</a><a class="btn" href="#order">Pre-order</a></nav></div></header>
+<nav><a href="#video">Video</a><a href="#themes">Themes and navigation</a><a href="#screens">Functions</a><a href="#fit">Fit</a><a href="#kit">Model kit</a><a href="#faq">FAQ</a><a class="btn" href="#order">Pre-order</a></nav></div></header>
 <main>
-<section class="hero"><div class="c"><div><h1>A digital cluster for your classic motorhome</h1><p>It fits the original opening, takes the original plugs and still looks right in a 1990s dashboard.</p><div class="b"><a class="btn" href="#order">Pre-order yours</a><a class="btn o" href="#video">Watch the video</a></div></div>
+<section class="hero"><div class="c"><div><h1>A digital cluster for your classic motorhome</h1><p>It fits the original opening, takes the original plugs, and adds navigation, camp and service pages to a 1990s dashboard.</p><div class="b"><a class="btn" href="#order">Pre-order yours</a><a class="btn o" href="#video">Watch the video</a></div></div>
 <img src="/media/van.webp" width="1448" height="1086" alt="Illustration of a cream 1991 Hymer B544 motorhome"></div></section>
 <div class="facts"><div class="c"><span>Fiat Ducato 280 / 290, Peugeot J5, Citroën C25, Talbot Express</span><span>No cutting of the original wiring</span><span>Prototype driven in a 1991 B544</span></div></div>
 
@@ -64,37 +67,53 @@ footer{padding:40px 0 48px;font-size:15px;color:#A9A596;background:#171914}foote
 <section id="video" class="alt"><div class="c sec"><h2>See how it goes together</h2><p class="lead">Old cluster out, new one in, and everything behind the display. 69 seconds, no sound.</p>
 <video controls playsinline preload="none" poster="/media/poster.webp" width="1280" height="720"><source src="/media/promo.mp4" type="video/mp4"></video></div></section>
 
-<section id="themes" class="c sec"><h2>Six looks, one cluster</h2><p class="lead">Change the look whenever you like. Every gauge and warning lamp stays where you need it.</p>
-<div class="th"><img id="ti" src="/media/retro.webp" width="1692" height="549" alt="Retro theme"></div>
-<div class="tabs" id="tabs"><button aria-pressed="true" data-t="retro">Retro</button><button aria-pressed="false" data-t="classic">Classic</button><button aria-pressed="false" data-t="center">Center</button><button aria-pressed="false" data-t="arcs">Arcs</button><button aria-pressed="false" data-t="minimal">Minimal</button><button aria-pressed="false" data-t="vfd">VFD</button></div>
+<section id="themes" class="c sec"><h2>Six looks, with navigation in each</h2><p class="lead">Pick a look and switch between driving and navigation. The gauges move aside and the map takes the middle.</p>
+<div class="tabs" id="mode"><button aria-pressed="false" data-m="">Driving</button><button aria-pressed="true" data-m="nav">Navigation</button></div>
+<div class="th"><img id="ti" src="/media/navretro.webp" width="1860" height="586" alt="Retro theme, navigation"></div>
+<div class="tabs" id="tabs"><button aria-pressed="true" data-t="retro">Retro</button><button aria-pressed="false" data-t="original">Classic</button><button aria-pressed="false" data-t="center">Center</button><button aria-pressed="false" data-t="arcs">Arcs</button><button aria-pressed="false" data-t="minimal">Minimal</button><button aria-pressed="false" data-t="vfd">VFD</button></div>
+<p class="cap">Screens from the cluster software, with demo data and a demo map.</p>
+<div class="fl"><div><h3>Turn-by-turn directions</h3><p>You choose the destination on your phone and the route appears in the cluster, with the next turn, street, distance and arrival time.</p></div>
+<div><h3>Made for tall vehicles</h3><p>The navigation app takes your motorhome into account and warns you about low bridges on the route.</p></div>
+<div><h3>Day and night</h3><p>The display dims by itself after sunset, and you can change the brightness at any time.</p></div></div></section>
 
-<div class="fl" style="margin-top:80px">
-<div><h3>Navigation between the dials</h3><p>Turn-by-turn directions right in front of you, sent from your phone.</p></div>
+<section id="screens" class="alt"><div class="c sec"><h2>Everything else it can do</h2><p class="lead">Extra pages open when you stop. Connect the sensors you want; whatever you leave out simply stays empty.</p>
+<div class="scr"><figure><img loading="lazy" src="/media/park.webp" width="1860" height="586" alt="Camp page with vehicle levelling, leisure battery, water, gas and temperatures"><figcaption><h3>Camp mode with levelling</h3><p>See which wheels to chock and by how many centimetres. Next to it: leisure battery, fresh and grey water, gas, and temperatures outside, inside and in the fridge.</p></figcaption></figure>
+<figure><img loading="lazy" src="/media/cam.webp" width="1860" height="586" alt="Camera page with a bird's-eye view, rear camera and guide lines"><figcaption><h3>Reversing camera and 360° view</h3><p>Connect a reversing camera or a 360° camera system. The picture opens when you select reverse, and the side view with the indicator at low speed.</p></figcaption></figure>
+<figure><img loading="lazy" src="/media/service.webp" width="1860" height="586" alt="Service page with live engine and living-area values"><figcaption><h3>Service mode</h3><p>Live values from the engine and the living area, reminders for oil, filters and timing belt, a lamp test and an event log.</p></figcaption></figure>
+<figure><img loading="lazy" src="/media/cool.webp" width="1860" height="586" alt="Cooling page with temperatures and fan control"><figcaption><h3>Cooling watch</h3><p>Coolant and cylinder head temperature, coolant level and both radiator fans. It warns you before the engine overheats.</p></figcaption></figure></div>
+<p class="cap">Demo data. Cameras and extra sensors are not included. Water and leisure battery values need the optional rear unit.</p>
+<div class="fl"><div><h3>Sensors you can add</h3><p>Oil pressure and temperature, cylinder head temperature, coolant level, several temperature probes, tank levels and battery current.</p></div>
 <div><h3>A rev counter, even if you never had one</h3><p>Engine speed is read from the W terminal of the alternator.</p></div>
 <div><h3>Lamps from the original wires</h3><p>Oil, charging, glow plugs, brakes and lights use the signals your van already has.</p></div>
 <div><h3>Your kilometres carry over</h3><p>Enter the reading of the old odometer once and the cluster counts on from there.</p></div>
-<div><h3>Phone remote</h3><p>Change the theme, brightness and settings from your phone.</p></div>
-<div><h3>Ready for a reversing camera</h3><p>A camera can be added. The cluster is fully in English.</p></div></div>
-</section>
+<div><h3>Phone remote</h3><p>Change the look, page, brightness and settings from your phone.</p></div>
+<div><h3>Voice and radio</h3><p>Spoken warnings, voice commands in English with a microphone or your phone, and internet radio.</p></div></div></div></section>
 
-<section class="alt"><div class="c sec"><h2>Two optional extras</h2><p class="lead">Tick them in the order form and we will send you the price. You can decide later.</p><div class="two">
+<section><div class="c sec"><h2>Two optional extras</h2><p class="lead">Tick them in the order form and we will send you the price. You can decide later.</p><div class="two">
 <div class="card"><h3>Radio-slot panel</h3><p>Fits a standard single-DIN opening.</p><ul><li>Rotary knob for brightness and pages</li><li>Four warning lamps: oil, charging, glow plugs, temperature</li><li>Wake button</li><li>USB-A and USB-C sockets</li></ul></div>
 <div class="card"><h3>Rear unit</h3><p>Sends living-area data to the cluster without a cable to the front.</p><ul><li>Voltage of both batteries and leisure battery current</li><li>Fresh and grey water levels</li><li>Temperatures, for example fridge and outside</li></ul></div></div></div></section>
 
-<section id="fit" class="c sec"><h2>Does it fit yours?</h2><p class="lead">It fits motorhomes on the Fiat Ducato 280 and 290 generation, built from about 1982 to 1994, and their sister vans.</p>
+<section id="fit" class="alt"><div class="c sec"><h2>Does it fit yours?</h2><p class="lead">It fits motorhomes on the Fiat Ducato 280 and 290 generation, built from about 1982 to 1994, and their sister vans.</p>
 <div class="two"><div class="card"><h3>Fits</h3><ul><li>Hymer B-series such as B534, B544, B564, B694, and Tramp and Camp models on this base</li><li>Other motorhomes on the Fiat Ducato 280 / 290</li><li>Peugeot J5, Citroën C25 and Talbot Express</li><li>Diesel engines, turbo or not</li></ul></div>
-<div class="card"><h3>Does not fit</h3><ul><li>Motorhomes on a Mercedes base</li><li>Fiat Ducato from 2002 onward</li><li>Fiat Ducato 230, 1994–2002: its own version comes next</li></ul><p>Not sure what you have? Write it in the form and we will tell you.</p></div></div></section>
+<div class="card"><h3>Does not fit</h3><ul><li>Motorhomes on a Mercedes base</li><li>Fiat Ducato from 2002 onward</li><li>Fiat Ducato 230, 1994–2002: its own version comes next</li></ul><p>Not sure what you have? Write it in the form and we will tell you.</p></div></div></div></section>
 
 <section class="next"><div class="c"><div><h2><span>Coming soon:</span> Ducato 230</h2><p class="lead">The next version is for motorhomes on the 1994–2002 Fiat Ducato. Leave your email and you will hear first.</p></div><a class="btn" id="n230" href="#order">Tell me when it is ready</a></div></section>
+
+<section id="kit" class="kit"><div class="c sec"><h2>Print your own 1:16 motorhome</h2><p class="lead">A detailed model of a 1991 B544 for your 3D printer, with the engine under the cover and a full interior under the roof.</p>
+<video controls playsinline preload="none" poster="/media/kit.webp" width="1280" height="720"><source src="/media/kit.mp4" type="video/mp4"></video><p class="cap">Computer animation of the model coming apart and going back together. Shown with the stripes painted on.</p>
+<div class="fl"><div><h3>What you get</h3><ul><li>3MF files for 27 print plates, sorted by colour</li><li>76 different parts, 122 pieces in total</li><li>Step-by-step picture instructions and a parts list</li><li>Templates for the side stripes, to paint or cut as stickers</li></ul></div>
+<div><h3>What is inside</h3><ul><li>Cab with dashboard, pedals and two seats</li><li>Kitchen, dinette, sofa, wardrobe and lockers</li><li>Bathroom with toilet and washbasin</li><li>Drop-down bed over the cab</li><li>Engine, radiator, exhaust, axles and fuel tank</li><li>Entrance door, driver's door and engine cover on hinges</li></ul></div>
+<div><h3>What you need</h3><ul><li>Any printer with a 180 × 180 mm bed, such as the Bambu Lab A1 mini</li><li>0.4 mm nozzle, layers of 0.12 and 0.16 mm</li><li>PLA for the body, PETG for the clips and clear windows</li><li>Metal pins of 1.5 and 2 mm, a few M2 screws, glue and paint</li></ul></div></div>
+<p style="margin:36px 0 22px;max-width:760px"><strong>352 mm long. For experienced model builders.</strong> The parts are checked on the computer and the full test print is still to come. The files go on sale after that, and we will email you the price.</p><a class="btn" id="kitb" href="#order">Tell me when the kit is ready</a></div></section>
 
 <section id="order" class="alt"><div class="c sec ord"><div><h2>Pre-order from the first batch</h2><div class="pr">€649</div><p>First-batch price for the complete cluster, plus shipping.</p>
 <ul class="pay"><li><span>Deposit to confirm your pre-order</span><b>€500</b></li><li><span>Balance before your unit ships</span><b>€149</b></li></ul>
 <h3>How it works</h3><ol><li>Send the form. You pay nothing on this page.</li><li>We confirm the fit and email you the expected delivery date, the shipping cost and the payment details.</li><li>Your deposit reserves your unit and pays for its parts.</li><li>When it is built and tested you pay the balance and it ships.</li></ol></div>
-<form id="f" novalidate><fieldset><legend>What would you like?</legend><label class="k"><input type="radio" name="kind" value="preorder" checked><span>Pre-order<small>€500 deposit, paid later by email</small></span></label><label class="k"><input type="radio" name="kind" value="waitlist"><span>Keep me posted<small>No order, just news</small></span></label></fieldset>
+<form id="f" novalidate><fieldset><legend>What would you like?</legend><label class="k"><input type="radio" name="kind" value="preorder" checked><span>Pre-order<small>€500 deposit, paid later by email</small></span></label><label class="k"><input type="radio" name="kind" value="waitlist"><span>Keep me posted<small>No order, just news</small></span></label><label class="k" style="grid-column:1/-1"><input type="radio" name="kind" value="kit"><span>1:16 model kit only<small>Email me when the files are ready</small></span></label></fieldset>
 <label class="h">Name<input name="name" autocomplete="name" required maxlength="80"></label><label class="h">Email<input name="email" type="email" autocomplete="email" required maxlength="120"></label>
-<label class="h">Country<input name="country" autocomplete="country-name" required maxlength="60"></label><label class="h">Your motorhome<select name="vehicle" required><option value="">Choose…</option><option>Hymer B544</option><option>Hymer B534</option><option>Hymer B564</option><option>Hymer B694</option><option>Hymer B-series, other model</option><option>Hymer Tramp</option><option>Hymer Camp</option><option>Other brand on Fiat Ducato 280 / 290</option><option>Peugeot J5 base</option><option>Citroën C25 base</option><option>Talbot Express base</option><option>Fiat Ducato 230 base (1994–2002)</option><option>Something else</option></select></label>
+<label class="h">Country<input name="country" autocomplete="country-name" required maxlength="60"></label><label class="h" id="vl">Your motorhome<select name="vehicle" required><option value="">Choose…</option><option>Hymer B544</option><option>Hymer B534</option><option>Hymer B564</option><option>Hymer B694</option><option>Hymer B-series, other model</option><option>Hymer Tramp</option><option>Hymer Camp</option><option>Other brand on Fiat Ducato 280 / 290</option><option>Peugeot J5 base</option><option>Citroën C25 base</option><option>Talbot Express base</option><option>Fiat Ducato 230 base (1994–2002)</option><option>Something else</option></select></label>
 <label class="h">Year<input name="year" inputmode="numeric" maxlength="4" placeholder="e.g. 1991"></label><label class="h">Engine<input name="engine" maxlength="40" placeholder="e.g. 1.9 TD"></label>
-<label class="ck"><input type="checkbox" name="din">Send me the price of the radio-slot panel</label><label class="ck"><input type="checkbox" name="rear">Send me the price of the rear unit</label>
+<label class="ck"><input type="checkbox" name="din">Send me the price of the radio-slot panel</label><label class="ck"><input type="checkbox" name="rear">Send me the price of the rear unit</label><label class="ck"><input type="checkbox" name="kit">Tell me when the 1:16 model kit is ready</label>
 <label>Anything we should know (optional)<textarea name="note" rows="3" maxlength="600"></textarea></label>
 <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
 <label class="ck"><input type="checkbox" name="consent" required><span>I agree that my details are stored and used to contact me about Camper Gauge, as described in the <a href="#privacy">privacy note</a>.</span></label>
@@ -110,12 +129,14 @@ footer{padding:40px 0 48px;font-size:15px;color:#A9A596;background:#171914}foote
 <div id="privacy"><strong style="color:#F2EFE6">Privacy note.</strong> The form stores your name, email, country and vehicle details so that Daniel Klavs can contact you about Camper Gauge. They are not passed on to anyone else, and you can ask for them to be deleted at any time. This page loads its fonts from Google Fonts.<br><br>Camper Gauge is an independent project. It is not affiliated with or endorsed by Hymer, Fiat, Peugeot, Citroën or Talbot; their names are used only to describe which vehicles the product fits.</div></div></footer>
 <script>
 const $=s=>document.querySelector(s),ba=$('#ba');ba.querySelector('input').addEventListener('input',e=>ba.style.setProperty('--x',e.target.value+'%'));
-$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#ti').src='/media/'+b.dataset.t+'.webp';$('#ti').alt=b.textContent+' theme'});
+let T='retro',M='nav';const show=()=>{const n=M?'nav'+T:(T==='original'?'classic':T);$('#ti').src='/media/'+n+'.webp';$('#ti').alt=$('#tabs [aria-pressed=true]').textContent+' theme, '+(M?'navigation':'driving')};
+for(const id of ['#tabs','#mode'])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(id==='#tabs')T=b.dataset.t;else M=b.dataset.m;show()});
 const f=$('#f'),m=$('#msg'),go=$('#go'),V230='Fiat Ducato 230 base (1994–2002)',pre=f.querySelector('[value=preorder]'),wl=f.querySelector('[value=waitlist]');
-function sync(){const n=f.vehicle.value===V230;pre.disabled=n;if(n)wl.checked=true;go.textContent=wl.checked?'Keep me posted':'Send pre-order'}
-f.addEventListener('change',sync);$('#n230').addEventListener('click',()=>{f.vehicle.value=V230;sync()});sync();
+const kt=f.querySelector('[value=kit]');
+function sync(){const n=f.vehicle.value===V230;pre.disabled=n;if(n&&pre.checked)wl.checked=true;const k=kt.checked;$('#vl').hidden=k;['din','rear','kit','year','engine'].forEach(x=>{f[x].closest?.('label')&&(f[x].closest('label').hidden=k)});go.textContent=pre.checked?'Send pre-order':'Keep me posted'}
+f.addEventListener('change',sync);$('#n230').addEventListener('click',()=>{wl.checked=true;f.vehicle.value=V230;sync()});$('#kitb').addEventListener('click',()=>{kt.checked=true;sync()});sync();
 f.addEventListener('submit',async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));
-if(!d.name||!d.email||!d.country||!d.vehicle){m.textContent='Please fill in name, email, country and your motorhome.';return}
+if(!d.name||!d.email||!d.country||(!d.vehicle&&d.kind!=='kit')){m.textContent='Please fill in name, email, country'+(d.kind==='kit'?'.':' and your motorhome.');return}
 if(!d.consent){m.textContent='Please tick the consent box.';return}
 m.textContent='Sending…';go.disabled=true;try{const r=await fetch('/api/join',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});const j=await r.json();
 if(j.ok){f.querySelectorAll('input,select,textarea,button').forEach(x=>x.disabled=true);m.textContent=j.kind==='preorder'?'Thank you, we have your pre-order. We will email you the delivery date and payment details. Nothing to pay yet.':'Thank you. We will write to you when there is news.'}else{m.textContent=j.error||'Something went wrong. Please try again.';go.disabled=false}}catch(x){m.textContent='No connection. Please try again.';go.disabled=false}});
