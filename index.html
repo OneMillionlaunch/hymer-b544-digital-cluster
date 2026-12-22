@@ -1,0 +1,122 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Camper Gauge – digital cluster for classic motorhomes</title>
+<meta name="description" content="A digital instrument cluster that fits the original dashboard opening of classic motorhomes on the Fiat Ducato 280 / 290. Pre-order from the first batch.">
+<meta property="og:title" content="Camper Gauge – a digital cluster for your classic motorhome"><meta property="og:description" content="Fits the original opening and the original plugs. Pre-order from the first batch."><meta property="og:type" content="website">
+<meta property="og:url" content="https://camper-gauge.prekont.workers.dev/"><meta property="og:image" content="https://camper-gauge.prekont.workers.dev/media/og.jpg"><meta name="twitter:card" content="summary_large_image">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:#0D0E0C;color:#F2EFE6;font:17px/1.55 Barlow,system-ui,sans-serif}
+a{color:inherit}:focus-visible{outline:3px solid #FF7A1A;outline-offset:3px}img,video{display:block;width:100%;height:auto}
+.c{max-width:1180px;margin:0 auto;padding-left:28px;padding-right:28px}.sec{padding-top:96px;padding-bottom:96px}
+h1,h2{font-family:"Barlow Condensed",sans-serif;font-weight:700;margin:0;text-wrap:balance}
+h1{font-size:clamp(48px,6.6vw,92px);line-height:.95}h2{font-size:clamp(36px,4.6vw,58px);line-height:1.02}
+h3{margin:0;font-size:21px;font-weight:600}p{margin:0;color:#C9C5B6}.lead{font-size:20px;max-width:640px;margin-top:16px}
+.btn{display:inline-block;text-decoration:none;background:#FF7A1A;color:#14140F;font:600 18px/1.3 Barlow,sans-serif;padding:16px 28px;border-radius:10px;border:0;cursor:pointer}.btn:hover{background:#FF9142}
+.btn.o{background:none;box-shadow:inset 0 0 0 2px #1B1C19;color:#1B1C19}.btn.o:hover{background:#1B1C19;color:#fff}
+header{position:sticky;top:0;z-index:9;background:#D0CED0;color:#1B1C19}
+header .c{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:72px}
+.logo{display:flex;align-items:center;gap:11px;text-decoration:none;font:700 25px "Barlow Condensed",sans-serif;white-space:nowrap}
+nav{display:flex;align-items:center;gap:26px;font-weight:500;font-size:16px}nav a{text-decoration:none}nav a:not(.btn):hover{text-decoration:underline;text-underline-offset:5px}nav .btn{white-space:nowrap;font-size:16px;padding:11px 20px}
+.hero{background:linear-gradient(#D0CED0,#C6C4C6 30%,#D9D8D9 85%);color:#1B1C19;overflow:hidden}
+.hero .c{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center;gap:12px;padding-top:28px;padding-bottom:36px}
+.hero p{color:#3B3C38;font-size:20px;margin:22px 0 28px;max-width:470px}.hero .b{display:flex;flex-wrap:wrap;gap:12px}
+.hero img{width:112%;max-width:none;-webkit-mask:linear-gradient(90deg,transparent,#000 5%,#000 93%,transparent),linear-gradient(transparent,#000 9%,#000 90%,transparent);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,transparent,#000 5%,#000 93%,transparent),linear-gradient(transparent,#000 9%,#000 90%,transparent);mask-composite:intersect}
+.facts{background:#FF7A1A;color:#14140F;font-weight:600}.facts .c{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 32px;padding-top:16px;padding-bottom:16px}
+.ba{position:relative;margin-top:40px;border-radius:16px;overflow:hidden;background:#000}.ba img{user-select:none}.ba .new{position:absolute;inset:0;clip-path:inset(0 0 0 var(--x,50%))}
+.ba i{position:absolute;top:0;bottom:0;left:var(--x,50%);width:4px;margin-left:-2px;background:#FF7A1A;pointer-events:none}.ba i:after{content:"\2194";position:absolute;top:50%;left:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:#FF7A1A;color:#14140F;font:700 24px/46px sans-serif;text-align:center}
+.ba input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}.ba:focus-within{outline:3px solid #FF7A1A;outline-offset:3px}
+.ba b{position:absolute;bottom:14px;padding:4px 12px;border-radius:6px;background:rgba(0,0,0,.75);font-size:15px;pointer-events:none}
+.cap{font-size:15px;color:#A9A596;margin-top:12px}
+.alt{background:#171914}video{border-radius:16px;background:#000;margin-top:40px;aspect-ratio:16/9}
+.th{margin-top:36px;background:#000;border-radius:16px;padding:clamp(10px,2.4vw,30px)}.tabs{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.tabs button{font:600 16px Barlow,sans-serif;color:#F2EFE6;background:none;border:1.5px solid #5A5E50;border-radius:99px;padding:11px 22px;cursor:pointer}.tabs button:hover{border-color:#F2EFE6}.tabs button[aria-pressed=true]{background:#F2EFE6;color:#14140F;border-color:#F2EFE6}
+.fl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 44px;margin-top:44px}.fl p{margin-top:6px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:40px}.card{background:#1D1F19;border-radius:16px;padding:30px}.card p,.card ul{margin-top:10px}.card h3{font-size:24px}
+ul{margin:0;padding-left:20px;color:#C9C5B6}li{margin:5px 0}
+.next{background:#F2EFE6;color:#1B1C19}.next p{color:#45463F}.next .c{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:28px;padding-top:56px;padding-bottom:56px}.next h2 span{color:#B84A00}
+.ord{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:56px;align-items:start}
+.pr{font:700 84px/1 "Barlow Condensed",sans-serif;margin:26px 0 4px}.pay{margin:24px 0;padding:0;list-style:none;border-top:1px solid #3A3D33}.pay li{display:flex;justify-content:space-between;gap:16px;margin:0;padding:12px 0;border-bottom:1px solid #3A3D33}.pay b{color:#F2EFE6;white-space:nowrap}
+ol{margin:18px 0 0;padding-left:22px;color:#C9C5B6}ol li{padding-left:4px;margin:9px 0}
+form{background:#0D0E0C;border-radius:16px;padding:30px;display:grid;grid-template-columns:1fr 1fr;gap:16px}form>*{grid-column:1/-1}form .h{grid-column:auto}
+label{display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:500}input,select,textarea{font:inherit;font-size:16px;color:#F2EFE6;background:#1D1F19;border:1px solid #6A6E60;border-radius:8px;padding:12px 14px;min-height:48px;width:100%}
+fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0}legend{padding:0 0 8px;font-weight:600}
+.k{flex-direction:row;align-items:flex-start;gap:10px;border:1.5px solid #5A5E50;border-radius:10px;padding:14px;cursor:pointer}.k:has(:checked){border-color:#FF7A1A;background:#23201A}.k:has(:disabled){opacity:.45}.k small{display:block;font-size:14px;color:#C9C5B6;font-weight:400}
+.k input,.ck input{width:20px;min-height:20px;height:20px;flex:none;margin:2px 0 0;accent-color:#FF7A1A}.ck{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;color:#C9C5B6}
+.hp{position:absolute;left:-9999px}#msg{font-weight:600;color:#F2EFE6;min-height:1.5em}
+details{border-top:1px solid #3A3D33;padding:20px 0}details:last-child{border-bottom:1px solid #3A3D33}summary{font-size:20px;font-weight:600;cursor:pointer}details p{margin-top:10px;max-width:760px}
+footer{padding:40px 0 48px;font-size:15px;color:#A9A596;background:#171914}footer .c{display:grid;grid-template-columns:1fr 2fr;gap:28px 48px}
+@media(max-width:860px){nav a:not(.btn){display:none}.hero .c,.ord,footer .c{grid-template-columns:minmax(0,1fr)}.hero img{width:114%;margin-left:-7%}.fl,.two{grid-template-columns:minmax(0,1fr);gap:26px}.sec{padding-top:64px;padding-bottom:64px}.ord{gap:36px}}
+@media(max-width:560px){.c{padding-left:18px;padding-right:18px}form{padding:20px}form .h{grid-column:1/-1}fieldset{grid-template-columns:1fr}.ba img{height:260px;object-fit:cover}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body id="top">
+<header><div class="c"><a class="logo" href="#top"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 34 34" fill="none"><circle cx="17" cy="17" r="15" stroke="#1B1C19" stroke-width="3"/><path d="M17 17L25 9" stroke="#D94F00" stroke-width="4" stroke-linecap="round"/><circle cx="17" cy="17" r="3" fill="#1B1C19"/></svg>Camper Gauge</a>
+<nav><a href="#video">Video</a><a href="#themes">Themes</a><a href="#fit">Compatibility</a><a href="#faq">FAQ</a><a class="btn" href="#order">Pre-order</a></nav></div></header>
+<main>
+<section class="hero"><div class="c"><div><h1>A digital cluster for your classic motorhome</h1><p>It fits the original opening, takes the original plugs and still looks right in a 1990s dashboard.</p><div class="b"><a class="btn" href="#order">Pre-order yours</a><a class="btn o" href="#video">Watch the video</a></div></div>
+<img src="/media/van.webp" width="1448" height="1086" alt="Illustration of a cream 1991 Hymer B544 motorhome"></div></section>
+<div class="facts"><div class="c"><span>Fiat Ducato 280 / 290, Peugeot J5, Citroën C25, Talbot Express</span><span>No cutting of the original wiring</span><span>Prototype driven in a 1991 B544</span></div></div>
+
+<section class="c sec"><h2>Same dashboard, 35 years newer</h2><p class="lead">Drag the handle to swap the old cluster for the new one.</p>
+<div class="ba" id="ba"><img src="/media/before.webp" width="1920" height="800" alt="Original analogue cluster in the dashboard"><img class="new" src="/media/after.webp" width="1920" height="800" alt="Digital cluster in the same dashboard"><i></i><b style="left:14px">1991</b><b style="right:14px">Now</b><input type="range" min="0" max="100" value="50" aria-label="Compare old and new cluster"></div>
+<p class="cap">Real dashboard, with the final 12.3″ version visualised in place.</p></section>
+
+<section id="video" class="alt"><div class="c sec"><h2>See how it goes together</h2><p class="lead">Old cluster out, new one in, and everything behind the display. 69 seconds, no sound.</p>
+<video controls playsinline preload="none" poster="/media/poster.webp" width="1280" height="720"><source src="/media/promo.mp4" type="video/mp4"></video></div></section>
+
+<section id="themes" class="c sec"><h2>Six looks, one cluster</h2><p class="lead">Change the look whenever you like. Every gauge and warning lamp stays where you need it.</p>
+<div class="th"><img id="ti" src="/media/retro.webp" width="1692" height="549" alt="Retro theme"></div>
+<div class="tabs" id="tabs"><button aria-pressed="true" data-t="retro">Retro</button><button aria-pressed="false" data-t="classic">Classic</button><button aria-pressed="false" data-t="center">Center</button><button aria-pressed="false" data-t="arcs">Arcs</button><button aria-pressed="false" data-t="minimal">Minimal</button><button aria-pressed="false" data-t="vfd">VFD</button></div>
+
+<div class="fl" style="margin-top:80px">
+<div><h3>Navigation between the dials</h3><p>Turn-by-turn directions right in front of you, sent from your phone.</p></div>
+<div><h3>A rev counter, even if you never had one</h3><p>Engine speed is read from the W terminal of the alternator.</p></div>
+<div><h3>Lamps from the original wires</h3><p>Oil, charging, glow plugs, brakes and lights use the signals your van already has.</p></div>
+<div><h3>Your kilometres carry over</h3><p>Enter the reading of the old odometer once and the cluster counts on from there.</p></div>
+<div><h3>Phone remote</h3><p>Change the theme, brightness and settings from your phone.</p></div>
+<div><h3>Ready for a reversing camera</h3><p>A camera can be added. The cluster is fully in English.</p></div></div>
+</section>
+
+<section class="alt"><div class="c sec"><h2>Two optional extras</h2><p class="lead">Tick them in the order form and we will send you the price. You can decide later.</p><div class="two">
+<div class="card"><h3>Radio-slot panel</h3><p>Fits a standard single-DIN opening.</p><ul><li>Rotary knob for brightness and pages</li><li>Four warning lamps: oil, charging, glow plugs, temperature</li><li>Wake button</li><li>USB-A and USB-C sockets</li></ul></div>
+<div class="card"><h3>Rear unit</h3><p>Sends living-area data to the cluster without a cable to the front.</p><ul><li>Voltage of both batteries and leisure battery current</li><li>Fresh and grey water levels</li><li>Temperatures, for example fridge and outside</li></ul></div></div></div></section>
+
+<section id="fit" class="c sec"><h2>Does it fit yours?</h2><p class="lead">It fits motorhomes on the Fiat Ducato 280 and 290 generation, built from about 1982 to 1994, and their sister vans.</p>
+<div class="two"><div class="card"><h3>Fits</h3><ul><li>Hymer B-series such as B534, B544, B564, B694, and Tramp and Camp models on this base</li><li>Other motorhomes on the Fiat Ducato 280 / 290</li><li>Peugeot J5, Citroën C25 and Talbot Express</li><li>Diesel engines, turbo or not</li></ul></div>
+<div class="card"><h3>Does not fit</h3><ul><li>Motorhomes on a Mercedes base</li><li>Fiat Ducato from 2002 onward</li><li>Fiat Ducato 230, 1994–2002: its own version comes next</li></ul><p>Not sure what you have? Write it in the form and we will tell you.</p></div></div></section>
+
+<section class="next"><div class="c"><div><h2><span>Coming soon:</span> Ducato 230</h2><p class="lead">The next version is for motorhomes on the 1994–2002 Fiat Ducato. Leave your email and you will hear first.</p></div><a class="btn" id="n230" href="#order">Tell me when it is ready</a></div></section>
+
+<section id="order" class="alt"><div class="c sec ord"><div><h2>Pre-order from the first batch</h2><div class="pr">€649</div><p>First-batch price for the complete cluster, plus shipping.</p>
+<ul class="pay"><li><span>Deposit to confirm your pre-order</span><b>€500</b></li><li><span>Balance before your unit ships</span><b>€149</b></li></ul>
+<h3>How it works</h3><ol><li>Send the form. You pay nothing on this page.</li><li>We confirm the fit and email you the expected delivery date, the shipping cost and the payment details.</li><li>Your deposit reserves your unit and pays for its parts.</li><li>When it is built and tested you pay the balance and it ships.</li></ol></div>
+<form id="f" novalidate><fieldset><legend>What would you like?</legend><label class="k"><input type="radio" name="kind" value="preorder" checked><span>Pre-order<small>€500 deposit, paid later by email</small></span></label><label class="k"><input type="radio" name="kind" value="waitlist"><span>Keep me posted<small>No order, just news</small></span></label></fieldset>
+<label class="h">Name<input name="name" autocomplete="name" required maxlength="80"></label><label class="h">Email<input name="email" type="email" autocomplete="email" required maxlength="120"></label>
+<label class="h">Country<input name="country" autocomplete="country-name" required maxlength="60"></label><label class="h">Your motorhome<select name="vehicle" required><option value="">Choose…</option><option>Hymer B544</option><option>Hymer B534</option><option>Hymer B564</option><option>Hymer B694</option><option>Hymer B-series, other model</option><option>Hymer Tramp</option><option>Hymer Camp</option><option>Other brand on Fiat Ducato 280 / 290</option><option>Peugeot J5 base</option><option>Citroën C25 base</option><option>Talbot Express base</option><option>Fiat Ducato 230 base (1994–2002)</option><option>Something else</option></select></label>
+<label class="h">Year<input name="year" inputmode="numeric" maxlength="4" placeholder="e.g. 1991"></label><label class="h">Engine<input name="engine" maxlength="40" placeholder="e.g. 1.9 TD"></label>
+<label class="ck"><input type="checkbox" name="din">Send me the price of the radio-slot panel</label><label class="ck"><input type="checkbox" name="rear">Send me the price of the rear unit</label>
+<label>Anything we should know (optional)<textarea name="note" rows="3" maxlength="600"></textarea></label>
+<label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+<label class="ck"><input type="checkbox" name="consent" required><span>I agree that my details are stored and used to contact me about Camper Gauge, as described in the <a href="#privacy">privacy note</a>.</span></label>
+<button class="btn" type="submit" id="go">Send pre-order</button><p id="msg" role="status" aria-live="polite"></p></form></div></section>
+
+<section id="faq" class="c sec"><h2 style="margin-bottom:32px">Good to know</h2>
+<details><summary>When will it ship?</summary><p>The prototype has been driven in a 1991 B544, and the first batch is being prepared. You get the expected delivery date by email before you pay anything.</p></details>
+<details><summary>What if my unit cannot be delivered?</summary><p>You get your full deposit back.</p></details>
+<details><summary>Can I cancel?</summary><p>Yes. Consumers in the EU can also withdraw from an online purchase within 14 days of receiving it. Write to us and we will sort it out.</p></details>
+<details><summary>Can I go back to the original cluster?</summary><p>Yes. The original wiring is not cut, so the old cluster can be fitted again.</p></details>
+<details><summary>What do I need to install it?</summary><p>You remove the old cluster, plug the original plugs into the new one and connect the speedometer cable to its sensor. For the rev counter you need a wire from the alternator W terminal.</p></details></section></main>
+<footer><div class="c"><div><strong style="color:#F2EFE6">Camper Gauge</strong><br>Daniel Klavs, Koper, Slovenia<br><a href="mailto:prekont@gmail.com">prekont@gmail.com</a></div>
+<div id="privacy"><strong style="color:#F2EFE6">Privacy note.</strong> The form stores your name, email, country and vehicle details so that Daniel Klavs can contact you about Camper Gauge. They are not passed on to anyone else, and you can ask for them to be deleted at any time. This page loads its fonts from Google Fonts.<br><br>Camper Gauge is an independent project. It is not affiliated with or endorsed by Hymer, Fiat, Peugeot, Citroën or Talbot; their names are used only to describe which vehicles the product fits.</div></div></footer>
+<script>
+const $=s=>document.querySelector(s),ba=$('#ba');ba.querySelector('input').addEventListener('input',e=>ba.style.setProperty('--x',e.target.value+'%'));
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#ti').src='/media/'+b.dataset.t+'.webp';$('#ti').alt=b.textContent+' theme'});
+const f=$('#f'),m=$('#msg'),go=$('#go'),V230='Fiat Ducato 230 base (1994–2002)',pre=f.querySelector('[value=preorder]'),wl=f.querySelector('[value=waitlist]');
+function sync(){const n=f.vehicle.value===V230;pre.disabled=n;if(n)wl.checked=true;go.textContent=wl.checked?'Keep me posted':'Send pre-order'}
+f.addEventListener('change',sync);$('#n230').addEventListener('click',()=>{f.vehicle.value=V230;sync()});sync();
+f.addEventListener('submit',async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));
+if(!d.name||!d.email||!d.country||!d.vehicle){m.textContent='Please fill in name, email, country and your motorhome.';return}
+if(!d.consent){m.textContent='Please tick the consent box.';return}
+m.textContent='Sending…';go.disabled=true;try{const r=await fetch('/api/join',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});const j=await r.json();
+if(j.ok){f.querySelectorAll('input,select,textarea,button').forEach(x=>x.disabled=true);m.textContent=j.kind==='preorder'?'Thank you, we have your pre-order. We will email you the delivery date and payment details. Nothing to pay yet.':'Thank you. We will write to you when there is news.'}else{m.textContent=j.error||'Something went wrong. Please try again.';go.disabled=false}}catch(x){m.textContent='No connection. Please try again.';go.disabled=false}});
+</script></body></html>
