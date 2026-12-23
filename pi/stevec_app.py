@@ -2942,7 +2942,10 @@ class Stanje:
                 if k in NUMR:
                     if not st(v) or not NUMR[k][0] <= v <= NUMR[k][1]:
                         continue
-                    self.S[k] = float(v)
+                    if k == "tOut":                      # zunanja temperatura: kaže se po pravilih v _zunanja (toplota motorja)
+                        self._t_zun = float(v)
+                    else:
+                        self.S[k] = float(v)
                 elif k in BOOLK:
                     if not isinstance(v, bool):
                         continue
@@ -2994,6 +2997,24 @@ class Stanje:
                     esp = True
             if esp and not ble:
                 self.zadnji_esp = t
+            self._zunanja(t)
+
+    ZUN_VOZNJA_S = 60       # toliko sekund vožnje nad 30 km/h, preden števec spet sprejme višjo zunanjo temperaturo
+    ZUN_STOJI_S = 1800      # po pol ure mirovanja z ugasnjenim motorjem je tipalo spet hladno – sprejmi takoj
+
+    def _zunanja(self, t):
+        """Kot v avtomobilih: nižjo temperaturo pokaže takoj; višjo (lahko je le toplota motorja ali ceste
+        med stanjem) šele po minuti vožnje nad 30 km/h ali po pol ure mirovanja z ugasnjenim motorjem."""
+        v = getattr(self, "_t_zun", None)
+        if v is None:
+            return
+        hit = self.S.get("speed", 0.0)
+        self._zun_hitro = (getattr(self, "_zun_hitro", None) or t) if hit >= 30 else None
+        self._zun_stoji = (getattr(self, "_zun_stoji", None) or t) if hit < 2 and self.S.get("engine") is not True else None
+        prej = self.S.get("tOut")
+        if (prej is None or v <= prej or (self._zun_hitro is not None and t - self._zun_hitro >= self.ZUN_VOZNJA_S)
+                or (self._zun_stoji is not None and t - self._zun_stoji >= self.ZUN_STOJI_S)):
+            self.S["tOut"] = v
 
     def svez(self, k, t, s=2.0):
         return k in self.cas and t - self.cas[k] < s

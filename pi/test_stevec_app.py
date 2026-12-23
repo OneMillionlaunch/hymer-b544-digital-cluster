@@ -701,5 +701,21 @@ preveri("Brez nove lege se tek naprej ustavi po 2 s", abs(N2.rs_p - a0 - 20) < .
 N2.korak(.2, g(3, 100, 77), 0); h0 = N2.hdg_p; N2.korak(.2, dict(g(3, 100, 200), t=2), 0)
 preveri("Med stanjem se zemljevid ne vrti s smerjo GPS-a", N2.hdg_p == h0, (h0, N2.hdg_p))
 
+# zunanja temperatura: toplota motorja med stanjem ne dvigne prikaza
+_z = A.Stanje()
+_z.sprejmi({"tOut": 10.0, "speed": 0}, 0)
+_z.sprejmi({"tOut": 25.0, "speed": 0, "engine": True}, 10)
+preveri("Zunaj: med stanjem z motorjem višja temperatura ne pride na prikaz", _z.S["tOut"] == 10.0, _z.S["tOut"])
+_z.sprejmi({"tOut": 8.0, "speed": 0}, 20)
+preveri("Zunaj: nižja temperatura se pokaže takoj", _z.S["tOut"] == 8.0, _z.S["tOut"])
+_z.sprejmi({"tOut": 12.0, "speed": 50}, 30)
+_z.sprejmi({"tOut": 12.0, "speed": 50}, 60)
+preveri("Zunaj: po 30 s vožnje še stara vrednost", _z.S["tOut"] == 8.0, _z.S["tOut"])
+_z.sprejmi({"tOut": 12.0, "speed": 50}, 95)
+preveri("Zunaj: po minuti vožnje nad 30 km/h nova vrednost", _z.S["tOut"] == 12.0, _z.S["tOut"])
+_z.sprejmi({"tOut": 20.0, "speed": 0, "engine": False}, 100)
+_z.sprejmi({"tOut": 20.0, "speed": 0, "engine": False}, 1950)
+preveri("Zunaj: po pol ure mirovanja z ugasnjenim motorjem nova vrednost", _z.S["tOut"] == 20.0, _z.S["tOut"])
+
 print("\n%d od %d preverb uspešnih" % (sum(izidi), len(izidi)))
 sys.exit(0 if all(izidi) else 1)
