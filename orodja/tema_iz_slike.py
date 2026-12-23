@@ -150,3 +150,41 @@ T={"tema":"trak","vrsta":"plasti","plasti":True,"velikost":[2048,H],"merilo":1.6
             {"kljuc":"fuel","deli":1,"slika":"s_fuel.png","x":293,"y":480-Y0,"meje":[0]+[q[1]-293 for q in F]}],
  "stevilke":[{"kljuc":"speed","cx":1024,"by":640-Y0,"px":300,"barva":CREAM,"krepko":True,"mest":3}]}
 shrani(f'{OUT}/trak',bg,L,T,{'s_rpm.png':ribim,'s_fuel.png':st})
+
+# ---------------- TEMA C: kamper ----------------
+Y0=28; H=690
+Cf=np.array(Image.open('/mnt/user-data/uploads/8025259d-image.png').convert('RGB')).astype(int)
+bc={'olje':(550,642,668,695),'bat':(750,631,857,705),'svecke':(955,638,1082,702),'dolge':(1180,634,1285,703),'poz':(1378,632,1480,702)}
+bg,L=lucke(Cf,bc,Y0)
+x1,y1,x2,y2=373-6,631-6,1676+6,708+6
+kos=Cf[y1:y2,x1:x2].astype(float); green=(kos[...,1]>150)&(kos[...,0]<140)&(kos[...,2]<90)
+gm=np.zeros_like(green); lab,n=ndimage.label(ndimage.binary_dilation(green,iterations=3))
+for s in ndimage.find_objects(lab):
+    if s[1].stop-s[1].start<95 and (s[1].start<200 or s[1].start>1150): gm[s]=True
+gm&=ndimage.binary_dilation(green,iterations=3)
+L['smer']=[x1,y1-Y0,rgba(kos,np.where(gm,(kos.max(axis=2)-25)/120.0,0))]
+lum=kos.max(axis=2)*0.2
+for c in range(3): bg[y1:y2,x1:x2][...,c]=np.where(gm,lum,bg[y1:y2,x1:x2][...,c])
+bg=bg[Y0:Y0+H]
+PSc=(335,325-Y0); PRc=(1712,325-Y0)
+def gumb(P,r=42):
+    x0,y0_=int(P[0]-r),int(P[1]-r); k=bg[y0_:y0_+2*r,x0:x0+2*r].astype(float)
+    yy,xx=np.mgrid[0:2*r,0:2*r]; a=np.clip(r-0.5-np.hypot(xx-r+0.5,yy-r+0.5),0,1)
+    return rgba(k,a),x0,y0_
+gs,gsx,gsy=gumb(PSc); gr,grx,gry=gumb(PRc)
+nC,oC=igla(226,24,7,'#ff6a14')
+F=[(725,756),(762,793),(799,830),(836,867),(873,904),(912,945)]
+st=Image.new('RGBA',(945-725,36),(0,0,0,0)); d=ImageDraw.Draw(st)
+for a_,b_ in F: d.rectangle((a_-725,0,b_-725-1,35),fill=AMBER)
+T={"tema":"kamper","vrsta":"plasti","plasti":True,"velikost":[2048,H],"merilo":1.6,
+ "kazalci":[
+  {"kljuc":"speed","deli":140,"slika":"kazalec.png","os_slike":oC,"os":list(PSc),"ref":270,"kot":{"a0":270-122.0,"razpon":243.5,"omeji":1.0}},
+  {"kljuc":"rpm","deli":5,"slika":"kazalec.png","os_slike":oC,"os":list(PRc),"ref":270,"kot":{"a0":270-114.7,"razpon":229.4,"omeji":1.0}}],
+ "pokrovi":[{"slika":"gumb_s.png","x":gsx,"y":gsy},{"slika":"gumb_r.png","x":grx,"y":gry}],
+ "napisi":[
+  {"kljuc":"zunaj_c","cx":1005,"by":100-Y0,"px":46,"barva":CREAM,"krepko":True,"por":"d"},
+  {"kljuc":"trip_km","cx":1432,"by":100-Y0,"px":46,"barva":CREAM,"krepko":True,"por":"d"},
+  {"kljuc":"tempC","cx":1215,"by":575-Y0,"px":62,"barva":AMBER,"krepko":True}],
+ "stolpci":[{"kljuc":"fuel","deli":1,"slika":"s_fuel.png","x":725,"y":518-Y0,"meje":[0]+[b_-725 for a_,b_ in F]}],
+ "stevilke":[{"kljuc":"speed","cx":340,"by":540-Y0,"px":52,"barva":CREAM,"krepko":True,"mest":3,"enota":{"b":"km/h","px":34,"dx":12}}]}
+shrani(f'{OUT}/kamper',bg,L,T,{'kazalec.png':nC,'s_fuel.png':st,'gumb_s.png':gs,'gumb_r.png':gr})

@@ -608,7 +608,7 @@ if A.mapa_teme("original"):
     class _V:
         def vozi(self, t): return True
     preveri("Uvodni video: med vožnjo se ne predvaja", A.predvajaj_uvod(_Z(), 1920, 1080, {}, _V(), 1.0) == 0)
-    preveri("Tema: seznam tem na daljincu ima vseh osem", [x[0] for x in s.za_daljinec(1.0)["themes"]] == ["retroskin", "original", "vfd", "minimal", "center", "arcs", "lok", "trak"], s.za_daljinec(1.0)["themes"])
+    preveri("Tema: seznam tem na daljincu ima vseh devet", [x[0] for x in s.za_daljinec(1.0)["themes"]] == ["retroskin", "original", "vfd", "minimal", "center", "arcs", "lok", "trak", "kamper"], s.za_daljinec(1.0)["themes"])
     preveri("Tema: nočni način in pokvarjen paket", A.naredi_risarja(800, 480, {}, .55, "original").w == 800 and type(A.naredi_risarja(800, 480, {}, 1.0, "nimam")) is A.Risar)
 
 # 5. izris: lega, zaplate, nočni način

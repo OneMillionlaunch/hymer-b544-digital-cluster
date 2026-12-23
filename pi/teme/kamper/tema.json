@@ -1,0 +1,150 @@
+{
+ "tema": "kamper",
+ "vrsta": "plasti",
+ "plasti": true,
+ "velikost": [
+  2048,
+  690
+ ],
+ "merilo": 1.6,
+ "kazalci": [
+  {
+   "kljuc": "speed",
+   "deli": 140,
+   "slika": "kazalec.png",
+   "os_slike": [
+    9.5,
+    232
+   ],
+   "os": [
+    335,
+    297
+   ],
+   "ref": 270,
+   "kot": {
+    "a0": 148.0,
+    "razpon": 243.5,
+    "omeji": 1.0
+   }
+  },
+  {
+   "kljuc": "rpm",
+   "deli": 5,
+   "slika": "kazalec.png",
+   "os_slike": [
+    9.5,
+    232
+   ],
+   "os": [
+    1712,
+    297
+   ],
+   "ref": 270,
+   "kot": {
+    "a0": 155.3,
+    "razpon": 229.4,
+    "omeji": 1.0
+   }
+  }
+ ],
+ "pokrovi": [
+  {
+   "slika": "gumb_s.png",
+   "x": 293,
+   "y": 255
+  },
+  {
+   "slika": "gumb_r.png",
+   "x": 1670,
+   "y": 255
+  }
+ ],
+ "napisi": [
+  {
+   "kljuc": "zunaj_c",
+   "cx": 1005,
+   "by": 72,
+   "px": 46,
+   "barva": "#f4ecd8",
+   "krepko": true,
+   "por": "d"
+  },
+  {
+   "kljuc": "trip_km",
+   "cx": 1432,
+   "by": 72,
+   "px": 46,
+   "barva": "#f4ecd8",
+   "krepko": true,
+   "por": "d"
+  },
+  {
+   "kljuc": "tempC",
+   "cx": 1215,
+   "by": 547,
+   "px": 62,
+   "barva": "#f7a51c",
+   "krepko": true
+  }
+ ],
+ "stolpci": [
+  {
+   "kljuc": "fuel",
+   "deli": 1,
+   "slika": "s_fuel.png",
+   "x": 725,
+   "y": 490,
+   "meje": [
+    0,
+    31,
+    68,
+    105,
+    142,
+    179,
+    220
+   ]
+  }
+ ],
+ "stevilke": [
+  {
+   "kljuc": "speed",
+   "cx": 340,
+   "by": 512,
+   "px": 52,
+   "barva": "#f4ecd8",
+   "krepko": true,
+   "mest": 3,
+   "enota": {
+    "b": "km/h",
+    "px": 34,
+    "dx": 12
+   }
+  }
+ ],
+ "lucke": {
+  "olje": [
+   544,
+   608
+  ],
+  "bat": [
+   744,
+   597
+  ],
+  "svecke": [
+   949,
+   604
+  ],
+  "dolge": [
+   1174,
+   600
+  ],
+  "poz": [
+   1372,
+   598
+  ],
+  "smer": [
+   367,
+   597
+  ]
+ }
+}

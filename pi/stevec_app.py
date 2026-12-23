@@ -127,7 +127,7 @@ EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PO
       "Nova različica števca": "New cluster version", "namestila se bo, ko bo avtodom parkiran": "it will install when the motorhome is parked",
       "Nameščam različico": "Installing version",
       "Poslušam …": "Listening…", "Glasovni ukaz": "Voice command", "Te teme v aplikaciji ni": "This theme is not in the app",
-      "Retro (glavna)": "Retro (main)", "Osrednji merilnik": "Centre gauge", "Odprti loki": "Open arcs", "Vodoravni lok": "Horizontal sweep", "Trak obratov": "Rev ribbon",
+      "Retro (glavna)": "Retro (main)", "Osrednji merilnik": "Centre gauge", "Odprti loki": "Open arcs", "Vodoravni lok": "Horizontal sweep", "Trak obratov": "Rev ribbon", "Avtodom": "Motorhome",
       "NAVIGACIJA": "NAVIGATION", "Ni poti": "No route", "Pot pošlji iz aplikacije Smer na telefonu.": "Send a route from the Smer app on the phone.",
       "Prihod": "Arrival", "Radar": "Speed camera", "IZVEN POTI": "OFF ROUTE", "Cilj": "Destination", "Naprej": "Straight on",
       "Pot iz Smeri": "Route from Smer", "Navigacija končana": "Navigation finished", "KODA ZA SMER": "CODE FOR SMER",
@@ -2179,7 +2179,7 @@ def _inv3(m):
 
 
 TEME = (("retroskin", "Retro (glavna)"), ("original", "Original 1991"), ("vfd", "Retro VFD"), ("minimal", "Minimal Digital"),
-        ("center", "Osrednji merilnik"), ("arcs", "Odprti loki"), ("lok", "Vodoravni lok"), ("trak", "Trak obratov"))
+        ("center", "Osrednji merilnik"), ("arcs", "Odprti loki"), ("lok", "Vodoravni lok"), ("trak", "Trak obratov"), ("kamper", "Avtodom"))
 
 
 def mapa_teme(ime):
