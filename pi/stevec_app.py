@@ -127,7 +127,7 @@ EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PO
       "Nova različica števca": "New cluster version", "namestila se bo, ko bo avtodom parkiran": "it will install when the motorhome is parked",
       "Nameščam različico": "Installing version",
       "Poslušam …": "Listening…", "Glasovni ukaz": "Voice command", "Te teme v aplikaciji ni": "This theme is not in the app",
-      "Retro (glavna)": "Retro (main)", "Osrednji merilnik": "Centre gauge", "Odprti loki": "Open arcs",
+      "Retro (glavna)": "Retro (main)", "Osrednji merilnik": "Centre gauge", "Odprti loki": "Open arcs", "Vodoravni lok": "Horizontal sweep", "Trak obratov": "Rev ribbon",
       "NAVIGACIJA": "NAVIGATION", "Ni poti": "No route", "Pot pošlji iz aplikacije Smer na telefonu.": "Send a route from the Smer app on the phone.",
       "Prihod": "Arrival", "Radar": "Speed camera", "IZVEN POTI": "OFF ROUTE", "Cilj": "Destination", "Naprej": "Straight on",
       "Pot iz Smeri": "Route from Smer", "Navigacija končana": "Navigation finished", "KODA ZA SMER": "CODE FOR SMER",
@@ -2179,7 +2179,7 @@ def _inv3(m):
 
 
 TEME = (("retroskin", "Retro (glavna)"), ("original", "Original 1991"), ("vfd", "Retro VFD"), ("minimal", "Minimal Digital"),
-        ("center", "Osrednji merilnik"), ("arcs", "Odprti loki"))
+        ("center", "Osrednji merilnik"), ("arcs", "Odprti loki"), ("lok", "Vodoravni lok"), ("trak", "Trak obratov"))
 
 
 def mapa_teme(ime):
@@ -2440,6 +2440,8 @@ class RisarTema(Risar):
                 "tempC": "—" if st.get("temp_ni") else "%d °C" % round(40 + st.get("temp", 0) * 100),
                 "doseg": "—" if st.get("fuel_ni") else "%d km" % round(st.get("fuel", 0) * (st.get("tank") or REZERVOAR) / poraba * 100),
                 "info": st.get("info") or "",
+                "volt_v": "—" if not st.get("volt") else fmt(st["volt"]) + " V",
+                "zunaj_c": "—" if st.get("tOut") is None else "%d °C" % round(st["tOut"]),
                 "odo_trip": ("%06d" % int(st.get("odo", 0)))[-6:] + " km · " + (st.get("dnevni") or "dnevni") + " " + fmt(st.get("trip", 0)) + " km"}
 
     @staticmethod
@@ -2526,6 +2528,13 @@ class RisarTema(Risar):
 
     def _stanje_dela(self, z, st):
         if z["vrsta"] == "kazalec":
+            tab = z["kot"].get("tabela")
+            if tab:                                            # neenakomerna skala: kot po točkah (vrednost, kot), vmes linearno
+                x = max(tab[0][0], min(tab[-1][0], st.get(z["kljuc"], 0) / z["deli"]))
+                for (x0, k0), (x1, k1) in zip(tab, tab[1:]):
+                    if x <= x1:
+                        return k0 + (k1 - k0) * (x - x0) / ((x1 - x0) or 1)
+                return tab[-1][1]
             v = max(0.0, min(z["kot"]["omeji"], st.get(z["kljuc"], 0) / z["deli"]))
             return z["kot"]["a0"] + v * z["kot"]["razpon"]
         if z["vrsta"] == "stolpci":
