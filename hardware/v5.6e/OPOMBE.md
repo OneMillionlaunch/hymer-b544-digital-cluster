@@ -37,3 +37,17 @@ Datoteke za naročilo: `Hymer_V5.6f_Gerber.zip`, `Hymer_V5.6f_BOM.csv`, `Hymer_V
   je vzet po običajnem pravilu za te priključke, s podatkovnim listom dela C11215 ni bil primerjan
 - držalo ploščate varovalke ni na plošči (ni zanesljivih mer odtisa): varovalka gre v držalo na žici +30
 - smer osi čipa nagiba se nastavi v programu na Pi-ju (`nastavitve.json`, "nagib"), ko bo plošča na mizi
+
+## V5.6g (23. 12. 2026) – popravek: 5 manjkajočih lukenj vij
+V datotekah V5.6f je bilo 5 vij narisanih na obeh straneh bakra, v datoteki za vrtanje pa jih ni bilo, zato bi bile te povezave
+prekinjene: (151,765; 56,515) vhodna zaščita +15 → R65 (merjenje kontakta), (201,93; 64,77) J9 (vhod K) → U7,
+(207,01; 64,77) in (212,09; 64,77) prehod Q12/U1 ↔ C25, (219,71; 40,005) U27 (ESP32) → U9.
+V5.6g = V5.6f + teh 5 lukenj (0,3 mm). Nič drugega ni spremenjeno; BOM in CPL sta enaka.
+
+**Zakaj je prišlo do tega:** program za razpeljavo (ni shranjen v repozitoriju) je baker vij in datoteko za vrtanje pisal iz dveh
+različnih seznamov. Pri ponovni razpeljavi je via ostala v bakru, iz seznama za vrtanje pa je izpadla. Preverba povezav
+(»0 nepovezanih«) je brala notranje podatke razpeljave, ne končnih datotek Gerber, zato napake ni opazila. Napaka je prisotna
+že od V5.6e (po 1 via v vsaki različici), z dodatkom piskača BZ1 so se pridružile še 4.
+**Kako se to zdaj preveri:** `orodja/pcb/verify.py` in `orodja/pcb/viacheck.py` bereta končne datoteke Gerber in vrtanja
+(baker obeh strani + luknje) in iz njih sestavita povezave; to se mora narediti pred vsakim naročilom.
+Plošči ZADAJ V1 in 1DIN V1 sta bili preverjeni na enak način: brez manjkajočih lukenj.
