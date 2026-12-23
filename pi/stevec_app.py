@@ -48,7 +48,7 @@ BOOLK = ("engine", "ign", "spdEst", "rpmEst", "odoUnset", "handbrake", "reverse"
 NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oilKm": (0, 99999), "tIn": (-40, 80),
              "tOut": (-50, 70), "tFr": (-40, 40), "gas": (0, 1), "roll": (-45, 45), "pitch": (-45, 45),
              "oilPressure": (0, 10), "oilTemp": (-40, 180), "boost": (-1, 3), "rearDistance": (0, 500)})
-OBJR = {"vib": {"hz": (0, 300), "q": (0, 1), "a": (0, 4)}, "gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
+OBJR = {"vib": {"hz": (0, 300), "q": (0, 1), "a": (0, 4)}, "gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000), "ac": (0, 5000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
         "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
                  "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
 APPV = "A1.12"
@@ -87,6 +87,7 @@ EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PO
       "Motor · živi vhodi": "Engine · live inputs", "Hitrost": "Speed", "Obrati": "Revs", "ocena": "estimate", "Tresljaji motorja": "Engine vibration", "Hladilna tekočina": "Coolant",
       "Napetost / polnjenje": "Voltage / charging", "Tlak olja": "Oil pressure", "Temperatura olja": "Oil temperature",
       "Turbo – največ ta vožnja": "Turbo – max this drive", "Bivalni del in servis": "Living area and service",
+      "Razsmernik 230 V": "Inverter 230 V", "Posodabljam program plošče – ne ugašaj kontakta": "Updating the board firmware – keep the ignition on",
       "Baterija": "Battery", "Voda": "Water", "Plin": "Gas", "Bočni naklon": "Side tilt", "Vzdolžni naklon": "Lengthwise tilt",
       "Hladilnik": "Fridge", "Sistem in dogodki": "System and events", "Podatki": "Data", "ŽIVI": "LIVE", "NI PODATKOV": "NO DATA",
       "Starost podatkov": "Data age", "Pi temperatura": "Pi temperature", "Različica": "Version", "Brez dogodkov": "No events",
@@ -814,12 +815,94 @@ class Posodobitev:
         log("Pripravljena aplikacija", ver)
         self.pripravljena = ver
 
+    # ----- paket: ostale datoteke (most, tipala, program ESP32, teme) -----
+    PAKET_PY = {"pi_bridge.py", "ble_senzorji.py", "esp_nalaganje.py", "dodatki.py", "merilnik.py", "glas.py",
+                "zemljevid.py", "pi_ble.py", "pi_loader.py"}
+    PAKET_DRUGO = {"daljinec.html", "esp32/hymer_esp32_v56e.bin"}
+    PAKET_NAJVEC = 40 * 1024 * 1024
+
+    @classmethod
+    def dovoljeno(cls, ime):
+        """Katere datoteke sme paket zamenjati (stevec_app.py in nastavitve nikoli)."""
+        if not isinstance(ime, str) or ".." in ime or ime.startswith("/") or "\\" in ime:
+            return False
+        if ime in cls.PAKET_PY or ime in cls.PAKET_DRUGO:
+            return True
+        return re.fullmatch(r"teme/[a-z0-9_]+/[A-Za-z0-9_.-]+\.(png|json)", ime) is not None
+
+    def _paket_imam(self):
+        try:
+            with open(os.path.join(self.mapa, "paket_ver.txt")) as f:
+                return f.read().strip()
+        except OSError:
+            return ""
+
+    def _paket(self):
+        import hashlib, io, zipfile
+        try:
+            info = json.loads(self.prenesi("/cluster/paketver", 8))
+        except Exception:
+            return                                         # strežnik paketa še ne ponuja
+        ver, sha = str(info.get("ver", "")), str(info.get("sha256", "")).lower()
+        if not re.fullmatch(r"P[0-9.]+", ver) or ver in (self._paket_imam(), getattr(self, "paket_zavrnjen", "")):
+            return
+        try:
+            data = self.prenesi("/cluster/paket")
+            if len(data) > self.PAKET_NAJVEC or hashlib.sha256(data).hexdigest() != sha:
+                raise ValueError("paket ni celoten (sha256)")
+            z = zipfile.ZipFile(io.BytesIO(data))
+            man = json.loads(z.read("paket.json"))
+            if man.get("ver") != ver or not isinstance(man.get("datoteke"), dict) or not man["datoteke"]:
+                raise ValueError("napačen opis paketa")
+            nove = {}
+            for ime, h in man["datoteke"].items():
+                if not self.dovoljeno(ime):
+                    raise ValueError("nedovoljena datoteka v paketu: %s" % ime)
+                b = z.read(ime)
+                if hashlib.sha256(b).hexdigest() != str(h).lower():
+                    raise ValueError("napačen sha256: %s" % ime)
+                if ime.endswith(".py"):
+                    compile(b, ime, "exec")
+                elif ime.endswith(".json"):
+                    json.loads(b)
+                nove[ime] = b
+        except Exception:
+            self.paket_zavrnjen = ver
+            raise
+        rez = os.path.join(self.mapa, ".paket_prejsnji")
+        spremenjene = []
+        for ime, b in nove.items():                       # najprej vse zapiše kot .new, nato zamenja
+            cilj = os.path.join(self.mapa, ime)
+            try:
+                with open(cilj, "rb") as f:
+                    if f.read() == b:
+                        continue
+            except OSError:
+                pass
+            os.makedirs(os.path.dirname(cilj), exist_ok=True)
+            with open(cilj + ".new", "wb") as f:
+                f.write(b)
+                f.flush()
+                os.fsync(f.fileno())
+            spremenjene.append(ime)
+        for ime in spremenjene:
+            cilj = os.path.join(self.mapa, ime)
+            if os.path.exists(cilj):
+                os.makedirs(os.path.dirname(os.path.join(rez, ime)), exist_ok=True)
+                shutil.copy2(cilj, os.path.join(rez, ime))
+            os.replace(cilj + ".new", cilj)
+        with open(os.path.join(self.mapa, "paket_ver.txt"), "w") as f:
+            f.write(ver)
+        log("Nameščen paket", ver, "–", ", ".join(spremenjene) or "brez sprememb")
+        if any(i.startswith("teme/") for i in spremenjene):
+            self.pripravljena = self.pripravljena or "paket " + ver   # teme prebere aplikacija ob zagonu
+
     def preveri(self, t):
         """Kliče se iz ozadja. Vrne True, ko je nova različica pripravljena za ponovni zagon."""
         if not self.smer or t - self.zadnjic < self.VSAKIH:
             return bool(self.pripravljena)
         self.zadnjic = t
-        for delo in (self._podoba, self._aplikacija):
+        for delo in (self._podoba, self._aplikacija, self._paket):
             try:
                 delo()
             except Exception as e:
@@ -2843,6 +2926,7 @@ class Stanje:
             return
         t = time.time() if t is None else t
         st = lambda v: not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v)
+        ble = o.get("ble") is True                  # Bluetooth tipala (Victron, Mopeka) niso znak, da ESP32 živi
         with self.z:
             esp = False
             for k, v in o.items():
@@ -2886,6 +2970,10 @@ class Stanje:
                     J = self.nast["lang"]                    # mikrofon v kabini: kaj je slišal
                     self.povej((tr(J, "Poslušam …") if v.get("kaj") == "poslusam" else tr(J, "Glasovni ukaz") + ": " + v["b"][:60]), t, 4.0)
                     continue
+                elif k == "espNalaganje":           # most nalaga nov program na ESP32
+                    if v is True:
+                        self.povej(tr(self.nast["lang"], "Posodabljam program plošče – ne ugašaj kontakta"), t, 4.0)
+                    continue
                 elif k == "remoteHello":
                     self._daljinec_tu()
                     self.ukazi.append(("_stanje", None))
@@ -2895,7 +2983,7 @@ class Stanje:
                 self.cas[k] = t
                 if k not in ("piTemp", "ign", "gps"):
                     esp = True
-            if esp:
+            if esp and not ble:
                 self.zadnji_esp = t
 
     def svez(self, k, t, s=2.0):
@@ -3062,6 +3150,7 @@ class Stanje:
             h, w = O.get("house", {}), O.get("water", {})
             k2 = [(T("Baterija"), "%d %% · %s V" % (round(h["soc"] * 100), fmt(h["v"])) if sv("house") and "soc" in h and "v" in h else "—"),
                   (T("Voda"), "%d / %d %%" % (round(w["fresh"] * 100), round(w["grey"] * 100)) if sv("water") and "fresh" in w and "grey" in w else "—"),
+                  (T("Razsmernik 230 V"), "%d W" % round(h["ac"]) if sv("house") and "ac" in h else "—"),
                   (T("Plin"), v("gas", lambda x: "%d %%" % round(x * 100))), (T("Bočni naklon"), v("roll", lambda x: fmt(x) + "°")),
                   (T("Vzdolžni naklon"), v("pitch", lambda x: fmt(x) + "°")), (T("Hladilnik"), v("tFr", lambda x: fmt(x) + " °C"))]
             for i, ime, razmik in SERV:

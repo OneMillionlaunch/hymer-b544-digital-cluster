@@ -28,6 +28,11 @@ cp index.html pi_bridge.py pi_loader.py "$CILJ/"
 [ -f merilnik.py ] && cp merilnik.py "$CILJ/"
 [ -f dodatki.py ] && cp dodatki.py "$CILJ/"      # plošča V5.6e, zadnja enota, vrtljivi gumb, izklop
 [ -f glas.py ] && cp glas.py "$CILJ/"          # glasovni ukazi (mikrofon na Pi-ju potrebuje še vosk in model – glej glas.py)
+[ -f ble_senzorji.py ] && cp ble_senzorji.py "$CILJ/"    # Bluetooth tipala: Victron Instant Readout, plin Mopeka
+[ -f esp_nalaganje.py ] && cp esp_nalaganje.py "$CILJ/" && mkdir -p "$CILJ/esp32"   # nalaganje programa na ESP32 s Pi-ja
+sudo apt-get install -y python3-bleak python3-cryptography || echo "  ! python3-bleak ni nameščen – Bluetooth tipala ne bodo delala"
+sudo apt-get install -y esptool || pip3 install --break-system-packages esptool || echo "  ! esptool ni nameščen – program ESP32 se ne bo posodabljal s Pi-ja"
+pip3 install --break-system-packages --no-deps victron-ble || echo "  ! victron-ble ni nameščen – podatki Victron ne bodo prebrani"
 # samostojna aplikacija števca (brez brskalnika) – izbira z: bash izberi_stevec.sh app | brskalnik
 [ -f stevec_app.py ] && cp stevec_app.py "$CILJ/"
 [ -f zemljevid.py ] && cp zemljevid.py "$CILJ/"

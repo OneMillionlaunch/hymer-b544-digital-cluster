@@ -50,7 +50,22 @@ except Exception as e:
     dodatki = None
     print("Modul dodatki ni na voljo – plošča V5.6e, zadnja enota in vrtljivi gumb so izklopljeni:", e, flush=True)
 
+try:                     # Bluetooth tipala (Victron, Mopeka) in nalaganje programa na ESP32 s Pi-ja
+    import ble_senzorji
+except Exception as e:
+    ble_senzorji = None
+    print("Modul ble_senzorji ni na voljo:", e, flush=True)
+try:
+    import esp_nalaganje
+except Exception as e:
+    esp_nalaganje = None
+    print("Modul esp_nalaganje ni na voljo:", e, flush=True)
+
 clients = set()
+zasedena = set()        # serijska vrata, ki jih trenutno uporablja nalaganje programa na ESP32
+zadnja_voznja = time.time()   # kdaj je avtodom nazadnje vozil (hitrost > 2 km/h)
+kontakt_zdaj = None     # zadnje znano stanje kontakta (True/False/None)
+MOJE_DATOTEKE = ("pi_bridge.py", "ble_senzorji.py", "esp_nalaganje.py", "dodatki.py", "merilnik.py", "glas.py", "pi_ble.py")
 plosca_v56 = False      # ESP32 se je predstavil kot plošča V5.6e (v paketu je polje "v56")
 esp_ign = None          # zadnje stanje kontakta, kot ga vidi ESP32 (True/False), in kdaj
 esp_ign_t = 0.0
@@ -275,7 +290,10 @@ async def port_reader(port):
 
 def meri(obj):
     """Paket ESP32 popravi z umeritvami in mu doda kilometre."""
-    global plosca_v56, esp_ign, esp_ign_t, esp_cut
+    global plosca_v56, esp_ign, esp_ign_t, esp_cut, zadnja_voznja
+    sp = obj.get("speed")
+    if isinstance(sp, (int, float)) and not isinstance(sp, bool) and sp > 2:
+        zadnja_voznja = time.time()
     if isinstance(obj.get("v56"), dict):
         plosca_v56 = True
         c = obj["v56"].get("cut")
@@ -320,6 +338,12 @@ async def serial_loop():
     """Odpre vsa serijska vrata (ESP32 in GPS hkrati); ob izpadu kabla se znova poveze."""
     tasks = {}
     while True:
+        for p in list(tasks):                     # vrata, ki jih potrebuje nalaganje programa, sprostimo
+            if p in zasedena and not tasks[p].done():
+                tasks[p].cancel()
+        if zasedena:
+            await asyncio.sleep(0.5)
+            continue
         ports = sorted(p for g in SERIAL_GLOB for p in glob.glob(g))
         for p in ports:
             if p not in tasks or tasks[p].done():
@@ -370,8 +394,15 @@ async def pi_loop():
         izklop = dodatki.Izklop(s_ if ok(s_) else SHUTDOWN_DELAY, (k_ if ok(k_) else 20) * 60)
     off_since = None
     zadnji_hb = 0.0
+    global kontakt_zdaj
+    casi = _casi_datotek()
     while True:
         zdaj = time.time()
+        if cas_za_ponovni_zagon(casi, zdaj):
+            print("Datoteke mostu so posodobljene – most se zažene znova", flush=True)
+            if MER:
+                MER.shrani()
+            os._exit(0)                            # systemd ga takoj zažene znova
         if zdaj - zadnji_hb >= 3:                 # javljanje: dokler Pi dela, ESP32 po odvzemu kontakta drži napajanje
             zadnji_hb = zdaj
             await poslji_esp({"cmd": "hb"})
@@ -381,6 +412,7 @@ async def pi_loop():
             on = esp_ign
         else:
             on = None                              # stanja kontakta ne poznamo: ne ugašaj
+        kontakt_zdaj = on
         pkt = {"ign": on} if ign else {}
         t = cpu_temp()
         if t is not None:
@@ -413,6 +445,110 @@ async def pi_loop():
         if t is not None and t > 85:
             print("OPOZORILO: Pi se pregreva", t, throttled(), flush=True)
         await asyncio.sleep(1)
+
+
+def _casi_datotek():
+    out = {}
+    for f in MOJE_DATOTEKE:
+        try:
+            out[f] = os.path.getmtime(os.path.join(HERE, f))
+        except OSError:
+            out[f] = None
+    return out
+
+
+def cas_za_ponovni_zagon(casi, zdaj):
+    """True, ko je posodobitev zamenjala katero od datotek mostu in avtodom stoji vsaj 60 s."""
+    if zdaj - zadnja_voznja < 60 or zasedena:
+        return False
+    return _casi_datotek() != casi
+
+
+async def ble_loop():
+    """Bluetooth tipala (nastavitve.json, "ble"); brez nastavitev se takoj konča."""
+    if not ble_senzorji:
+        return
+    try:
+        await ble_senzorji.zanka(nastavitve().get("ble"), broadcast, lambda *a: print(*a, flush=True))
+    except Exception as e:
+        print("Bluetooth tipala:", e, flush=True)
+
+
+async def _cakaj_esp(od, s):
+    """Čaka, da ESP32 po zagonu pošlje paket. True, če se je oglasil v s sekundah."""
+    konec = time.time() + s
+    while time.time() < konec:
+        if last_from_esp > od:
+            return True
+        await asyncio.sleep(0.5)
+    return False
+
+
+async def _nalozi(pot, h, st, log):
+    """Zapiše program in preveri, ali se ESP32 oglasi. Vrne True ob uspehu."""
+    port = esp_nalaganje.PORT
+    zasedena.add(port)
+    await broadcast({"espNalaganje": True})
+    try:
+        await asyncio.sleep(1.5)                   # bralnik vrat se ustavi
+        st.d["vTeku"] = h
+        st.shrani()
+        ok = await asyncio.to_thread(esp_nalaganje.zapisi, pot, port, log)
+        await asyncio.to_thread(esp_nalaganje.zazeni)
+    finally:
+        zasedena.discard(port)
+    od = time.time()
+    zivi = ok and await _cakaj_esp(od, esp_nalaganje.ODZIV_S)
+    await broadcast({"espNalaganje": False})
+    return zivi
+
+
+async def esp_zanka():
+    """Nov program za ESP32 (esp32/hymer_esp32_v56e.bin) naloži s Pi-ja, ko avtodom stoji in je kontakt prižgan."""
+    if not esp_nalaganje or not os.path.exists(esp_nalaganje.PORT):
+        return
+    import shutil
+    log = lambda *a: print(*a, flush=True)
+    while True:
+        await asyncio.sleep(10)
+        try:
+            st = esp_nalaganje.Stanje()
+            dej, h = esp_nalaganje.kaj_narediti(st, kontakt_zdaj, time.time() - zadnja_voznja)
+            if not dej:
+                continue
+            nov, star = esp_nalaganje.NOV_BIN, esp_nalaganje.STAR_BIN
+            if dej == "popravi":
+                pot = nov if os.path.exists(nov) and esp_nalaganje.sha(nov) == h else star
+                if not os.path.exists(pot):
+                    log("ESP32: prekinjenega nalaganja ni mogoče popraviti (ni datoteke)")
+                    st.d["vTeku"] = None
+                    st.shrani()
+                    continue
+                h = esp_nalaganje.sha(pot)
+            else:
+                pot = nov
+            log("ESP32: nalagam program", os.path.basename(pot), h[:12])
+            if await _nalozi(pot, h, st, log):
+                if pot != star:
+                    shutil.copy2(pot, star + ".new")
+                    os.replace(star + ".new", star)
+                st.d.update(nalozen=h, vTeku=None)
+                st.shrani()
+                log("ESP32: nov program deluje")
+                continue
+            log("ESP32: nov program se ne oglasi – nalagam prejšnjega")
+            st.d["zavrnjen"] = h
+            st.shrani()
+            if os.path.exists(star) and esp_nalaganje.sha(star) != h:
+                if await _nalozi(star, esp_nalaganje.sha(star), st, log):
+                    st.d.update(nalozen=esp_nalaganje.sha(star), vTeku=None)
+                    st.shrani()
+            else:
+                st.d["vTeku"] = None
+                st.shrani()
+        except Exception as e:
+            print("Nalaganje programa ESP32:", e, flush=True)
+            zasedena.clear()
 
 
 # ---------------- vrtljivi gumb na plošči 1DIN ----------------
@@ -633,7 +769,7 @@ async def main():
         print("Most posluša na ws://127.0.0.1:%d" % WS_PORT, flush=True)
         gumb = gumb_zazeni(asyncio.get_running_loop())      # predmeti morajo ostati živi, dokler most teče
         print("Daljinec: http://%s  (ali http://%s)  PIN %s" % (info["url"], info["host"], info["pin"]), flush=True)
-        await asyncio.gather(serial_loop(), pi_loop(), meril_loop(), glas_loop())
+        await asyncio.gather(serial_loop(), pi_loop(), meril_loop(), glas_loop(), ble_loop(), esp_zanka())
 
 
 if __name__ == "__main__":

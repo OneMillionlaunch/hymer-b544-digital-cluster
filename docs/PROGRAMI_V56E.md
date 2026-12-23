@@ -69,5 +69,17 @@ Vse so po želji; brez njih se dodatni podatki preprosto ne pokažejo. Opis je n
 
 - Branje brezžičnih tipal nivoja (Bluetooth): zadnja enota oddaje samo izpisuje, pretvorbe ni, dokler ni tipala.
 - Stanje napolnjenosti bivalnega akumulatorja v odstotkih (zdaj samo napetost in tok).
-- Nalaganje programa na ESP32 neposredno s Pi-ja (plošča ima za to povezavi EN in IO0, skripta še ni napisana).
 - Piskač in izhoda IZHOD 1/2 imajo ukaze, števec jih še ne uporablja.
+
+
+## Nalaganje programa na ESP32 s Pi-ja (`pi/esp_nalaganje.py`)
+Povezave: letvica Pi nožica 29 (GPIO5) → R63 470 Ω → EN, nožica 31 (GPIO6) → R64 470 Ω → IO0, serijska /dev/ttyAMA0.
+- Most nov program `esp32/hymer_esp32_v56e.bin` (npr. iz paketa posodobitve) naloži sam: samo s prižganim kontaktom in ko avtodom stoji vsaj 120 s.
+  IO0 na maso, kratek pulz EN → nalagalnik; esptool zapiše na 0x10000 (460800 baud, ob napaki 115200); IO0 spusti, pulz EN.
+- ESP32 mora v 30 s poslati pakete, sicer most naloži prejšnji program (`esp32/nalozen.bin`); zavrnjen program se ne poskuša znova.
+- Stanje: `esp32/stanje.json` (`nalozen`, `vTeku`, `zavrnjen`). Prekinjeno nalaganje se popravi ob naslednji priložnosti.
+- Števec med nalaganjem pokaže »Posodabljam program plošče – ne ugašaj kontakta«.
+- Prvo nalaganje na prazen ESP32 (most ustavljen): `sudo systemctl stop hymer-bridge`, nato
+  `python3 esp_nalaganje.py prvic hymer_esp32_v56e.ino.merged.bin` (celotna slika na 0x0), nato `sudo systemctl start hymer-bridge`.
+- Brez Pi-ja: adapter USB–serijski na luknje PROG (TX adapterja → RX na PROG, RX → TX, GND), plošča napajana samo iz USB, BOOT držati ob RESET.
+- Ni preizkušeno na pravi plošči.

@@ -135,3 +135,12 @@ Popravek v `dashboard/index.html`: kazalca hitrosti in obratov sta bila v vseh t
 - KAMERA: tri kartice – ptičja perspektiva (risba z razdaljo zadnjega tipala, ne video), izbrana kamera (slika z zajemnika, vodila pri vzvratni), manevriranje.
 - Kamera se ne odpre več, ko utripata obe strani hkrati (vse štiri utripalke ali vozilo z eno lučko za smernike).
 - Preverjeno samo s preizkusi in slikami na računalniku; na Pi-ju in v vozilu še ne.
+
+## 23. 12. – obnovljeno delo z 22. 12. (Bluetooth tipala, paket posodobitve, nalaganje ESP32 s Pi-ja)
+Lokalne spremembe z 22. 12. so se izgubile ob zamenjavi delovnega okolja (niso bile potisnjene). Napisano znova:
+- `ble_senzorji.py` (Victron Instant Readout 0x02E1, Mopeka 0x0059), most `ble_loop`; števec: `house.ac`, vrstica »Razsmernik 230 V«,
+  paketi z `"ble": true` ne štejejo kot živ ESP32. Preverbe: `test_ble.py`.
+- Paket posodobitve (`Posodobitev._paket`, `/cluster/paketver` + `/cluster/paket`), orodje `orodja/naredi_paket.py`. Preverbe: `test_paket.py`.
+  Naslova v Workerju Smer sta že v živo (22. 12., različica 0ad80eee); paket še ni naložen.
+- `esp_nalaganje.py` + most `esp_zanka`, rezervacija vrat, obvestilo `espNalaganje`. Preverbe: `test_esp_nalaganje.py`.
+- Most se po posodobitvi svojih datotek sam zažene znova, ko avtodom stoji 60 s.

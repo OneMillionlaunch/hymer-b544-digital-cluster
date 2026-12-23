@@ -81,3 +81,22 @@ V brskalniku izberi »Dodaj na začetni zaslon«, pa se daljinec odpre kot aplik
 ### Prek Bluetootha (brez skupnega Wi-Fi)
 Odpri https://onemillionlaunch.github.io/hymer-b544-digital-cluster/pi/daljinec.html – na Androidu v Chromu, na iPhonu v brezplačni aplikaciji **Bluefy** (Safari Bluetootha ne podpira). Vpiši PIN, tapni Poveži in v seznamu izberi **Hymer**.
 Na Pi-ju za to skrbi storitev `hymer-ble` (`journalctl -u hymer-ble -f`).
+
+
+## Bluetooth tipala: Victron in plin Mopeka (`ble_senzorji.py`)
+Pi sam posluša oglase Bluetooth – brez dodatne strojne opreme. V `nastavitve.json` dodaj:
+```json
+"ble": {"mopeka": {"mac": "AA:BB:CC:DD:EE:FF", "polnoMm": 300},
+        "victron": [{"mac": "AA:BB:CC:DD:EE:01", "kljuc": "32 šestnajstiških znakov iz VictronConnect"}]}
+```
+- Ključ Victron: aplikacija VictronConnect → naprava → nastavitve (⋮) → Product info → Instant readout → Show encryption data.
+- SmartShunt/BMV da napolnjenost, napetost in tok; SmartSolar sončno moč (več regulatorjev se sešteje); Phoenix moč 230 V.
+- Mopeka: višina plina v mm; `polnoMm` je višina polne jeklenke (privzeto 300 mm), po želji `prazenMm`.
+- Paketi Bluetooth ne pomenijo, da ESP32 deluje (števec jih ne šteje za »žive podatke«). Ni preizkušeno s pravimi napravami.
+
+## Samodejna posodobitev s paketom
+Poleg podobe in `stevec_app.py` števec vsakih 5 minut preveri `/cluster/paketver` na strežniku Smer. Paket (zip z `paket.json`)
+lahko zamenja: `pi_bridge.py`, `ble_senzorji.py`, `esp_nalaganje.py`, `dodatki.py`, `merilnik.py`, `glas.py`, `zemljevid.py`,
+`pi_ble.py`, `pi_loader.py`, `daljinec.html`, `esp32/hymer_esp32_v56e.bin` in slike tem (`teme/<ime>/*.png|json`). Nastavitve in
+`stevec_app.py` nikoli. Vsaka datoteka se preveri (sha256, prevod, json), stare gredo v `.paket_prejsnji/`. Most se po spremembi
+svojih datotek sam zažene znova, ko avtodom stoji 60 s. Paket sestavi `python3 orodja/naredi_paket.py P2026.12.23`.
