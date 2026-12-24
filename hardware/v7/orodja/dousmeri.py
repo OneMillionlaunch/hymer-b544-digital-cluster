@@ -12,7 +12,7 @@ b = pcbnew.LoadBoard(src)
 G = 0.1                      # korak mreže
 W = 0.12                     # širina voda
 CL = 0.11                    # razmik do tujih bakrov
-VD, VDR = 0.45, 0.2          # via
+VD, VDR = 0.52, 0.3          # via
 RM = 0.07
 LAY = [pcbnew.F_Cu, pcbnew.B_Cu]
 
@@ -32,7 +32,7 @@ def oblike(net_izkljuci=None):
         bb = p.GetBoundingBox()
         g = box(T(bb.GetLeft()), T(bb.GetTop()), T(bb.GetRight()), T(bb.GetBottom()))
         if p.GetDrillSize().x > 0:
-            r.append(('oba', g, p.GetNetname(), True))
+            r.append(('oba', g, p.GetNetname(), 'npth' if p.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH else 'pth'))
         else:
             for k, L in enumerate(LAY):
                 if p.IsOnLayer(L): r.append((k, g, p.GetNetname(), False))
@@ -82,10 +82,10 @@ def rastri(net):
         if n == net:
             if luk: risi(dvia, g.buffer(0.25 + VDR / 2 + 0.07, 4))      # luknja do luknje
             continue
-        dil = CL + W / 2 + RM + (0.1 if luk else 0)          # + napaka rastra
+        dil = CL + W / 2 + RM + (0.12 if luk == 'npth' else 0)          # + napaka rastra
         for kk in ([0, 1] if k == 'oba' else [k]):
             risi(dv[kk], g.buffer(dil, 4))
-        risi(dvia, g.buffer(CL + VD / 2 + max(RM, 0.09) + (0.1 if luk else 0), 4))
+        risi(dvia, g.buffer(CL + VD / 2 + RM + (0.12 if luk == 'npth' else 0), 4))
     O = np.stack([np.array(o, dtype=bool).T for o in ovir])     # [sloj, i, j]
     V = np.array(via_ovira, dtype=bool).T
     return O, V, vse
@@ -97,6 +97,10 @@ def celice(g, k):
     for i in range(int((a - x0) / G), int((c - x0) / G) + 2):
         for j in range(int((bq - y0) / G), int((d - y0) / G) + 2):
             if g.buffer(-0.05).contains(Point(*xy(i, j))): r.append((k, i, j))
+    if not r:
+        for i in range(int((a - x0) / G), int((c - x0) / G) + 2):
+            for j in range(int((bq - y0) / G), int((d - y0) / G) + 2):
+                if g.buffer(0.03).contains(Point(*xy(i, j))): r.append((k, i, j))
     return r
 
 def astar(O, V, start, cilj, okno):
@@ -207,8 +211,8 @@ if samo: pari = [p for p in pari if any(('[' + x + ']') in p[0][1] for x in samo
 zakleni = os.environ.get('ZAKLENI') == '1'
 for (pa, oa), (pb, ob) in pari:
     ga, sa, net = najdi_objekt(oa, pa); gb, sb, _ = najdi_objekt(ob, pb)
-    fino = net.startswith(('PI_', 'HDMI_', 'USB', 'CM_', 'O_PI'))
-    W, CL, RM = (0.1, 0.1, 0.02) if fino else (0.12, 0.105, float(os.environ.get("RM", "0.07")))
+    fino = os.environ.get('FINO') == '1' or net.startswith(('PI_', 'HDMI_', 'USB', 'CM_', 'O_PI'))
+    W, CL, RM = (0.1, 0.1, float(os.environ.get("RMF", "0.04"))) if fino else (0.12, 0.105, float(os.environ.get("RM", "0.07")))
     O, V, _ = rastri(net)
     start = [c for k in sa for c in celice(ga, k)]
     cilj = [c for k in sb for c in celice(gb, k)]

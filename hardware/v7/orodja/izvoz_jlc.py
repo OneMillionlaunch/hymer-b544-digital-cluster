@@ -53,7 +53,9 @@ for fp in b.GetFootprints():
     rot = q['rot'] % 360
     lay = 'Top' if fp.GetLayer() == pcbnew.F_Cu else 'Bottom'
     cpl.append((ref, f'{cx:.3f}mm', f'{cy:.3f}mm', lay, f'{rot:g}'))
-    k = (q['val'], q['fp'], q['lcsc'])
+    import re as _re
+    val = _re.sub(r'\s*\(.*?\)\s*$', '', q['val']) if q['lcsc'] in ('C6782225', 'C7519') else q['val']
+    k = next((kk for kk in bom if kk[2] == q['lcsc']), (val, q['fp'], q['lcsc']))
     bom.setdefault(k, []).append(ref)
 with open(os.path.join(outd, 'Hymer_V7_BOM.csv'), 'w', newline='') as f:
     w = csv.writer(f); w.writerow(['Comment', 'Designator', 'Footprint', 'LCSC Part #'])

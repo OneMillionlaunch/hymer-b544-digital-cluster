@@ -48,7 +48,7 @@ for p, g, net in pads:
     fp = p.GetParent(); ref = fp.GetReference()
     pc = p.GetPosition(); px, py = T(pc.x), T(pc.y)
     fine = ref in ('J20', 'J21')
-    vr, vd, tw = (0.225, 0.2, 0.15) if fine else (0.3, 0.3, 0.3)
+    vr, vd, tw = (0.26, 0.3, 0.15) if fine else (0.3, 0.3, 0.3)
     if ref.startswith('Z') or ref == 'GV':          # bakreno polje: via kar v polje
         cand = [(px, py)]
     else:
@@ -72,7 +72,7 @@ for p, g, net in pads:
                 cand.append((px + ux * dist, py + uy * dist))
     ok = False
     poskusi = [(vr, vd, tw, 0.1 if fine else CLR)]
-    if not fine: poskusi.append((0.225, 0.2, 0.15, 0.1))           # drugi poskus: manjša via, tanjši vod
+    if not fine: poskusi.append((0.26, 0.3, 0.15, 0.1))           # drugi poskus: manjša via, tanjši vod
     for vr, vd, tw, clr in poskusi:
       if ok: break
       cand2 = cand if vr == poskusi[0][0] else [(px + (x - px) * 0.8, py + (y - py) * 0.8) for x, y in cand] + cand

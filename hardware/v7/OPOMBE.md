@@ -19,7 +19,7 @@ V6 ostane nespremenjena – naročiti se da eno ali drugo.
 - [ ] Ohišje za V7 (ni več ločenega Pi-ja, plošča je višja).
 
 ## Pravila izdelave (JLC 4-slojna, 1,6 mm)
-- Najmanjši vod in razmik 0,1 mm (JLC: 0,09 mm), via 0,45/0,2 mm, napajalni vodi 0,6 mm, rob ≥ 0,3 mm.
+- Najmanjši vod in razmik 0,1 mm (JLC: 0,09 mm), via 0,52/0,3 mm in 0,6/0,3 mm (brez doplačila za drobne vije), napajalni vodi 0,6 mm, rob ≥ 0,3 mm.
 - HDMI: kratki vodi (~15 mm) 0,1 mm nad ploskvijo GND, brez nadzorovane impedance – za 1080p pri tej dolžini dovolj.
 
 ## Kaj ni preverjeno / opozorila
@@ -27,7 +27,7 @@ V6 ostane nespremenjena – naročiti se da eno ali drugo.
   podatkovni list CM5 IO pravi le »enak kot Raspberry Pi 5«. Uradne sheme nisem dobil.
 - **Baterija ure (J33)**: vrstni red 1 = VBAT, 2 = GND **ni preverjen** (uradne sheme ni). Pred uporabo baterije preveri polarnost kabla.
   CM5 baterije privzeto ne polni (polnjenje se vklopi v config.txt).
-- 5 V za CM5 gre skozi 6 vij 0,2 mm iz ploskve In2 – za običajno porabo dovolj, pri največji (5 A) na meji.
+- 5 V za CM5 gre skozi vije 0,3 mm iz ploskve In2 – za običajno porabo dovolj, pri največji (5 A) na meji.
 - Pod modulom ESP32 tečejo vodi (pokriti z masko) – kot že na V6; spodnja blazinica GND modula ni uporabljena.
 
 ## Kako je narejeno (orodja v `orodja/`)
