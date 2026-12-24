@@ -1338,6 +1338,45 @@ class Risar:
     NAV_K = .52                      # merilo pomanjšanih merilnikov (index.html: #stage.nav #fS … scale(.52))
     NAV_OS = ((489, 268, 346, 363), (1029, 268, 1153, 363))     # (os prej x, y, os v navigaciji x, y)
 
+    def _mehka_maska(self, w, h, f, zamik=0.0, strani=(1, 1, 1, 1)):
+        """Maska z mehkim robom (kot zemljevid v avtih Audi/BMW): 0 na robu polja, 255 po zamik + f slikovnih točk navznoter.
+        strani (levo, zgoraj, desno, spodaj): 0 = ta rob ostane poln (polje sega do roba zaslona)."""
+        kl = (w, h, int(f), int(zamik), tuple(strani))
+        pom = self.__dict__.setdefault("_mehke", {})
+        if kl not in pom:
+            p = int(f * 2) + 2
+            dl, dt, dr, db = [0 if s_ else p for s_ in strani]
+            W, H = w + dl + dr, h + dt + db
+            m = Image.new("L", (W, H), 0)
+            r = zamik + f / 2.0
+            x1, y1 = (r if strani[0] else 0), (r if strani[1] else 0)
+            x2, y2 = W - 1 - (r if strani[2] else 0), H - 1 - (r if strani[3] else 0)
+            if x2 - x1 > 1 and y2 - y1 > 1:
+                ImageDraw.Draw(m).rectangle((x1, y1, x2, y2), fill=255)
+            pom[kl] = m.filter(ImageFilter.GaussianBlur(max(1.0, f / 4.0))).crop((dl, dt, dl + w, dt + h))
+        return pom[kl]
+
+    def _nav_strani(self, z):
+        """Robovi polja, ki se iztečejo mehko: tisti, ki ne ležijo na robu zaslona."""
+        g = max(3, int(10 * self.h / 400.0))
+        return (int(z[0] > g), int(z[1] > g), int(z[2] < self.w - g), int(z[3] < self.h - g))
+
+    def _nav_mehko(self, im, z, f=None):
+        """Pripravi polje zemljevida: ozadje teme se proti sredini polja mehko zatemni, vrne masko, s katero se zemljevid
+        pretopi v to temo. Tako zemljevid nima ostrega roba in se zlije z vsako temo."""
+        w, h = z[2] - z[0], z[3] - z[1]
+        f = f or max(10, int(min(w, h) * .13))
+        sv, st_ = self.svetlost, self._nav_strani(z)
+        im.paste(Image.new("RGB", (w, h), (int(5 * sv), int(6 * sv), int(8 * sv))), z[:2], self._mehka_maska(w, h, f * .6, 0, st_))
+        return self._mehka_maska(w, h, f * .9, f * .3, st_), f
+
+    def _nav_temno(self, im, b, f=None):
+        """Temno polje z mehkim robom (podlaga za prestavljene napise, ki bi sicer ležali čez ozadje teme)."""
+        w, h = b[2] - b[0], b[3] - b[1]
+        f = f or max(6, int(min(w, h) * .25))
+        sv = self.svetlost
+        im.paste(Image.new("RGB", (w, h), (int(5 * sv), int(6 * sv), int(8 * sv))), b[:2], self._mehka_maska(w, h, f, 0, self._nav_strani(b)))
+
     def _nav_priprava(self):
         S, sx, sy, k, sv = self._S, self.sx, self.sy, self.NAV_K, self.svetlost
         def temni(im):
@@ -1492,8 +1531,8 @@ class Risar:
         osnova, _ = self._osnova(st, time.time() * 1000)
         im = osnova.copy()
         d = ImageDraw.Draw(im)
-        zem = self._nav_zemljevid(im, p, self.nv_zem, self.nv_maska)
-        im.paste(self.nv_okvir, self.nv_okv_xy, self.nv_okvir)
+        maska, _f = self._nav_mehko(im, self.nv_zem)          # mehak rob namesto okvirja: zemljevid se zlije z ozadjem
+        zem = self._nav_zemljevid(im, p, self.nv_zem, maska)
         f_odo, f_trip = self.nv_f[0], self.nv_f[1]
         koti = self._koti(st)
         odo = ("%06d" % int(st.get("odo", 0)))[-6:]
@@ -2202,12 +2241,23 @@ class RisarTema(Risar):
         "minimal": {"zem": (98, 14, 906, 386), "kosi": [((205, 95, 395, 268), (106, 276), .6, "polje"), ((535, 95, 875, 268), (694, 276), .6, "polje")]},
         "center": {"zem": (12, 66, 444, 392), "kosi": []},
         # loki: zemljevid je sam na sredini; lučke gredo v dva stolpca levo od loka hitrosti, vrednosti (hladilna, gorivo, zunaj, km) desno od loka obratov
-        "arcs": {"zem": (410, 20, 790, 392),
+        "arcs": {"zem": (410, 20, 790, 392), "temno": [(418, 76, 528, 138, 8), (426, 276, 514, 340, 8), (712, 76, 824, 138, 8), (706, 276, 834, 340, 8)],
                  "kosi": [((425, 82, 520, 130), (1120, 62), 1.0, "gol"), ((725, 82, 815, 130), (1122, 134), 1.0, "gol"),
                           ((435, 283, 505, 332), (1132, 206), 1.0, "gol"), ((715, 283, 825, 332), (1112, 278), 1.0, "gol")],
                  "cisti": [((790, 80, 832, 132), (834, 80)), ((790, 283, 832, 335), (834, 283))],   # ostanki napisov desno od zemljevida: prekrij s čistim ozadjem zraven
                  "lucke": {"x": (52, 104), "y0": 56, "korak": 48,
                            "red": (("poz", "dolge", "megle", "smer", "utrip", "svecke", "voda"), ("zstek", "bat", "olje", "temp", "gorivo", "zavore", "filter"))}},
+        # vodoravni lok: zemljevid namesto loka hitrosti, obrati, km in desni stolpec ostanejo; okvirček s hitrostjo pod desni stolpec
+        "lok": {"zem": (282, 0, 1010, 352), "kosi": [((522, 250, 730, 320), (1046, 298), .72, "gol")]},
+        # trak obratov: zemljevid desno; levo pomanjšan trak, hitrost in štiri vrednosti na temni podlagi
+        "trak": {"zem": (628, 40, 1240, 400), "temno": [(0, 40, 1240, 400, 14)],
+                 "kosi": [((38, 48, 1202, 200), (24, 46), .52, "gol"), ((518, 212, 724, 398), (34, 178), .86, "gol"),
+                          ((38, 250, 374, 294), (262, 176), .78, "gol"), ((38, 304, 374, 354), (262, 222), .78, "gol"),
+                          ((860, 250, 1202, 294), (262, 272), .78, "gol"), ((860, 304, 1202, 354), (262, 318), .78, "gol")]},
+        # avtodom: zemljevid namesto slike avtodoma, merilnika ostaneta; gorivo, hladilna, zunaj in km na temnem pasu pod zemljevidom
+        "kamper": {"zem": (376, 0, 864, 262), "temno": [(376, 250, 864, 352, 10), (372, 2, 626, 62, 10), (644, 2, 882, 62, 10)],
+                   "kosi": [((428, 252, 588, 334), (390, 266), .8, "gol"), ((638, 252, 794, 332), (524, 268), .8, "gol"),
+                            ((376, 8, 622, 58), (664, 264), .8, "gol"), ((648, 8, 878, 58), (668, 306), .8, "gol")]},
     }
 
     @property
@@ -2227,14 +2277,17 @@ class RisarTema(Risar):
         ziva = self.narisi(st, time.time() * 1000)
         im = ziva.copy()
         z = R(N["zem"])
-        if getattr(self, "_nvt_m", None) is None or self._nvt_m.size != (z[2] - z[0], z[3] - z[1]):
-            self._nvt_m = Image.new("L", (z[2] - z[0], z[3] - z[1]), 0)
-            ImageDraw.Draw(self._nvt_m).rounded_rectangle((0, 0, z[2] - z[0] - 1, z[3] - z[1] - 1), radius=max(2, int(10 * fy)), fill=255)
-        nap = R(N["napisi"]) if N.get("napisi") else z
-        zem = self._nav_zemljevid(im, p, z, self._nvt_m, (.5, N.get("vozilo", .70)))
+        for b in N.get("temno", ()):                             # temna podlaga (pred zemljevidom, da se zemljevid zlije vanjo)
+            self._nav_temno(im, R(b[:4]), int(b[4] * fy) if len(b) > 4 else None)
+        maska, f = self._nav_mehko(im, z)                      # mehak rob: zemljevid se zlije z ozadjem teme
+        if N.get("napisi"):
+            nap = R(N["napisi"])
+        else:                                                    # napisi navigacije ostanejo v polnem delu zemljevida
+            u = int(f * .5)
+            nap = (z[0] + u, z[1] + u, z[2] - u, z[3] - u)
+        zem = self._nav_zemljevid(im, p, z, maska, (.5, N.get("vozilo", .70)))
         d = ImageDraw.Draw(im)
         rob_b = (int(90 * sv), int(100 * sv), int(108 * sv))
-        d.rounded_rectangle((z[0], z[1], z[2] - 1, z[3] - 1), radius=max(2, int(10 * fy)), outline=rob_b)
         for src, (dx, dy), mer, oblika in N["kosi"]:
             b = R(src)
             kos = ziva.crop(b)
@@ -2244,7 +2297,7 @@ class RisarTema(Risar):
             dm = ImageDraw.Draw(m)
             x, y = int(round(dx * fx)), int(round(dy * fy))
             if oblika == "gol":                                  # prestavljen kos brez okvirja: prenese se samo napis, ne temno ozadje pod njim
-                tla = Image.new("RGB", kos.size, tuple(sorted(kos.resize((8, 8)).getdata())[32]))
+                tla = Image.new("RGB", kos.size, tuple(sorted(kos.resize((8, 8)).getdata())[10]))   # temna podlaga kosa (ne mediana: velike številke bi jo posvetlile)
                 cilj = (x, y, x + kos.size[0], y + kos.size[1])
                 im.paste(ImageChops.add(im.crop(cilj), ImageChops.subtract(kos, tla)), (x, y))
                 continue
