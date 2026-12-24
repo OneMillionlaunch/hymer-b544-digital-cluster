@@ -19,8 +19,16 @@ for fp in b.GetFootprints():
         p = pd.GetPosition(); sz = pd.GetBoundingBox()
         px0, py1 = T(sz.GetX()), 100 - T(sz.GetY()); w, h = T(sz.GetWidth()), T(sz.GetHeight())
         ax.add_patch(Rectangle((px0, py1 - h), w, h, color='tab:red' if pd.GetAttribute() == pcbnew.PAD_ATTRIB_SMD else 'goldenrod', alpha=.8, lw=0))
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    if win and not (win[0] <= cx <= win[1] and win[2] <= cy <= win[3]): continue
     if not ref.startswith('Z') and ref not in ('GV', 'GNDF', 'K1', 'K2', 'K3', 'K4'):
         ax.text((x0 + x1) / 2, (y0 + y1) / 2, ref, fontsize=4 if not win else 7, ha='center', va='center')
+for t in b.GetTracks():
+    if t.Type()==pcbnew.PCB_VIA_T:
+        p=t.GetPosition(); ax.plot(T(p.x),100-T(p.y),'o',color='k',ms=1.2)
+    else:
+        s_,e_=t.GetStart(),t.GetEnd(); c='tab:red' if t.GetLayer()==pcbnew.F_Cu else 'tab:blue'
+        ax.plot([T(s_.x),T(e_.x)],[100-T(s_.y),100-T(e_.y)],'-',color=c,lw=max(.4,T(t.GetWidth())*3),alpha=.55)
 ax.set_aspect('equal')
 if win: ax.set_xlim(win[0], win[1]); ax.set_ylim(win[2], win[3])
 else: ax.set_xlim(-2, 287); ax.set_ylim(0, 84)

@@ -133,7 +133,7 @@ def cm5_net(n):
          170: 'HDMI_D2P', 172: 'HDMI_D2N', 176: 'HDMI_D1P', 178: 'HDMI_D1N', 182: 'HDMI_D0P', 184: 'HDMI_D0N',
          188: 'HDMI_CKP', 190: 'HDMI_CKN', 153: 'HDMI_HPD', 199: 'HDMI_SDA', 200: 'HDMI_SCL', 151: 'HDMI_CEC',
          134: 'USBA1_P', 136: 'USBA1_N', 163: 'USBA2_P', 165: 'USBA2_N', 103: 'USBC_N', 105: 'USBC_P',
-         93: 'CM_RPIBOOT', 76: 'CM_VBAT', 21: 'CM_LEDACT', 19: 'CM_FANPWM', 16: 'CM_FANTACH', 92: 'CM_PWRBUT', 111: 'CM_VBUSEN'}
+         93: 'CM_RPIBOOT', 76: 'CM_VBAT', 21: 'CM_LEDACT', 19: 'CM_FANPWM', 16: 'CM_FANTACH',}
     if n in m: return m[n]
     if s.startswith('GND'): return 'GND'
     if s.startswith('5V'): return 'V5'
@@ -150,12 +150,37 @@ HDMI_NET = {'1': 'HDMI_D2P', '2': 'GND', '3': 'HDMI_D2N', '4': 'HDMI_D1P', '5': 
             '17': 'GND', '18': 'HDMI_5V', '19': 'HDMI_HPD', 'SH': 'GND'}
 NOVI.append(('J22', 'Molex 2086581001 HDMI-A', 'C916313', KLIB + '/Connector_HDMI.pretty', 'HDMI_A_Molex_208658-1001_Horizontal',
              262.0, TOP - 7.03 + 0.6, 90, HDMI_NET, False))   # rob priključka 0,6 mm čez rob plošče
-# USB-C za nalaganje sistema na eMMC (rpiboot) – odprtina desno, ob robu plošče
-USBC_NET = {'A6': 'USBC_P', 'B6': 'USBC_P', 'A7': 'USBC_N', 'B7': 'USBC_N', 'A5': 'USBC_CC1', 'B5': 'USBC_CC2',
-            'A1': 'GND', 'B1': 'GND', 'A12': 'GND', 'B12': 'GND', 'A4': 'USBC_VBUS', 'B4': 'USBC_VBUS', 'A9': 'USBC_VBUS', 'B9': 'USBC_VBUS',
-            'S1': 'GND', 'SH': 'GND'}
-NOVI.append(('J30', 'HRO TYPE-C-31-M-12 (USB-C, nalaganje)', 'C165948', KLIB + '/Connector_USB.pretty', 'USB_C_Receptacle_HRO_TYPE-C-31-M-12',
-             BW - 3.65 + 0.4, 63.0, 90, USBC_NET, False))
+
+
+
+# ---- odtisi iz knjižnice JLC/EasyEDA (prebrano 24. 12. 2026): [številka, oblika, x, y, w, h, plast, luknja, zasuk, dolžina reže] ----
+EDA = {
+ 'C456021': [["1","RECT",-3.5,-2.45,1.6,1.6,"11",1,0,0],["2","ELLIPSE",-1,-2.45,1.6,1.6,"11",1,0,0],["3","ELLIPSE",1,-2.45,1.6,1.6,"11",1,0,0],
+             ["4","ELLIPSE",3.5,-2.45,1.6,1.6,"11",1,0,0],["5","RECT",-3.5,0.15,1.6,1.6,"11",1,0,0],["6","ELLIPSE",-1,0.15,1.6,1.6,"11",1,0,0],
+             ["7","ELLIPSE",1,0.15,1.6,1.6,"11",1,0,0],["8","ELLIPSE",3.5,0.15,1.6,1.6,"11",1,0,0],["9","ELLIPSE",-6.55,-2.85,3,3,"11",2.3,0,0],
+             ["10","ELLIPSE",6.55,-2.85,3,3,"11",2.3,0,0],["11","ELLIPSE",-6.55,2.85,3,3,"11",2.3,0,0],["12","ELLIPSE",6.55,2.85,3,3,"11",2.3,0,0]],
+ 'C165948': [["B8","RECT",-1.75,-2.474,0.3,1.3,"1",0,0,0],["A5","RECT",-1.25,-2.474,0.3,1.3,"1",0,0,0],["B7","RECT",-0.75,-2.474,0.3,1.3,"1",0,0,0],
+             ["A6","RECT",-0.25,-2.474,0.3,1.3,"1",0,0,0],["A7","RECT",0.25,-2.474,0.3,1.3,"1",0,0,0],["B6","RECT",0.75,-2.474,0.3,1.3,"1",0,0,0],
+             ["A8","RECT",1.25,-2.474,0.3,1.3,"1",0,0,0],["B5","RECT",1.75,-2.474,0.3,1.3,"1",0,0,0],["A1B12","RECT",-3.2,-2.474,0.6,1.3,"1",0,0,0],
+             ["B1A12","RECT",3.2,-2.474,0.6,1.3,"1",0,0,0],["B4A9","RECT",2.4,-2.474,0.6,1.3,"1",0,0,0],["A4B9","RECT",-2.4,-2.474,0.6,1.3,"1",0,0,0],
+             ["S2","OVAL",4.325,2.474,1.2,1.8,"11",0.8,0,1.2],["S1","OVAL",4.325,-1.706,1.2,2,"11",0.8,0,1.5],["S4","OVAL",-4.325,-1.706,1.2,2,"11",0.8,0,1.5],
+             ["S3","OVAL",-4.325,2.474,1.2,1.8,"11",0.8,0,1.2],["","NPTH",-2.9,-1.206,0.6,0.6,"11",0.6,0,0],["","NPTH",2.9,-1.206,0.6,0.6,"11",0.6,0,0]],
+}
+USBA_NET = {'1': 'USBA1_VBUS', '2': 'USBA1_N', '3': 'USBA1_P', '4': 'GND', '5': 'USBA2_VBUS', '6': 'USBA2_N', '7': 'USBA2_P', '8': 'GND',
+            '9': 'GND', '10': 'GND', '11': 'GND', '12': 'GND'}
+USBC_NET = {'A6': 'USBC_P', 'B6': 'USBC_P', 'A7': 'USBC_N', 'B7': 'USBC_N', 'A5': 'USBC_CC1', 'B5': 'USBC_CC2', 'A1B12': 'GND', 'B1A12': 'GND',
+            'A4B9': 'USBC_VBUS', 'B4A9': 'USBC_VBUS', 'S1': 'GND', 'S2': 'GND', 'S3': 'GND', 'S4': 'GND'}
+NOVI.append(('J31', 'AF SS-JB17.6 dvojni USB-A (GPS, kamera)', 'C456021', 'EDA', 'C456021', 243.0, TOP - 12.83 + 0.5, 180, USBA_NET, True))
+NOVI.append(('J30', 'HRO TYPE-C-31-M-12 (USB-C, nalaganje)', 'C165948', 'EDA', 'C165948', BW - 5.2 + 0.3, 63.0, 90, USBC_NET, False))
+# ventilator CM5 in baterija ure: JST SH kot na Raspberry Pi 5 (vrstni red nožic PREVERI pred naročilom)
+NOVI.append(('J32', 'JST SM04B-SRSS-TB (ventilator)', 'C160404', KLIB + '/Connector_JST.pretty', 'JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal',
+             262.0, 66.0, 0, {'1': 'V5', '2': 'CM_FANPWM', '3': 'GND', '4': 'CM_FANTACH', 'MP': 'GND'}, False))
+NOVI.append(('J33', 'JST SM02B-SRSS-TB (baterija ure)', 'C160402', KLIB + '/Connector_JST.pretty', 'JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal',
+             227.9, 52.5, 90, {'1': 'CM_VBAT', '2': 'GND', 'MP': 'GND'}, False))
+NOVI.append(('U201', 'USBLC6-2SC6 (ESD USB-A 1)', 'C7519', KLIB + '/Package_TO_SOT_SMD.pretty', 'SOT-23-6', 241.6, 60.3, 0,
+             {'1': 'USBA1_P', '6': 'USBA1_P', '3': 'USBA1_N', '4': 'USBA1_N', '2': 'GND', '5': 'V5'}, False))
+NOVI.append(('U202', 'USBLC6-2SC6 (ESD USB-A 2)', 'C7519', KLIB + '/Package_TO_SOT_SMD.pretty', 'SOT-23-6', 246.0, 60.3, 0,
+             {'1': 'USBA2_P', '6': 'USBA2_P', '3': 'USBA2_N', '4': 'USBA2_N', '2': 'GND', '5': 'V5'}, False))
 
 # ---- mali deli okoli CM5 (enake blazinice kot pri V6) ----
 def dodaj(ref, val, lcsc, fp, x, y, pads, rot=0, tht=False):
@@ -178,12 +203,14 @@ def tipka(ref, x, y, na, nb):                # TS-1187A (C318884), kot SW1/SW2
 
 c1206('C201', '22µF 25V', 'C12891', 226.6, 23.0, 'V5', 'GND')
 c1206('C202', '22µF 25V', 'C12891', 226.6, 29.0, 'V5', 'GND')
-r0805('R202', '5,1 kΩ', 'C27834', 274.5, 69.0, 'USBC_CC1', 'GND', vert=True)
-r0805('R203', '5,1 kΩ', 'C27834', 276.8, 69.0, 'USBC_CC2', 'GND', vert=True)
-tipka('SW3', 274.0, 60.5, 'CM_RPIBOOT', 'GND')                  # BOOT: drži med vklopom = nalaganje sistema prek USB-C
-r0805('R201', '1 kΩ', 'C17513', 249.0, 61.0, 'CM_3V3', 'LEDA')
-dodaj('LD74', 'LED zelena 0805 (ACT)', 'C2297', '0805', 249.0, 64.0, [(1, -0.9525, 0, 1.0, 1.25, 'CM_LEDACT'), (2, 0.9525, 0, 1.0, 1.25, 'LEDA')])
-sma('D201', 'SS14', 'C2480', 244.0, 61.0, 'HDMI_5V', 'V5')        # 5 V za HDMI (nožica 18) prek diode
+r0805('R202', '5,1 kΩ', 'C27834', 272.8, 71.0, 'USBC_CC1', 'GND', vert=True)
+r0805('R203', '5,1 kΩ', 'C27834', 275.2, 71.0, 'USBC_CC2', 'GND', vert=True)
+tipka('SW3', 272.3, 60.5, 'CM_RPIBOOT', 'GND')                  # BOOT: drži med vklopom = nalaganje sistema prek USB-C
+r0805('R201', '1 kΩ', 'C17513', 261.0, 60.5, 'CM_3V3', 'LEDA')
+dodaj('LD74', 'LED zelena 0805 (ACT)', 'C2297', '0805', 265.0, 60.5, [(1, -0.9525, 0, 1.0, 1.25, 'CM_LEDACT'), (2, 0.9525, 0, 1.0, 1.25, 'LEDA')])
+sma('D201', 'SS14', 'C2480', 256.0, 60.5, 'HDMI_5V', 'V5')
+c1206('F201', 'SMD1206B110TFT 1,1 A', 'C269119', 234.6, 60.5, 'V5', 'USBA1_VBUS')
+c1206('F202', 'SMD1206B110TFT 1,1 A', 'C269119', 237.6, 60.5, 'V5', 'USBA2_VBUS')        # 5 V za HDMI (nožica 18) prek diode
 for i, (hx, hy) in enumerate([(3.5, 3.5), (51.5, 3.5), (3.5, 36.5), (51.5, 36.5)]):
     HOLES.append((CM5X0 + hx, CM5Y0 + hy, 2.7))
 KEEPOUT = [(ESPX - 9.0, 16.0, ESPX + 9.0, 22.6),                    # antena ESP32
@@ -195,6 +222,27 @@ def KP(x, y): return pcbnew.VECTOR2I(mm(x), mm(100.0 - y))
 def rel(pd, dx, dy):
     """Lega blazinice relativno na del (KiCad 7): del mora biti še v izhodišču, premakne se šele na koncu."""
     v = pcbnew.VECTOR2I(mm(dx), mm(dy)); pd.SetPos0(v); pd.SetPosition(v)
+
+def eda_fp(b, pads):
+    fp = pcbnew.FOOTPRINT(b)
+    for num, oblika, x, y, w, h, plast, luk, zas, reza in pads:
+        pd = pcbnew.PAD(fp); pd.SetNumber(num)
+        if oblika == 'NPTH':
+            pd.SetAttribute(pcbnew.PAD_ATTRIB_NPTH); pd.SetShape(pcbnew.PAD_SHAPE_CIRCLE)
+            pd.SetSize(pcbnew.VECTOR2I(mm(luk), mm(luk))); pd.SetDrillSize(pcbnew.VECTOR2I(mm(luk), mm(luk))); pd.SetLayerSet(pd.UnplatedHoleMask())
+        else:
+            th = plast == '11'
+            pd.SetAttribute(pcbnew.PAD_ATTRIB_PTH if th else pcbnew.PAD_ATTRIB_SMD)
+            pd.SetShape({'RECT': pcbnew.PAD_SHAPE_RECT, 'ELLIPSE': pcbnew.PAD_SHAPE_CIRCLE, 'OVAL': pcbnew.PAD_SHAPE_OVAL}[oblika])
+            pd.SetSize(pcbnew.VECTOR2I(mm(w), mm(h)))
+            if th:
+                if reza:
+                    pd.SetDrillShape(pcbnew.PAD_DRILL_SHAPE_OBLONG); pd.SetDrillSize(pcbnew.VECTOR2I(mm(luk), mm(reza)))
+                else: pd.SetDrillSize(pcbnew.VECTOR2I(mm(luk), mm(luk)))
+                pd.SetLayerSet(pd.PTHMask())
+            else: pd.SetLayerSet(pd.SMDMask())
+        fp.Add(pd); rel(pd, x, y)
+    return fp
 
 def df40(b):
     """Konektor za CM5 (Amphenol 10164227-1001A1RLF = Hirose DF40C-100DS-0.4V): 100 blazinic 0,2 x 0,7 mm, korak 0,4,
@@ -265,11 +313,12 @@ def build():
             pd.SetSize(pcbnew.VECTOR2I(mm(p['w']), mm(p['h'])))
             if th: pd.SetDrillSize(pcbnew.VECTOR2I(mm(p['hole']), mm(p['hole']))); pd.SetLayerSet(pd.PTHMask())
             else: pd.SetLayerSet(pd.SMDMask())
-            fp.Add(pd); rel(pd, p['x'] - ps[0]['x'], -(p['y'] - ps[0]['y'])); pd.SetNet(net(p['net']))
+            fp.Add(pd); rel(pd, p['x'] - ps[0]['x'], -(p['y'] - ps[0]['y']))
+            if not p['net'].startswith('NC_'): pd.SetNet(net(p['net']))
         fp.SetPosition(KP(ps[0]['x'], ps[0]['y'])); fp.Reference().SetVisible(False); b.Add(fp)
     # novi deli iz knjižnic
     for ref, val, lcsc, lib, name, x, y, a, padnet, tht in NOVI:
-        fp = df40(b) if name.startswith('Conn_Socket_Hirose_DF40') else pcbnew.FootprintLoad(lib, name)
+        fp = df40(b) if name.startswith('Conn_Socket_Hirose_DF40') else eda_fp(b, EDA[name]) if lib == 'EDA' else pcbnew.FootprintLoad(lib, name)
         if fp is None: raise SystemExit(f'ni odtisa {lib}/{name}')
         fp.SetReference(ref); fp.SetValue(val)
         fp.SetPosition(KP(x, y)); fp.SetOrientationDegrees(a)
