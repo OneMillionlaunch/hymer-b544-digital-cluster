@@ -1,0 +1,10 @@
+{
+ "opis": "Lega CM5 na plošči (pogled od zgoraj, y navzdol, izhodišče = levi zgornji vogal modula). Potrjeno z uradnim podatkovnim listom (RP-008180-DS-9, slika 4) ter ploščama NabuCasa Yellow in Dominik-Workshop CM5.",
+ "modul_mm": [55.0, 40.0],
+ "luknje_M2.5": [[3.5, 3.5], [51.5, 3.5], [3.5, 36.5], [51.5, 36.5]],
+ "konektor_B_101_200": {"sredina": [30.0, 3.0], "zasuk": 0, "blazinica_n": "nožica 100+n", "nozica_101_lokalno": [-9.8, 1.54]},
+ "konektor_A_1_100": {"sredina": [30.0, 37.0], "zasuk": 0, "blazinica_n": "nožica n", "nozica_1_lokalno": [-9.8, 1.54]},
+ "odtis_konektorja": "lib/V7.pretty/Conn_Socket_Hirose_DF40_2x50_DF40HC-3.0-100DS-0.4V.kicad_mod (blazinice 0,2 x 0,7, vrsti ±1,54) – enak kot DF40C-100DS-0.4V in Amphenol 10164227-1001A1RLF",
+ "konektor_del": "Amphenol 10164227-1001A1RLF, LCSC C6782225 (višina 1,5 mm, pod modulom ni prostora za dele)",
+ "antena": "brezžični izrez in U.FL sta na strani x = 55 (desno pri tej usmeritvi): tam pod modulom brez bakra ali modul ob robu plošče"
+}
