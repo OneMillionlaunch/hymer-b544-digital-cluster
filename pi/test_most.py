@@ -91,5 +91,20 @@ async def main():
     await asyncio.sleep(0)
     u = [o["remote"]["arg"] for _, o in poslano if "remote" in o and o["remote"]["cmd"] == "knob"]
     preveri("Gumb: trije zaskoki v isto smer, kratek pritisk, držanje (brez dodatnega pritiska ob spustu)", len(u) == 5 and u[0] == u[1] == u[2] and u[0] in (1, -1) and u[3:] == ["press", "hold"], u)
+    # 6 – daljinec: preverjanje povezave (telefon vsakih 5 s pošlje PIN, most odgovori s stanjem)
+    class WS:
+        def __init__(self, msgs): self.msgs = msgs; self.out = []; self.remote_address = ("10.0.0.9", 1)
+        def __aiter__(self):
+            async def g():
+                for m in self.msgs: yield m
+            return g()
+        async def send(self, m): self.out.append(json.loads(m))
+    B.remote_pin = lambda: "1234"; B.cluster_state = {"x": 1}; poslano.clear()
+    w = WS([json.dumps({"pin": "1234"}), json.dumps({"pin": "1234"}), json.dumps({"pin": "1234"})])
+    await B.remote_handler(w)
+    preveri("Daljinec: prijava enkrat, vsako nadaljnje preverjanje dobi odgovor s stanjem (tako ve, da je most živ)",
+            len(w.out) == 3 and all(o.get("ok") and o.get("state") == {"x": 1} for o in w.out) and len([o for _, o in poslano if o == {"remoteHello": True}]) == 1, w.out)
+    w = WS([json.dumps({"pin": "0000"})]); await B.remote_handler(w)
+    preveri("Daljinec: napačen PIN brez stanja", w.out == [{"err": "pin"}], w.out)
     print("\n%d od %d preverb uspešnih" % (ok[1], ok[0]))
 asyncio.run(main())

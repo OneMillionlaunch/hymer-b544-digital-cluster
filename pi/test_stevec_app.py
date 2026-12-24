@@ -431,6 +431,21 @@ preveri("Navigacija: rob na robu zaslona ostane poln", _mm.getpixel((200, 0)) > 
 _s9 = A.Stanje(A.AppNast(tempfile.mkdtemp())); _s9.nast.nastavi("tema", "kamper")
 _t1 = A.tema_za(_s9); _s9.ukaz("page", "nav", 1.0); _t2 = A.tema_za(_s9); _s9.ukaz("page", "drive", 2.0); _t3 = A.tema_za(_s9)
 preveri("Navigacija samo na Original 1991: med navigacijo ta tema, potem spet izbrana", (_t1, _t2, _t3) == ("kamper", "original", "kamper"), (_t1, _t2, _t3))
+# samodejni zemljevid med vožnjo (kot Waze): brez cilja, z GPS-om, enkrat na vožnjo
+_s8 = A.Stanje(A.AppNast(tempfile.mkdtemp())); _t8 = [5000.0]
+def _v8(sek, hit, gps=True):
+    for i in range(int(sek / .5)):
+        _t8[0] += .5; _s8.sprejmi(dict({"speed": hit, "rpm": 2.0, "engine": True}, **({"gps": g(3, 380, 0)} if gps else {})), _t8[0]); _s8.korak(.5, _t8[0])
+_v8(5, 50); _p1 = _s8.stran; _v8(5, 50); _p2 = _s8.stran
+preveri("Samodejni zemljevid: po nekaj sekundah vožnje z GPS-om se odpre, tudi brez cilja", (_p1, _p2) == ("drive", "nav"), (_p1, _p2))
+_s8.ukaz("page", "drive", _t8[0]); _v8(20, 50)
+preveri("Samodejni zemljevid: ko se vrneš na Vožnjo, se med isto vožnjo ne odpre znova", _s8.stran == "drive", _s8.stran)
+_v8(130, 0); _v8(12, 50)
+preveri("Samodejni zemljevid: po postanku (2 min) se ob naslednji vožnji spet odpre", _s8.stran == "nav", _s8.stran)
+_s8 = A.Stanje(A.AppNast(tempfile.mkdtemp())); _v8(15, 50, gps=False)
+preveri("Samodejni zemljevid: brez GPS-a se ne odpre", _s8.stran == "drive", _s8.stran)
+_s8.ukaz("zemauto", False, _t8[0]); _v8(15, 50)
+preveri("Samodejni zemljevid: izklopljen v nastavitvah", _s8.stran == "drive" and _s8.za_daljinec(_t8[0])["zemauto"] is False, _s8.stran)
 streznik["cmd"] = {"last": 7, "list": [{"n": 6, "t": time.time() * 1000 - 300000, "cmd": "night", "arg": True}, {"n": 7, "t": time.time() * 1000, "cmd": "voice", "arg": True}]}
 t += 3; Z.tik(t)
 preveri("Smer: svež ukaz s telefona pride v vrsto, star se preskoči, števec ukazov se shrani", s.ukazi == [("voice", True)] and A.AppNast(mapa)["cmdN"] == 7, s.ukazi)

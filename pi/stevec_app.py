@@ -57,7 +57,7 @@ SERV = [("olje", "Olje in filter", 10000), ("zrak", "Zračni filter", 20000), ("
 MEJE = {"headMax": 115, "egtMax": 650, "oilIdle": .5, "oilHi": 1.2, "voltMin": 13.2, "riseMax": .4}   # kot LIMDEF v index.html
 OPOZ = {"olje": "Tlak olja", "bat": "Polnjenje", "temp": "Temperatura motorja", "zavore": "Zavore", "filter": "Zračni filter",
         "voda": "Voda v filtru goriva", "gorivo": "Rezerva goriva"}
-MOVING_OK = {"page": ("drive", "nav"), "night": 1, "voice": 1, "sentry": 1, "side": 1, "radio": 1, "knob": 1}
+MOVING_OK = {"page": ("drive", "nav"), "night": 1, "zemauto": 1, "voice": 1, "sentry": 1, "side": 1, "radio": 1, "knob": 1}
 STRANI_GUMB = ("drive", "nav", "park", "cool", "service", "settings")     # vrstni red pogledov za tipko vrtljivega gumba
 SV_MIN, SV_KORAK = .15, .05                                               # najmanjša svetlost in korak na en zaskok gumba
 EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PODATKE …": "WAITING FOR DATA…",
@@ -111,7 +111,7 @@ EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PO
       "Zunaj": "Outside", "Znotraj": "Inside", "Libela": "Level", "Bočno": "Sideways", "Vzdolžno": "Lengthwise",
       "razlika": "difference", "Ni tipala nagiba": "No tilt sensor", "RAVNO": "LEVEL", "Prikaz": "Display",
       "Jezik": "Language", "Nočni način": "Night mode", "Glasovna opozorila": "Voice alerts",
-      "Varovanje ob parkiranju": "Parking guard", "Samodejni prikaz kamer": "Automatic camera view", "DA": "YES", "NE": "NO",
+      "Varovanje ob parkiranju": "Parking guard", "Samodejni prikaz kamer": "Automatic camera view", "Samodejni zemljevid med vožnjo": "Automatic map while driving", "DA": "YES", "NE": "NO",
       "Zaščita motorja – meje": "Engine protection – limits", "EGT opozorilo": "EGT warning",
       "Tlak olja v prostem teku": "Oil pressure at idle", "Tlak olja nad 1200 /min": "Oil pressure above 1200 rpm",
       "Najmanjša napetost polnjenja": "Minimum charging voltage", "Najhitrejši dvig temperature": "Fastest temperature rise",
@@ -146,7 +146,7 @@ def tr(jezik, b):
 
 class AppNast:
     """Nastavitve aplikacije, ki morajo preživeti ponovni zagon (app_stanje.json)."""
-    PRIVZETO = {"night": False, "lang": "sl", "servis": {}, "sentry": False, "voice": False, "auto": True, "radioI": 0, "ckey": "", "cmdN": 0, "tema": "retroskin", "zaslon": [], "daljinec_ok": False, "hlajenje": False, "svD": 1.0, "svN": .55}
+    PRIVZETO = {"night": False, "lang": "sl", "servis": {}, "sentry": False, "voice": False, "auto": True, "zemauto": True, "radioI": 0, "ckey": "", "cmdN": 0, "tema": "retroskin", "zaslon": [], "daljinec_ok": False, "hlajenje": False, "svD": 1.0, "svN": .55}
 
     def __init__(self, mapa=None):
         self.pot = os.path.join(mapa or HERE, "app_stanje.json")
@@ -2739,6 +2739,7 @@ class Stanje:
         self.sonce_noc = None                    # zadnje stanje po soncu (None: še ni lege z GPS-a)
         self.sv_caka = None                      # čas zadnjega zasuka gumba: podoba se z novo svetlostjo sestavi, ko se gumb umiri
         self.daljinec, self.daljinec_viden, self.daljinec_t = None, False, None
+        self._zem_odprt, self._zem_od, self._zem_stoji = False, None, None
         self.zagon_t = None                      # čas zahtevanega zagonskega preizkusa
         self.sporocilo, self.sporocilo_do = "", 0.0
         self.stran = "drive"
@@ -3068,6 +3069,28 @@ class Stanje:
         self.sporocilo, self.sporocilo_do = besedilo, t + s
 
     # ----- ukazi z daljinca -----
+    ZEM_HITROST, ZEM_PO_S, ZEM_STOJI_S = 15.0, 8.0, 120.0
+    def _zem_samodejno(self, t, g, zivo):
+        """Kot Waze: med vožnjo z GPS-om se zemljevid odpre sam, tudi brez cilja (nastavitev "zemauto").
+        Enkrat na vožnjo: če se vrneš na Vožnjo, ostane tako, dokler vozilo ne stoji 2 minuti."""
+        v = self.D["speed"] if zivo else 0.0
+        if v < 2:
+            if self._zem_stoji is None:
+                self._zem_stoji = t
+            elif t - self._zem_stoji >= self.ZEM_STOJI_S:
+                self._zem_odprt = False                    # nova vožnja: zemljevid se lahko spet odpre sam
+        else:
+            self._zem_stoji = None
+        if not (self.nast["zemauto"] and zivo and g is not None and v >= self.ZEM_HITROST and self.stran == "drive"):
+            self._zem_od = None
+            return
+        if self._zem_odprt:
+            return
+        if self._zem_od is None:
+            self._zem_od = t
+        elif t - self._zem_od >= self.ZEM_PO_S:
+            self.stran, self._zem_odprt, self._zem_od = "nav", True, None
+
     def _dan_noc(self, g, t):
         """Nočni način samodejno po soncu: preklopi ob mraku in ob zori (in ob prvi legi po zagonu). Ročni preklop vmes
         ostane do naslednjega mraka ali zore. Brez lege z GPS-a in brez prave ure se ne zgodi nič."""
@@ -3147,7 +3170,7 @@ class Stanje:
                 return self.nast["tema"] != "retroskin"         # teme imajo napise v sliki ozadja: podobo sestavi znova
         elif cmd == "boot":
             self.zagon_t = t
-        elif cmd in ("sentry", "voice", "auto") and isinstance(arg, bool):
+        elif cmd in ("sentry", "voice", "auto", "zemauto") and isinstance(arg, bool):
             self.nast.nastavi(cmd, arg)
         elif cmd == "service" and isinstance(arg, str):
             for i, ime, _ in SERV:
@@ -3194,7 +3217,7 @@ class Stanje:
         """Stanje, ki ga pričakuje daljinec na telefonu (enaka polja kot localState() v index.html)."""
         J = self.nast["lang"]
         return {"theme": self.nast["tema"] if self.nast["tema"] == "retroskin" or mapa_teme(self.nast["tema"]) else "retroskin", "page": self.stran, "sentry": self.nast["sentry"], "voice": self.nast["voice"],
-                "auto": self.nast["auto"], "night": self.nast["night"], "ver": APPV, "speed": int(round(self.D["speed"])),
+                "auto": self.nast["auto"], "zemauto": self.nast["zemauto"], "night": self.nast["night"], "ver": APPV, "speed": int(round(self.D["speed"])),
                 "demo": False, "moving": self.vozi(t), "lang": J, "side": {"a": "", "b": "", "list": []},
                 "radio": {"on": self.radio.on, "i": self.radio.i, "list": [x["n"] for x in self.radio.postaje]}, "themes": [[k, tr(J, ime)] for k, ime in TEME if k == "retroskin" or mapa_teme(k)], "sideL": [],
                 "serv": [[i, tr(J, ime)] for i, ime, _ in SERV], "rej": self.zavrnjen}
@@ -3308,7 +3331,7 @@ class Stanje:
             N = self.nast
             k1 = [(T("Jezik"), T("slovenščina") if J == "sl" else T("angleščina")), (T("Nočni način"), dane(N["night"])),
                   (T("Glasovna opozorila"), dane(N["voice"])), (T("Varovanje ob parkiranju"), dane(N["sentry"])),
-                  (T("Samodejni prikaz kamer"), dane(N["auto"]))]
+                  (T("Samodejni prikaz kamer"), dane(N["auto"])), (T("Samodejni zemljevid med vožnjo"), dane(N["zemauto"]))]
             k2 = [(T("Glava motorja"), "%d °C" % MEJE["headMax"]), (T("EGT opozorilo"), "%d °C" % MEJE["egtMax"]),
                   (T("Tlak olja v prostem teku"), fmt(MEJE["oilIdle"]) + " bar"), (T("Tlak olja nad 1200 /min"), fmt(MEJE["oilHi"]) + " bar"),
                   (T("Najmanjša napetost polnjenja"), fmt(MEJE["voltMin"]) + " V"), (T("Najhitrejši dvig temperature"), fmt(MEJE["riseMax"]) + " °C/s")]
@@ -3402,6 +3425,7 @@ class Stanje:
             self.nav.korak(dt, g, D["speed"] if zivo else 0.0)
             self._dan_noc(g, t)
             self._kamera(t)
+            self._zem_samodejno(t, g, zivo)
             if self.stran not in ("drive", "nav") and not (self.stran == "cam" and self.kam_samodejno) and zivo and S["speed"] > 2:
                 self.stran = "drive"
             lamps = {k: True for k in LUCKE} if test else {k: (v and self.svez("lamp:" + k, t)) for k, v in self.lamps.items()}

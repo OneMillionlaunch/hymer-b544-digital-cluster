@@ -96,6 +96,7 @@ select{width:100%;background:var(--card);color:var(--tx);border:1px solid var(--
     <button class="b" data-tg="sentry" data-t="Security">Security</button>
     <button class="b" data-tg="voice" data-t="Voice alerts">Voice alerts</button>
     <button class="b" data-tg="auto" data-t="Automatic 360°">Automatic 360°</button>
+    <button class="b" data-tg="zemauto" data-t="Automatic map">Automatic map</button>
     <button class="b" data-tg="night" data-t="Night lighting">Night lighting</button>
     <button class="b" data-c="boot" data-t="Boot animation">Boot animation</button>
     <button class="b" data-c="sentrytest" data-t="Test security">Test security</button>
@@ -171,7 +172,7 @@ const SL={"Enter the PIN":"Vpiši PIN","Voice command":"Glasovni ukaz (angleško
 "Done":"Izvedeno","Microphone blocked":"Dostop do mikrofona ni dovoljen","pinHelp":"PIN je 3 minute po zagonu prikazan na vrhu zaslona števca.","Connect":"Poveži",
 "lockMsg":"Avtodom je v vožnji – na voljo so samo varne funkcije.","View":"Pogled","Theme":"Tema","Right panel":"Desni pas","Top":"Zgoraj","Bottom":"Spodaj",
 "Radio":"Radio","Play":"Predvajaj","Stop":"Ustavi","Next":"Naslednja","Settings":"Nastavitve","Security":"Varovanje","Voice alerts":"Glasovna opozorila",
-"Automatic 360°":"Samodejni 360°","Night lighting":"Nočna osvetlitev","Boot animation":"Zagonska animacija","Test security":"Preizkusi varovanje",
+"Automatic 360°":"Samodejni 360°","Automatic map":"Samodejni zemljevid","Night lighting":"Nočna osvetlitev","Boot animation":"Zagonska animacija","Test security":"Preizkusi varovanje",
 "Cluster language":"Jezik števca","Service done":"Servis opravljen","servNote":"Servis se zabeleži pri trenutnem stanju števca kilometrov. Števec nato kaže, koliko km je še do naslednjega.",
 "Change PIN":"Zamenjaj PIN","Drive":"Vožnja","Navigation":"Navigacija","Camp":"Kamp","360° camera":"Kamera 360°","Service":"Servis","Cooling":"Hlajenje",
 "Connected":"Povezano","Not connected – retrying…":"Ni povezave – ponovno poskušam …","Wrong PIN":"Napačen PIN","Too many tries – wait a minute":"Preveč poskusov – počakaj minuto",
@@ -202,7 +203,7 @@ let UL=localStorage.getItem('ul')||((navigator.language||'').toLowerCase().start
 const T=k=>UL==='sl'?(SL[k]||k):(EN[k]||k);
 const $=id=>document.getElementById(id);
 const PAGES=[['drive','Drive'],['nav','Navigation'],['park','Camp'],['cam','360° camera'],['service','Service'],['cool','Cooling'],['settings','Settings']];
-const MOVING_OK={page:['drive','nav'],night:1,voice:1,sentry:1,side:1,radio:1};
+const MOVING_OK={page:['drive','nav'],night:1,zemauto:1,voice:1,sentry:1,side:1,radio:1};
 let MS=null;
 const RES={ok:'Saved',vozi:'Stop the vehicle first',zaklenjeno:'Locked – use Correct the odometer',potrditev:'The reading shown now does not match',
   vrednost:'Invalid value','ni meritve':'No reading from the sensor yet','ni vnosa':'Invalid value',ukaz:'Invalid value',napaka:'Could not save',
@@ -269,15 +270,35 @@ function onMsg(o){
   if(o.res){const ok=o.res[1]&&o.res[2]==='ok';toast(T(RES[o.res[2]]||(ok?'Saved':'Could not save')));if(ok)for(const id of['mKm','mNow','mNew','mTemp','mLit','mTank'])$(id).value='';}
   if(o.state){const n=o.state;if(S){for(const k of['themes','sideL','serv'])if(!n[k])n[k]=S[k];if(n.radio&&!n.radio.list&&S.radio)n.radio.list=S.radio.list;}S=n;render();}}
 function lost(){$('dot').classList.remove('on');$('stat').textContent=T(BLE?'btLost':'Not connected – retrying…');}
+// Povezava se obnovi sama: ob prekinitvi, ko most 12 s ne odgovori (Pi se je znova zagnal, telefon je spal)
+// in takoj, ko se telefon zbudi ali se vrneš na stran.
+let wsW=null,wsT=null,zadnjeSp=0;
 function connectWS(){
   if(!pin){showApp(false);return;}
-  let w;try{w=new WebSocket('ws://'+location.hostname+':8766');}catch(e){return setTimeout(connectWS,3000);}
-  link={send:o=>{if(w.readyState===1)w.send(JSON.stringify(o));else toast(T('Not connected – retrying…'))},close:()=>{w.onclose=null;try{w.close()}catch(_){}}};
-  w.onopen=()=>{delay=1000;w.send(JSON.stringify({pin}));};
-  w.onmessage=e=>{let o;try{o=JSON.parse(e.data)}catch(_){return}onMsg(o);if(o.err==='pin')link.close();};
-  w.onclose=()=>{lost();if(pin){setTimeout(connectWS,delay);delay=Math.min(delay*2,10000);}};
-  w.onerror=()=>w.close();
+  clearTimeout(wsT);wsT=null;
+  if(wsW){wsW.onclose=null;wsW.onmessage=null;try{wsW.close()}catch(_){}}
+  let w;try{w=new WebSocket('ws://'+location.hostname+':8766');}catch(e){wsT=setTimeout(connectWS,3000);return;}
+  wsW=w;zadnjeSp=Date.now();
+  link={send:o=>{if(w.readyState===1)w.send(JSON.stringify(o));else{toast(T('Not connected – retrying…'));wsZnova(true);}},close:()=>{w.onclose=null;try{w.close()}catch(_){}}};
+  w.onopen=()=>{delay=1000;zadnjeSp=Date.now();w.send(JSON.stringify({pin}));};
+  w.onmessage=e=>{zadnjeSp=Date.now();let o;try{o=JSON.parse(e.data)}catch(_){return}onMsg(o);if(o.err==='pin')link.close();};
+  w.onclose=()=>{if(wsW!==w)return;lost();if(pin){wsT=setTimeout(connectWS,delay);delay=Math.min(delay*2,5000);}};
+  w.onerror=()=>{try{w.close()}catch(_){}};
 }
+function wsZnova(takoj){if(BLE||!pin)return;if(takoj){delay=1000;connectWS();}}
+function wsPreveri(takoj){
+  if(BLE||!pin||!wsW)return;
+  if(wsW.readyState===1){
+    if(Date.now()-zadnjeSp>12000){lost();wsZnova(true);return;}          // most molči: povezava je mrtva, čeprav je videti odprta
+    try{wsW.send(JSON.stringify({pin}));}catch(_){wsZnova(true);}
+  }else if(wsW.readyState>1&&(takoj||!wsT))wsZnova(true);
+}
+setInterval(()=>{if(!document.hidden)wsPreveri(false);},5000);
+function zbujen(){if(document.hidden)return;if(BLE){if(pin&&bt.dev&&!bt.dev.gatt.connected&&!bt.rc)btReconnect();return;}
+  if(wsW&&wsW.readyState===0)return;                                   // povezava se že vzpostavlja
+  if(wsW&&wsW.readyState===1&&Date.now()-zadnjeSp<12000){try{wsW.send(JSON.stringify({pin}))}catch(_){wsZnova(true)}}else wsZnova(true);}
+document.addEventListener('visibilitychange',zbujen);window.addEventListener('pageshow',zbujen);
+window.addEventListener('online',zbujen);window.addEventListener('focus',zbujen);
 let bt={dev:null,rx:null,q:Promise.resolve(),buf:'',dec:null};
 async function btAttach(){
   const srv=await bt.dev.gatt.connect();const s=await srv.getPrimaryService(SVC);
@@ -288,8 +309,13 @@ async function btAttach(){
   await tx.startNotifications();$('reconnect').style.display='none';btWrite({pin});}
 function btWrite(o){const data=new TextEncoder().encode(JSON.stringify(o)+'\n');
   bt.q=bt.q.then(()=>bt.rx&&bt.rx.writeValueWithResponse(data)).catch(()=>toast(T('btLost')));}
-async function btReconnect(){for(let i=0;i<20&&bt.dev&&!bt.dev.gatt.connected;i++){try{await btAttach();return;}catch(_){await new Promise(r=>setTimeout(r,Math.min(1000*(i+1),5000)));}}
-  $('reconnect').style.display='block';}
+async function btReconnect(){                    // poskuša, dokler je stran odprta (ponovni zagon Pi-ja traja dlje kot minuto)
+  if(bt.rc)return;bt.rc=true;
+  try{for(let i=0;bt.dev&&!bt.dev.gatt.connected;i++){
+    if(i===20)$('reconnect').style.display='block';
+    if(!document.hidden){try{await btAttach();return;}catch(_){}}
+    await new Promise(r=>setTimeout(r,Math.min(1000*(i+1),5000)));}}
+  finally{bt.rc=false;}}
 async function connectBT(){
   if(!navigator.bluetooth){$('pinErr').textContent=T('noBt');showApp(false);return;}
   try{

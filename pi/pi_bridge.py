@@ -612,7 +612,7 @@ REMOTE_CMDS = {
     "theme": lambda a: isinstance(a, str) and re.fullmatch(r"[a-z0-9]{1,20}", a),
     "page": lambda a: a in ("drive", "nav", "park", "cam", "service", "settings", "cool"),
     "sentry": lambda a: isinstance(a, bool), "voice": lambda a: isinstance(a, bool),
-    "auto": lambda a: isinstance(a, bool), "night": lambda a: isinstance(a, bool),
+    "auto": lambda a: isinstance(a, bool), "night": lambda a: isinstance(a, bool), "zemauto": lambda a: isinstance(a, bool),
     "boot": lambda a: a is None, "sentrytest": lambda a: a is None,
     "lang": lambda a: a in ("sl", "en"),
     "service": lambda a: isinstance(a, str) and re.fullmatch(r"[a-z]{1,20}", a),
@@ -694,6 +694,7 @@ async def remote_handler(ws, *_):
                 await ws.send(json.dumps({"err": "pin"}))
                 continue
             bad_pin.pop(ip, None)
+            nov = not ok
             if not ok:
                 ok = True
                 remotes.add(ws)
@@ -703,8 +704,10 @@ async def remote_handler(ws, *_):
                 if MER:
                     await ws.send(json.dumps({"meril": MER.stanje()}))
             cmd, arg = obj.get("cmd"), obj.get("arg")
-            if cmd is None:
-                continue                      # samo prijava / osvežitev
+            if cmd is None:                   # samo prijava / preverjanje povezave: daljinec vidi, da je most živ
+                if not nov:
+                    await ws.send(json.dumps({"ok": True, "state": cluster_state}, separators=(",", ":")))
+                continue
             if MER and cmd in merilnik.UKAZI:  # kilometri in umeritve: obdela most sam, ne števec
                 try:
                     ok_, kaj = MER.ukaz(cmd, arg)
