@@ -3,6 +3,29 @@ from PIL import Image, ImageDraw
 from scipy import ndimage
 OUT=sys.argv[1]
 CREAM='#f4ecd8'; AMBER='#f7a51c'
+
+import cv2
+STD=['smer','poz','dolge','megle','utrip','svecke','voda','zstek','bat','olje','temp','gorivo','zavore','filter']
+SRC='/home/claude/hymer-b544-digital-cluster/pi/teme/arcs'
+def std_lucke(bg, odstrani, cy, x0, x1, h, Y0):
+    """odstrani AI lučke (maska), nariše vseh 14 standardnih (retro simboli) ugasnjenih v ozadje, vrne slike prižganih"""
+    if odstrani is not None:
+        bg=cv2.inpaint(bg.astype(np.uint8),odstrani.astype(np.uint8)*255,7,cv2.INPAINT_TELEA).astype(int)
+    imgs=[]
+    for k in STD:
+        im=Image.open(f'{SRC}/l_{k}.png').convert('RGBA'); bb=im.getbbox(); im=im.crop(bb)
+        im=im.resize((max(1,round(im.size[0]*h/im.size[1])),h),Image.LANCZOS); imgs.append((k,im))
+    korak=(x1-x0)/(len(STD)-1); L={}
+    B=Image.fromarray(bg.astype(np.uint8)).convert('RGBA')
+    for i,(k,im) in enumerate(imgs):
+        cx=x0+i*korak; x=int(round(cx-im.size[0]/2)); y=int(round(cy-im.size[1]/2))
+        a=np.array(im).astype(float); a[...,:3]*=0.22; dim=Image.fromarray(a.astype(np.uint8),'RGBA')
+        B.alpha_composite(dim,(x,y)); L[k]=[x,y-Y0,im]
+    return np.array(B.convert('RGB')).astype(int),L
+def maska_barv(im, y0, y1):
+    sat=im.max(axis=2)-im.min(axis=2); m=(sat>60)&(im.max(axis=2)>90)
+    m[:y0]=0; m[y1:]=0
+    return ndimage.binary_dilation(m,iterations=5)
 def rgba(arr, a): return Image.fromarray(np.dstack([arr.astype(np.uint8),(np.clip(a,0,1)*255).astype(np.uint8)]),'RGBA')
 def lucke(im, boxes, y0):
     bg=im.copy(); L={}
@@ -31,19 +54,10 @@ def shrani(mapa, bg, L, T, extra={}):
 Y0=95
 A=np.array(Image.open('/mnt/user-data/uploads/be706166-image.png').convert('RGB')).astype(int)[Y0:Y0+620]
 Afull=np.array(Image.open('/mnt/user-data/uploads/be706166-image.png').convert('RGB')).astype(int)
-boxes={'smer':(372,629,1676,707),'olje':(548,640,670,694),'bat':(750,626,858,700),'svecke':(954,631,1083,699),'dolge':(1179,630,1284,700),'poz':(1379,630,1480,700)}
-# smer: obe puščici v eni sliki (sredina prazna)
-bg,L=lucke(Afull,{k:v for k,v in boxes.items() if k!='smer'},Y0)
-x1,y1,x2,y2=372-6,629-6,1676+6,707+6
-kos=Afull[y1:y2,x1:x2].astype(float); a=(kos.max(axis=2)-25)/120.0
-green=(kos[...,1]>150)&(kos[...,0]<140)&(kos[...,2]<90)
-a=np.where(ndimage.binary_dilation(green,iterations=3),a,0)
-L['smer']=[x1,y1-Y0,rgba(kos,a)]
-lum=kos.max(axis=2)*0.2; m=ndimage.binary_dilation(green,iterations=3)
-for c in range(3): bg[y1:y2,x1:x2][...,c]=np.where(m,lum*(1.05 if c==2 else 1),bg[y1:y2,x1:x2][...,c])
+bg,L=std_lucke(Afull, maska_barv(Afull,615,722), 667, 160, 1890, 58, Y0)
 # --- obrati: AI črtice ne ustrezajo številkam, zato jih nadomestim s svojimi pod vsako številko ---
 PR=(235.3,466.3)
-ob=Afull[180:300,55:430]; m=(ob.max(axis=2)>60); bg[180:300,55:430][m]=0
+ob=Afull[195:300,55:430]; m=(ob.max(axis=2)>60); bg[195:300,55:430][m]=0
 lbl=[(72.5,158),(143,147.5),(210.5,146),(273,146.5),(338,147.5),(406,157.5)]
 rp_ang=[math.degrees(math.atan2(x-PR[0],PR[1]-y)) for x,y in lbl]
 sc=4; tk=Image.new('RGBA',(375*sc,120*sc),(0,0,0,0)); d=ImageDraw.Draw(tk)
@@ -103,17 +117,7 @@ shrani(f'{OUT}/lok',bg,L,T,{'kazalec.png':nsp,'kazalec_m.png':nrp,'s_fuel.png':s
 # ---------------- TEMA B: trak obratov ----------------
 Y0=38; H=686
 Bf=np.array(Image.open('/mnt/user-data/uploads/6d97e983-image.png').convert('RGB')).astype(int)
-bl={'smer':None,'olje':(168,48,278,99),'bat':(306,39,402,105),'svecke':(427,43,539,106),'dolge':(572,39,665,101),'poz':(683,40,776,101)}
-bg,L=lucke(Bf,{k:v for k,v in bl.items() if v},Y0)
-x1,y1,x2,y2=60-6,40-6,867+6,103+6
-kos=Bf[y1:y2,x1:x2].astype(float); green=(kos[...,1]>150)&(kos[...,0]<140)&(kos[...,2]<90)
-gm=np.zeros_like(green); lab,n=ndimage.label(ndimage.binary_dilation(green,iterations=3))
-for s in ndimage.find_objects(lab):
-    if s[1].stop-s[1].start<90: gm[s]=True   # samo puščici (ne zelen žaromet)
-gm&=ndimage.binary_dilation(green,iterations=3)
-L['smer']=[x1,y1-Y0,rgba(kos,np.where(gm,(kos.max(axis=2)-25)/120.0,0))]
-lum=kos.max(axis=2)*0.2
-for c in range(3): bg[y1:y2,x1:x2][...,c]=np.where(gm,lum,bg[y1:y2,x1:x2][...,c])
+bg,L=std_lucke(Bf, maska_barv(Bf,28,114), 72, 90, 1960, 56, Y0)
 # trak: sivi in rdeči segmenti
 sat=Bf.max(axis=2)-Bf.min(axis=2)
 wh=ndimage.binary_dilation(Bf.min(axis=2)>150,iterations=3)
@@ -154,17 +158,7 @@ shrani(f'{OUT}/trak',bg,L,T,{'s_rpm.png':ribim,'s_fuel.png':st})
 # ---------------- TEMA C: kamper ----------------
 Y0=28; H=690
 Cf=np.array(Image.open('/mnt/user-data/uploads/8025259d-image.png').convert('RGB')).astype(int)
-bc={'olje':(550,642,668,695),'bat':(750,631,857,705),'svecke':(955,638,1082,702),'dolge':(1180,634,1285,703),'poz':(1378,632,1480,702)}
-bg,L=lucke(Cf,bc,Y0)
-x1,y1,x2,y2=373-6,631-6,1676+6,708+6
-kos=Cf[y1:y2,x1:x2].astype(float); green=(kos[...,1]>150)&(kos[...,0]<140)&(kos[...,2]<90)
-gm=np.zeros_like(green); lab,n=ndimage.label(ndimage.binary_dilation(green,iterations=3))
-for s in ndimage.find_objects(lab):
-    if s[1].stop-s[1].start<95 and (s[1].start<200 or s[1].start>1150): gm[s]=True
-gm&=ndimage.binary_dilation(green,iterations=3)
-L['smer']=[x1,y1-Y0,rgba(kos,np.where(gm,(kos.max(axis=2)-25)/120.0,0))]
-lum=kos.max(axis=2)*0.2
-for c in range(3): bg[y1:y2,x1:x2][...,c]=np.where(gm,lum,bg[y1:y2,x1:x2][...,c])
+bg,L=std_lucke(Cf, maska_barv(Cf,620,722), 668, 160, 1890, 58, Y0)
 bg=bg[Y0:Y0+H]
 PSc=(335,325-Y0); PRc=(1712,325-Y0)
 def gumb(P,r=42):
