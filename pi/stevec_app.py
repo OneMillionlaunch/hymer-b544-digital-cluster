@@ -2237,27 +2237,6 @@ class RisarTema(Risar):
     # Mere so v mreži 1240 × 400 (kot oder v brskalniku). kos: (izrez x1, y1, x2, y2), (kam x, y), merilo, oblika "krog" | "polje".
     NAV_TEME = {
         "original": {"zem": (98, 14, 906, 386), "kosi": [((125, 32, 472, 378), (104, 206), .5, "krog"), ((533, 32, 880, 378), (727, 206), .5, "krog")]},
-        "vfd": {"zem": (98, 14, 906, 386), "kosi": [((118, 28, 472, 292), (104, 248), .5, "polje"), ((520, 48, 900, 362), (710, 223), .5, "polje")]},
-        "minimal": {"zem": (98, 14, 906, 386), "kosi": [((205, 95, 395, 268), (106, 276), .6, "polje"), ((535, 95, 875, 268), (694, 276), .6, "polje")]},
-        "center": {"zem": (12, 66, 444, 392), "kosi": []},
-        # loki: zemljevid je sam na sredini; lučke gredo v dva stolpca levo od loka hitrosti, vrednosti (hladilna, gorivo, zunaj, km) desno od loka obratov
-        "arcs": {"zem": (410, 20, 790, 392), "temno": [(418, 76, 528, 138, 8), (426, 276, 514, 340, 8), (712, 76, 824, 138, 8), (706, 276, 834, 340, 8)],
-                 "kosi": [((425, 82, 520, 130), (1120, 62), 1.0, "gol"), ((725, 82, 815, 130), (1122, 134), 1.0, "gol"),
-                          ((435, 283, 505, 332), (1132, 206), 1.0, "gol"), ((715, 283, 825, 332), (1112, 278), 1.0, "gol")],
-                 "cisti": [((790, 80, 832, 132), (834, 80)), ((790, 283, 832, 335), (834, 283))],   # ostanki napisov desno od zemljevida: prekrij s čistim ozadjem zraven
-                 "lucke": {"x": (52, 104), "y0": 56, "korak": 48,
-                           "red": (("poz", "dolge", "megle", "smer", "utrip", "svecke", "voda"), ("zstek", "bat", "olje", "temp", "gorivo", "zavore", "filter"))}},
-        # vodoravni lok: zemljevid namesto loka hitrosti, obrati, km in desni stolpec ostanejo; okvirček s hitrostjo pod desni stolpec
-        "lok": {"zem": (282, 0, 1010, 352), "kosi": [((522, 250, 730, 320), (1046, 298), .72, "gol")]},
-        # trak obratov: zemljevid desno; levo pomanjšan trak, hitrost in štiri vrednosti na temni podlagi
-        "trak": {"zem": (628, 40, 1240, 400), "temno": [(0, 40, 1240, 400, 14)],
-                 "kosi": [((38, 48, 1202, 200), (24, 46), .52, "gol"), ((518, 212, 724, 398), (34, 178), .86, "gol"),
-                          ((38, 250, 374, 294), (262, 176), .78, "gol"), ((38, 304, 374, 354), (262, 222), .78, "gol"),
-                          ((860, 250, 1202, 294), (262, 272), .78, "gol"), ((860, 304, 1202, 354), (262, 318), .78, "gol")]},
-        # avtodom: zemljevid namesto slike avtodoma, merilnika ostaneta; gorivo, hladilna, zunaj in km na temnem pasu pod zemljevidom
-        "kamper": {"zem": (376, 0, 864, 262), "temno": [(376, 250, 864, 352, 10), (372, 2, 626, 62, 10), (644, 2, 882, 62, 10)],
-                   "kosi": [((428, 252, 588, 334), (390, 266), .8, "gol"), ((638, 252, 794, 332), (524, 268), .8, "gol"),
-                            ((376, 8, 622, 58), (664, 264), .8, "gol"), ((648, 8, 878, 58), (668, 306), .8, "gol")]},
     }
 
     @property
@@ -2722,6 +2701,14 @@ class RisarTema(Risar):
                 n_ = self._napis(b, t["f"], t["barva"])
                 kos.paste(n_, (int(round(t["cx"] * self.kx - n_.size[0] / 2)) - o[0], int(round(t["by"] * self.ky - n_.baseline)) - o[1]), n_)
         return o[0], o[1], kos
+
+
+NAV_TEMA = "original"      # navigacija je samo na temi Original 1991: med navigacijo števec začasno pokaže to temo, potem se vrne na izbrano
+
+
+def tema_za(stanje):
+    """Tema, ki naj bo na zaslonu: med navigacijo Original 1991, sicer izbrana tema."""
+    return NAV_TEMA if stanje.stran == "nav" else stanje.nast["tema"]
 
 
 def naredi_risarja(zw, zh, n, svetlost, tema, jezik="sl"):
@@ -3736,8 +3723,9 @@ def tek_zaslon():
         except Exception as e:
             log("Uvodne slike ni:", e)
     nit.join()
-    risar = pripravljen.get((zw, zh)) or naredi_risarja(zw, zh, n, svetlost(), stanje.nast["tema"], stanje.nast["lang"])
+    risar = pripravljen.get((zw, zh)) or naredi_risarja(zw, zh, n, svetlost(), tema_za(stanje), stanje.nast["lang"])
     log("Podoba pripravljena (%d×%d na %d,%d)" % (risar.w, risar.h, risar.x0, risar.y0))
+    tema_risarja = tema_za(stanje)
     stanje.zagon_t = time.time()                               # preizkus kazalcev in lučk se začne, ko se pokaže števec
 
     def pocisti_radio():                                       # radio, ki je ostal od prejšnjega zagona
@@ -3765,7 +3753,7 @@ def tek_zaslon():
                         znova = True
                 if znova:                                          # več ukazov hkrati (hitro vrtenje gumba): podobo sestavi enkrat
                     stanje.sv_caka = None
-                    risar = naredi_risarja(zw, zh, n, svetlost(), stanje.nast["tema"], stanje.nast["lang"])   # nočni način, nova tema ali jezik
+                    risar = naredi_risarja(zw, zh, n, svetlost(), tema_za(stanje), stanje.nast["lang"])   # nočni način, nova tema ali jezik
                     risar.vse_znova()                              # nova podoba čez staro, brez vmesne črnine
                     t_celo = 0.0
                 izhod.put({"state": stanje.za_daljinec(zdaj)})
@@ -3779,7 +3767,7 @@ def tek_zaslon():
                         break
                 izhod.put({"state": stanje.za_daljinec(zdaj)})
             if stanje.svetlost_zrela(zdaj):                        # gumb se je umiril: podoba z novo svetlostjo
-                risar = naredi_risarja(zw, zh, n, svetlost(), stanje.nast["tema"], stanje.nast["lang"])
+                risar = naredi_risarja(zw, zh, n, svetlost(), tema_za(stanje), stanje.nast["lang"])
                 risar.vse_znova()
                 t_celo = 0.0
             st = stanje.korak(zdaj - zadnji, zdaj)
@@ -3791,6 +3779,11 @@ def tek_zaslon():
             obnovi = not prva and (t_celo == 0.0 or (isinstance(zaslon, ZaslonFB) and zdaj - t_celo > 2.0))
             if obnovi:                                             # zaslonski pomnilnik si delimo s konzolo: vsaki 2 s nariši vse znova
                 risar.vse_znova()
+            if tema_za(stanje) != tema_risarja:                   # začetek ali konec navigacije: Original 1991 ↔ izbrana tema
+                risar = naredi_risarja(zw, zh, n, svetlost(), tema_za(stanje), stanje.nast["lang"])
+                risar.vse_znova()
+                obnovi = not prva
+            tema_risarja = tema_za(stanje)
             kosi = risar.kosi(st)
             if obnovi or prva:
                 t_celo = zdaj

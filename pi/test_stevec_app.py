@@ -417,17 +417,20 @@ preveri("Navigacija: merilnika ostaneta vidna – premik kazalca obratov nariše
 _d3 = dict(d, lamps=dict(d.get("lamps") or {}, olje=True)); _k3 = r.kosi(_d3)
 preveri("Navigacija: lučka na desni se prižge tudi med navigacijo", len(_k3) == 1 and _k3[0][2].crop(r.lucka_okno["olje"]).tobytes() != _n2.crop(r.lucka_okno["olje"]).tobytes())
 r.kosi(d)
-for _tm in ("original", "vfd", "minimal", "center", "arcs", "lok", "trak", "kamper"):
+for _tm in ("original",):
     _rt = A.naredi_risarja(1240, 400, {}, 1.0, _tm)
     if isinstance(_rt, A.RisarTema):
         _a = _rt.kosi(d); _b = _rt.kosi(d); _c = _rt.kosi(dict(d, speed=d["speed"] + 20, rpm=d["rpm"] + .8))
         preveri("Navigacija v temi %s: merilniki ostanejo, slika se obnovi ob spremembi" % _tm,
                 _rt.nav_z_merilniki and len(_a) == 1 and _a[0][2].size == (_rt.w, _rt.h) and _b == [] and len(_c) == 1 and _c[0][2].tobytes() != _a[0][2].tobytes())
-_rt = A.naredi_risarja(1240, 400, {}, 1.0, "lok"); _mm = _rt._mehka_maska(400, 300, 40, 12)
+_rt = A.naredi_risarja(1240, 400, {}, 1.0, "original"); _mm = _rt._mehka_maska(400, 300, 40, 12)
 preveri("Navigacija: zemljevid ima mehak rob (na robu prozoren, v sredini poln, vmes prehod)",
         _mm.getpixel((0, 150)) < 10 and _mm.getpixel((200, 150)) == 255 and 40 < _mm.getpixel((32, 150)) < 220, [_mm.getpixel((x, 150)) for x in (0, 32, 200)])
 _mm = _rt._mehka_maska(400, 300, 40, 0, (1, 0, 1, 1))
 preveri("Navigacija: rob na robu zaslona ostane poln", _mm.getpixel((200, 0)) > 245 and _mm.getpixel((0, 150)) < 10)
+_s9 = A.Stanje(A.AppNast(tempfile.mkdtemp())); _s9.nast.nastavi("tema", "kamper")
+_t1 = A.tema_za(_s9); _s9.ukaz("page", "nav", 1.0); _t2 = A.tema_za(_s9); _s9.ukaz("page", "drive", 2.0); _t3 = A.tema_za(_s9)
+preveri("Navigacija samo na Original 1991: med navigacijo ta tema, potem spet izbrana", (_t1, _t2, _t3) == ("kamper", "original", "kamper"), (_t1, _t2, _t3))
 streznik["cmd"] = {"last": 7, "list": [{"n": 6, "t": time.time() * 1000 - 300000, "cmd": "night", "arg": True}, {"n": 7, "t": time.time() * 1000, "cmd": "voice", "arg": True}]}
 t += 3; Z.tik(t)
 preveri("Smer: svež ukaz s telefona pride v vrsto, star se preskoči, števec ukazov se shrani", s.ukazi == [("voice", True)] and A.AppNast(mapa)["cmdN"] == 7, s.ukazi)
