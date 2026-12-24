@@ -2236,7 +2236,9 @@ class RisarTema(Risar):
     # Navigacija v temah: zemljevid dobi svoje polje, merilniki ostanejo vidni (pomanjšani izrezi žive slike ali pa ostanejo na mestu).
     # Mere so v mreži 1240 × 400 (kot oder v brskalniku). kos: (izrez x1, y1, x2, y2), (kam x, y), merilo, oblika "krog" | "polje".
     NAV_TEME = {
-        "original": {"zem": (98, 14, 906, 386), "kosi": [((125, 32, 472, 378), (104, 206), .5, "krog"), ((533, 32, 880, 378), (727, 206), .5, "krog")]},
+        "original": {"zem": (98, 14, 906, 386), "temno": [(98, 14, 906, 386, 5)],    # notranjost plošče najprej temna: brez ostankov velikih merilnikov
+                     "cisti": [((x, 385, x + 50, 400), (440, 385)) for x in (210, 260, 310, 360, 640, 690, 740, 790)],   # spodnji robovi obrob pod ploščo
+                     "kosi": [((125, 32, 472, 378), (104, 206), .5, "krog"), ((533, 32, 880, 378), (727, 206), .5, "krog")]},
     }
 
     @property
