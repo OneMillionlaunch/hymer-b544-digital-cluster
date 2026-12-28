@@ -41,3 +41,9 @@ Odtisi v `lib/V7.pretty` izvirajo iz https://github.com/Dominik-Workshop/moducar
 ## 28. 12. 2026: lučka za rezervo goriva na 1-DIN plošči
 - JDIN nožica 14: GND -> DL5. Nova dioda D17 (SS14, C2480) med DL5 in K2/6, enako kot olje (D14); lučka dela brez Pi-ja. Druge povezave so nespremenjene.
 - Sodi skupaj s ploščo 1-DIN **V2**. DRC: 0 napak na bakru, 0 nepovezanih.
+
+## 28. 12. 2026: VRNJENI KONTAKTI NA JEZIČKIH K1–K4
+- V vseh prejšnjih datotekah V7 (24. 12. in dopoldne 28. 12.) so na jezičkih manjkale kontaktne ploščice – ostale so le luknjice. **Teh datotek ne naročati.**
+- Vrnjenih 23 ploščic 3,0 x 11,4 mm na obeh straneh, enako kot V5.6/V6 (primerjano z Gerberji V6). Notranji ploskvi umaknjeni iz jezičkov.
+- Na novo speljani K1/5, K3/3 (+15), K3/5, K4/2. DRC: 0 napak na bakru, 0 nepovezanih.
+- Primerjava odprtin maske V6 : V7 ne kaže drugih manjkajočih ploščic.

@@ -217,6 +217,8 @@ c1206('F201', 'SMD1206B110TFT 1,1 A', 'C269119', 234.6, 60.5, 'V5', 'USBA1_VBUS'
 c1206('F202', 'SMD1206B110TFT 1,1 A', 'C269119', 237.6, 60.5, 'V5', 'USBA2_VBUS')        # 5 V za HDMI (nožica 18) prek diode
 for i, (hx, hy) in enumerate([(3.5, 3.5), (51.5, 3.5), (3.5, 36.5), (51.5, 36.5)]):
     HOLES.append((CM5X0 + hx, CM5Y0 + hy, 2.7))
+# KONTAKTI JEZIČKOV K1-K4 (28. 12. 2026: pri prenosu v V7 so izpadli!) – natanko kot na V5.6/V6: 3,0 x 11,4 mm, obe strani, y 3,0-14,4, korak 5 mm
+PRSTI = [(k, i + 1, x0 + OFF + 2.5 + 5 * i) for k, x0, w in TONG for i in range(int(w // 5))]
 KEEPOUT = [(ESPX - 9.0, 16.0, ESPX + 9.0, 22.6),                    # antena ESP32
            (CM5X0 + 48.5, CM5Y0 + 9.0, BW, CM5Y0 + 21.0)]           # antena CM5 (brezžični izrez modula)
 
