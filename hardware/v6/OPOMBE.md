@@ -9,3 +9,4 @@ V6 = V5.6g + Grove konektor namesto SENZOR 3 (JS3), za ploščico Seeed Grove AS
   najmanjši nov razmik baker–baker 0,22 mm; luknje ne bližje kot 0,25 mm drugemu bakru; drobni ostanki izliva odstranjeni.
 - **Ni preverjeno:** odtis JLC za C7429580 (podatkovnega lista ni bilo mogoče odpreti) – v predogledu JLC preveri, ali konektor
   sede na luknje, in po potrebi popravi zasuk ali lego (CPL: sredina vrste pinov, 55,88; 42,545).
+- **28. 12.:** v CPL je bil JG1 zasukan za 180° narobe (zareza spodaj); popravljeno. Za naročilo uporabi V6.1.

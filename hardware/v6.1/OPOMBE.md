@@ -11,3 +11,6 @@ V6.1 = V6 (Raspberry Pi 5, Grove za AS5600) + dve spremembi, narejeni neposredno
 
 Preverjeno (`orodja/pcb/verify61.py`): vseh 875 skupnih blazinic na istih povezavah kot na V6, razen JDIN 14 (namerno); vse nožice U30 in D17 prave;
 novi vodniki razmik ≥ 0,15 mm, nove vije 0,3/0,5 mm, znotraj obrisa plošče. Vezje še ni bilo izdelano ali preizkušeno.
+- U30: JLC ima nožico 1 pri zasuku 0 spodaj levo, zato je v CPL zasuk 270 (preverjeno v predogledu JLC 28. 12.).
+- JG1 (Grove): zareza mora biti zgoraj (stran napisa GROVE AS5600), da je vrstni red GND, VCC, SDA, SCL enak Seeedovemu kablu; v CPL zato zasuk 180. Vir: Seeed OPL_Kicad_Library, GROVE-HW4-2.0 (nožica 1 = SCL levo, zareza spodaj).
+- 28. 12. 2026 v košarici JLCONE (Y15): 5 plošč, 2 sestavljeni, ENIG, 199,10 $ brez poštnine.

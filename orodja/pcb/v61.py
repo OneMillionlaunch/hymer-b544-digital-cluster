@@ -192,6 +192,14 @@ for t,x,y,h in(('D17',DX+2.6,DY-.4,.8),('REZERVA',DX+3.8,DY-1.7,.8)):
     for p in getattr(gg,'geoms',[gg]):
         g.objects.append(Region(list(p.exterior.coords),unit=MM,polarity_dark=True))
         for q in p.interiors: g.objects.append(Region(list(q.coords),unit=MM,polarity_dark=False))
+for bx,(by0,by1) in(((184.4,187.8),(44.4,46.2)),((54.95,57.8),(30.2,32.1))):    # napis razlicice 5.6f -> 6.1
+    v=[o for o in g.objects if isinstance(o,Region) and bx[0]<G(o).bounds[0] and G(o).bounds[2]<bx[1] and by0<G(o).bounds[1] and G(o).bounds[3]<by1]
+    bb=unary_union([G(o) for o in v]).bounds; print('napis',len(v),[round(q,2) for q in bb])
+    g.objects=[o for o in g.objects if not any(o is q for q in v)]
+    u=text_regions('6.1',bb[0],bb[1],1.0,'left'); f_=(bb[3]-bb[1])/(u.bounds[3]-u.bounds[1]); u=text_regions('6.1',bb[0],bb[1],f_*.95,'left')
+    for p in getattr(u,'geoms',[u]):
+        g.objects.append(Region(list(p.exterior.coords),unit=MM,polarity_dark=True))
+        for q in p.interiors: g.objects.append(Region(list(q.coords),unit=MM,polarity_dark=False))
 g.save(f'{DST}/{N}GTO')
 o=[]
 for l in open(f'{SRC}/{N}DRL').read().split('\n'):
