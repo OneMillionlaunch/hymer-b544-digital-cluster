@@ -1,4 +1,4 @@
-"""Okvirja vticev K2+K1 in K4+K3, sestavljena iz preverjenih okvirjev v12 (Hymer_okvir_K1..K4.stl, 9. 12.), brez sprememb prereza.
+"""Okvirja vticev K2+K1 in K4+K3, sestavljena iz preverjenih okvirjev v12 (Hymer_okvir_K1..K4.stl, 9. 12.), brez sprememb prereza, brez zasuka in brez zrcaljenja (razpored kot vlozka A_K1K2 in B_K3K4 z 9. 12.).
 Tiska se z ravno stranjo (osnovno steno) na mizi, kot v12. Par povezuje samo mostic v rezi med okvirjema."""
 import trimesh,numpy as np,manifold3d as mf
 from shapely.ops import unary_union, polygonize
@@ -24,15 +24,13 @@ def okvir(k):
     V=trimesh.load('Hymer_okvir_%s.stl'%k); lo,hi=V.bounds; M=mf.Manifold(); env=None
     for z0,z1 in LEV:
         g=poly(V,(z0+z1)/2)
-        g=affinity.scale(g,-1,-1,origin=((lo[0]+hi[0])/2,(lo[1]+hi[1])/2))      # zasuk 180 st. v ravnini (kot v datoteki z 22. 12.)
-        g=affinity.translate(g,X0[k]-(lo[0]) - 0.0,16.0-hi[1])                 # rob z nogami na y=16
-        g=affinity.translate(g,0,0)
+        g=affinity.translate(g,X0[k],-lo[1])            # brez zasuka in brez zrcaljenja: natanko kot v12, reza za jezicek pri y 0-2,2
         M=M+ext(g,z0,z1)
-    return M,(X0[k],X0[k]+hi[0]-lo[0],16.0-(hi[1]-lo[1]))
+    return M,(X0[k]+lo[0],X0[k]+hi[0],hi[1]-lo[1])
 def par(a,b,ime):
     A,(ax0,ax1,ay)=okvir(a); B,(bx0,bx1,by)=okvir(b)
-    y0=max(ay,by)
-    most=mf.Manifold.cube([bx0-ax1,16.0-y0,14.0]).translate([ax1,y0,0])+mf.Manifold.cube([bx0-ax1+0.6,4.5,14.0]).translate([ax1-0.3,11.5,0])   # mostic v rezi med okvirjema; v okvirja sega le v polni nogi (y 11,5-16)
+    y1=min(ay,by)
+    most=mf.Manifold.cube([bx0-ax1,y1,14.0]).translate([ax1,0,0])+mf.Manifold.cube([bx0-ax1+0.6,4.5,14.0]).translate([ax1-0.3,0,0])   # mostic v rezi med okvirjema; v okvirja sega le v polni nogi (y 0-4,5)
     M=A+B+most; m=M.to_mesh(); t=trimesh.Trimesh(m.vert_properties[:,:3],m.tri_verts)
     print(ime,'meje',t.bounds.round(2).tolist(),'zaprt',t.is_watertight,'kosov',len(t.split()),'cm3',round(t.volume/1000,2))
     t.export(ime); return t
