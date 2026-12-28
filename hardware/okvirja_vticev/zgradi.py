@@ -27,11 +27,23 @@ def okvir(k):
         g=affinity.translate(g,X0[k],-lo[1])            # brez zasuka in brez zrcaljenja: natanko kot v12, reza za jezicek pri y 0-2,2
         M=M+ext(g,z0,z1)
     return M,(X0[k]+lo[0],X0[k]+hi[0],hi[1]-lo[1])
+# krajni bloki: (x0, x1, y od, visina, zapolnitev ob nogi (x0,x1,y0,y1) ali None); utori: sredisca x
+BLOKI={'Hymer_okvirja_vticev_K2_K1.stl':[(103.6,109.95,2.6,12.0,(109.9,111.05,4.6,8.3)),(188.2,194.5,0.0,14.0,None)],
+       'Hymer_okvirja_vticev_K4_K3.stl':[(205.5,211.8,0.0,14.0,None),(294.2,300.5,0.0,14.0,None)]}
+UTORI={'Hymer_okvirja_vticev_K2_K1.stl':[106.8,148.275,191.5],'Hymer_okvirja_vticev_K4_K3.stl':[208.5,253.0,297.5]}
 def par(a,b,ime):
     A,(ax0,ax1,ay)=okvir(a); B,(bx0,bx1,by)=okvir(b)
     y1=min(ay,by)
     most=mf.Manifold.cube([bx0-ax1,y1,14.0]).translate([ax1,0,0])+mf.Manifold.cube([bx0-ax1+0.6,4.5,14.0]).translate([ax1-0.3,0,0])   # mostic v rezi med okvirjema; v okvirja sega le v polni nogi (y 0-4,5)
-    M=A+B+most; m=M.to_mesh(); t=trimesh.Trimesh(m.vert_properties[:,:3],m.tri_verts)
+    M=A+B+most
+    # --- pritrditev na ohisje (28. 12.): krajna bloka zunaj obrisov v12 in T-utori za vodila na pokrovu; zepi so nedotaknjeni ---
+    kb=mf.Manifold.cube
+    for (x0,x1,ya,zb,fx) in BLOKI[ime]:
+        M=M+kb([x1-x0,13.35-ya,zb]).translate([x0,ya,0])
+        if fx: M=M+kb([fx[1]-fx[0],fx[3]-fx[2],zb]).translate([fx[0],fx[2],0])
+    for c in UTORI[ime]:          # T-utor vzdolz globine okvirja, odprt proti mizi: vrat 2,4 x 1,6, glava 4,4 x 2,1
+        M=M-(kb([2.4,30,1.6]).translate([c-1.2,-5,-0.01])+kb([4.4,30,2.1]).translate([c-2.2,-5,1.5]))
+    m=M.to_mesh(); t=trimesh.Trimesh(m.vert_properties[:,:3],m.tri_verts)
     print(ime,'meje',t.bounds.round(2).tolist(),'zaprt',t.is_watertight,'kosov',len(t.split()),'cm3',round(t.volume/1000,2))
     t.export(ime); return t
 par('K1','K2','Hymer_okvirja_vticev_K2_K1.stl'); par('K3','K4','Hymer_okvirja_vticev_K4_K3.stl')

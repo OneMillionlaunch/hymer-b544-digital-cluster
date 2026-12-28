@@ -19,23 +19,18 @@ Kabli: od roba plošče do zgornje stene je le ~30 mm, zato ravni vtiči HDMI in
 zaviti nazaj** (proti zadnji steni), da gre kabel skozi režo v pokrovu. HDMI na plošči je navaden (HDMI-A), ne mikro.
 USB-C na desnem robu je samo za nalaganje sistema – dostopen, ko je pokrov snet.
 
-## Lega okvirjev vtičev (popravljeno 28. 12.)
+## Okvirja vtičev in pritrditev na pokrov (28. 12., zadnje stanje)
 
-Okvirja K2+K1 in K4+K3 **stojita na jezičkih tiskanine**, ne zadaj v pokrovu, kot je bilo narisano v 3D pregledu od 23. 12.:
-jeziček gre skozi režo 1,8 mm v osnovni steni okvirja (25 mm za K1, 30 mm za ostale), žep okvirja je odprt navzdol, vtič pride od spodaj.
-V merah ohišja: višina 11,4–26,4 mm (vrh okvirja se nasloni na notranjo steno pokrova), globina 14,3–27,9 mm (stran z deli), po dolžini kot jezički.
-Okvirja sta nespremenjena. Preverjeno s programom: okvirja se ne prekrivata s tiskanino, deli, ploščo ali pokrovom; do tiskanine 0,1 mm.
+Okvirja sta natanko preverjena v12 (glej `hardware/okvirja_vticev/`); različica z 22. 12. je bila zrcalna.
+Lega v ohišju: reža okvirja na jezičku (globina 14,1–16,3 mm), prečka proti motorju (do 27,7 mm), ustje dol;
+višina 13,47–27,47 mm, da jeziček sega 10 mm v žep.
 
-Še ni preizkušeno s pravimi vtiči: da okvir pride na stran z deli, je sklep iz oblike okvirja (le tako se reži ujemata z jezičkoma K1 in K2).
+Pritrditev (brez vijakov in lepila):
+- okvirja imata zunaj žepov po dva krajna bloka in tri T-utore (na ravni strani),
+- zadnji pokrov ima nad njima strop (y 27,6–29,2), naslon za hrbet pod 45° in šest T-vodil (po tri na par), ki tečejo po globini,
+- okvir se s sprednje strani potisne na vodila do naslona; zadnji 3 mm vodil so tesnejši, da ostane na mestu,
+- pokrov z okvirjema gre nato na ploščo s tiskanino: jezički sedejo v reže, tiskanina okvirja zapre spredaj.
 
-## Ležišči z zaskočko za okvirja (28. 12.)
-
-Zadnji pokrov ima za vsak okvir ležišče, okvirja sta nespremenjena:
-- tri police pod stenami okvirja (višina 8,3–11,3 mm), samo pod stenami, odprtine za vtiče ostanejo proste,
-- rebra pod 45° za hrbtom okvirja (globina 28,1 mm) – tiskajo se brez podpor,
-- naslona ob obeh koncih, zgoraj okvir drži notranja stena pokrova,
-- en prst z nosom (zaskočka, ujame 0,4 mm) čez vrh okvirja pri sredinski reži.
-
-Sestavljanje: okvir se potisne v ležišče s sprednje strani, dokler nos ne zaskoči; nato gre pokrov z okvirjema na ploščo, jezički sedejo v reže.
-Preverjeno s programom: brez prekrivanja s ploščo, tiskanino V7, deli in okvirjema. Ni preizkušeno s tiskom in pravimi vtiči
-(ali police ne motijo vtičev ob straneh, ali prst zdrži upogib – tiska se pokonci, upogiba se čez sloje).
+Sile: potisk vtiča gor prevzame strop, izvlek dol T-vodila (rob 1 mm na stran), vzdolžno vodila in bloki.
+Preverjeno s programom: brez prekrivanja; okvir–jeziček 0,29 mm, strop–deli na tiskanini 0,77 mm, strop–tiskanina 0,6 mm.
+Ni še natisnjeno: zračnost vodil 0,2 mm na stran je prva ocena za PETG.

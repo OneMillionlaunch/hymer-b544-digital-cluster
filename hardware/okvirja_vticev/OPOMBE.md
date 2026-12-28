@@ -3,7 +3,7 @@
 Izvor: preverjeni posamezni okvirji **v12** (`Hymer_okvir_K1..K4.stl`, 9. 12.), v katere vtiči zaskočijo, in vložka
 `Hymer_vlozek_A_K1K2.stl` / `Hymer_vlozek_B_K3K4.stl` z istega dne (razpored v paru).
 `zgradi.py` zloži v12 v dva para **brez zasuka, brez zrcaljenja in brez spremembe prereza**; para se ujemata z vložkoma A in B
-(slika `Okvirja_primerjava_z_v12.png`). Dodan je samo mostič v reži med okvirjema.
+(slika `Okvirja_primerjava_z_v12.png`). Dodani so mostič v reži med okvirjema ter (zunaj žepov) dva krajna bloka in trije T-utori za vodila na zadnjem pokrovu.
 
 **Tisk: ravna stran (osnovna stena z režo za jeziček) na mizi, ustje žepa zgoraj.**
 
@@ -20,4 +20,4 @@ Generatorja `ohisje_v6f/gen_*.py` imata isto napako (levosučne osi) – okvirje
 x kot jezički plošče (K1 115–140, K2 155–185, K3 215–245, K4 261–291; reže okvirjev so na teh mestih),
 reža (y 0–2,2 v datoteki) na jezičku, prečka okvirja proti motorju, ustje navzdol.
 Mere: višina 14 mm (osnovna stena 1,5, žep 11, zobje 0,5, posnetje 1), globina okvirja 13,35–13,6 mm.
-Ležišči v zadnjem pokrovu V7 (28. 12.) sta bili narisani za različico z 22. 12. in ju je treba prilagoditi.
+Pritrditev na pokrov: glej `hardware/ohisje_v7/OPOMBE.md`.
