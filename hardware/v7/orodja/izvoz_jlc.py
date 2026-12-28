@@ -50,7 +50,8 @@ for fp in b.GetFootprints():
         for p in fp.Pads():
             pb = p.GetBoundingBox(); xs += [T(pb.GetLeft()), T(pb.GetRight())]; ys += [T(pb.GetTop()), T(pb.GetBottom())]
         cx, cy = (min(xs) + max(xs)) / 2, 100 - (min(ys) + max(ys)) / 2
-    rot = q['rot'] % 360
+    # knjižnica JLC ima te dele zasukane drugače kot KiCad (preverjeno v predogledu JLCPCB 28. 12. 2026)
+    rot = (q['rot'] + {'J22': 90, 'U201': 270, 'U202': 270}.get(ref, 0)) % 360
     lay = 'Top' if fp.GetLayer() == pcbnew.F_Cu else 'Bottom'
     cpl.append((ref, f'{cx:.3f}mm', f'{cy:.3f}mm', lay, f'{rot:g}'))
     import re as _re

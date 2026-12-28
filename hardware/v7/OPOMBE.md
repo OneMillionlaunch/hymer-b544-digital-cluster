@@ -47,3 +47,5 @@ Odtisi v `lib/V7.pretty` izvirajo iz https://github.com/Dominik-Workshop/moducar
 - Vrnjenih 23 ploščic 3,0 x 11,4 mm na obeh straneh, enako kot V5.6/V6 (primerjano z Gerberji V6). Notranji ploskvi umaknjeni iz jezičkov.
 - Na novo speljani K1/5, K3/3 (+15), K3/5, K4/2. DRC: 0 napak na bakru, 0 nepovezanih.
 - Primerjava odprtin maske V6 : V7 ne kaže drugih manjkajočih ploščic.
+- Predogled pri JLCPCB (28. 12.): v CPL popravljen zasuk J22 (HDMI) na 180 ter U201 in U202 na 270; po popravku sedijo prav. J30–J33, D17, D201 in LD74 so pravilni.
+- C15134 (LIS3DHTR, nagib): pri JLC na zalogi 1 kos, za 2 plošči sta potrebna 2. LIS3DSH ni neposredna zamenjava (nožice 13, 15, 16 in program).
