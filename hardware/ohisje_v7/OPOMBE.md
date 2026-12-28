@@ -27,3 +27,15 @@ V merah ohišja: višina 11,4–26,4 mm (vrh okvirja se nasloni na notranjo sten
 Okvirja sta nespremenjena. Preverjeno s programom: okvirja se ne prekrivata s tiskanino, deli, ploščo ali pokrovom; do tiskanine 0,1 mm.
 
 Še ni preizkušeno s pravimi vtiči: da okvir pride na stran z deli, je sklep iz oblike okvirja (le tako se reži ujemata z jezičkoma K1 in K2).
+
+## Ležišči z zaskočko za okvirja (28. 12.)
+
+Zadnji pokrov ima za vsak okvir ležišče, okvirja sta nespremenjena:
+- tri police pod stenami okvirja (višina 8,3–11,3 mm), samo pod stenami, odprtine za vtiče ostanejo proste,
+- rebra pod 45° za hrbtom okvirja (globina 28,1 mm) – tiskajo se brez podpor,
+- naslona ob obeh koncih, zgoraj okvir drži notranja stena pokrova,
+- en prst z nosom (zaskočka, ujame 0,6 mm) čez vrh okvirja pri sredinski reži.
+
+Sestavljanje: okvir se potisne v ležišče s sprednje strani, dokler nos ne zaskoči; nato gre pokrov z okvirjema na ploščo, jezički sedejo v reže.
+Preverjeno s programom: brez prekrivanja s ploščo, tiskanino V7, deli in okvirjema. Ni preizkušeno s tiskom in pravimi vtiči
+(ali police ne motijo vtičev ob straneh, ali prst zdrži upogib – tiska se pokonci, upogiba se čez sloje).
