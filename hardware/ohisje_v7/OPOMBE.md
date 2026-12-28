@@ -34,7 +34,7 @@ Zadnji pokrov ima za vsak okvir ležišče, okvirja sta nespremenjena:
 - tri police pod stenami okvirja (višina 8,3–11,3 mm), samo pod stenami, odprtine za vtiče ostanejo proste,
 - rebra pod 45° za hrbtom okvirja (globina 28,1 mm) – tiskajo se brez podpor,
 - naslona ob obeh koncih, zgoraj okvir drži notranja stena pokrova,
-- en prst z nosom (zaskočka, ujame 0,6 mm) čez vrh okvirja pri sredinski reži.
+- en prst z nosom (zaskočka, ujame 0,4 mm) čez vrh okvirja pri sredinski reži.
 
 Sestavljanje: okvir se potisne v ležišče s sprednje strani, dokler nos ne zaskoči; nato gre pokrov z okvirjema na ploščo, jezički sedejo v reže.
 Preverjeno s programom: brez prekrivanja s ploščo, tiskanino V7, deli in okvirjema. Ni preizkušeno s tiskom in pravimi vtiči
