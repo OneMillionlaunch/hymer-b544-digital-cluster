@@ -37,3 +37,7 @@ V6 ostane nespremenjena – naročiti se da eno ali drugo.
 
 ## Licence prevzetih odtisov
 Odtisi v `lib/V7.pretty` izvirajo iz https://github.com/Dominik-Workshop/moducard-cm5-module (MIT License, © Dominik Workshop).
+
+## 28. 12. 2026: lučka za rezervo goriva na 1-DIN plošči
+- JDIN nožica 14: GND -> DL5. Nova dioda D17 (SS14, C2480) med DL5 in K2/6, enako kot olje (D14); lučka dela brez Pi-ja. Druge povezave so nespremenjene.
+- Sodi skupaj s ploščo 1-DIN **V2**. DRC: 0 napak na bakru, 0 nepovezanih.

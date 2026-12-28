@@ -208,6 +208,10 @@ r0805('R203', '5,1 kΩ', 'C27834', 275.2, 71.0, 'USBC_CC2', 'GND', vert=True)
 tipka('SW3', 272.3, 60.5, 'CM_RPIBOOT', 'GND')                  # BOOT: drži med vklopom = nalaganje sistema prek USB-C
 r0805('R201', '1 kΩ', 'C17513', 261.0, 60.5, 'CM_3V3', 'LEDA')
 dodaj('LD74', 'LED zelena 0805 (ACT)', 'C2297', '0805', 265.0, 60.5, [(1, -0.9525, 0, 1.0, 1.25, 'CM_LEDACT'), (2, 0.9525, 0, 1.0, 1.25, 'LEDA')])
+# 28. 12. 2026: lučka za rezervo goriva na plošči 1DIN V2 (JDIN nožica 14, prej GND). Kot olje: katoda LED gre čez diodo na žico K2/6 -> dela brez Pi-ja.
+for _p in PADS:
+    if _p['ref'] == 'JDIN' and _p['pin'] == '14': _p['net'] = 'DL5'
+sma('D17', 'SS14', 'C2480', 82.5, 32.2, 'K2_6', 'DL5')
 sma('D201', 'SS14', 'C2480', 256.0, 60.5, 'HDMI_5V', 'V5')
 c1206('F201', 'SMD1206B110TFT 1,1 A', 'C269119', 234.6, 60.5, 'V5', 'USBA1_VBUS')
 c1206('F202', 'SMD1206B110TFT 1,1 A', 'C269119', 237.6, 60.5, 'V5', 'USBA2_VBUS')        # 5 V za HDMI (nožica 18) prek diode
