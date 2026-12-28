@@ -30,3 +30,12 @@ for c in VODILA:                                        # T-vodilo pod stropom, 
 M=M+D
 m=M.to_mesh(); t=trimesh.Trimesh(m.vert_properties[:,:3],m.tri_verts); print('z vodili:',t.is_watertight, round(t.volume/1000,2), len(t.split()))
 t.export('Hymer_ohisje_V7_zadnji_pokrov.stl')
+
+# ===== 28. 12. (2): celni steni ob koncih okvirjev - zapreta pogled na tiskanino in privezeta strop =====
+# Levo (K1): stena od hrbta pokrova do 0,6 mm pred tiskanino; spodaj se konca nad stebrickom plosce (y do 12,5); 0,43 mm od dela na tiskanini (x do 101,97).
+D2=kb(102.4,103.2,12.9,29.2,1.9,33.3)
+# Desno (K4): stena od dna pokrova do stropa + strop podaljsan do stranske stene pokrova (x 304,1).
+D2=D2+kb(300.9,301.7,4.7,29.2,1.9,33.3)+kb(300.9,304.2,27.6,29.2,1.9,33.3)
+M=M+D2
+m=M.to_mesh(); t=trimesh.Trimesh(m.vert_properties[:,:3],m.tri_verts); print('s celnima stenama:',t.is_watertight, round(t.volume/1000,2), len(t.split()))
+t.export('Hymer_ohisje_V7_zadnji_pokrov.stl')

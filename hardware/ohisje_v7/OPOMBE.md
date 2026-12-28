@@ -34,3 +34,8 @@ Pritrditev (brez vijakov in lepila):
 Sile: potisk vtiča gor prevzame strop, izvlek dol T-vodila (rob 1 mm na stran), vzdolžno vodila in bloki.
 Preverjeno s programom: brez prekrivanja; okvir–jeziček 0,29 mm, strop–deli na tiskanini 0,77 mm, strop–tiskanina 0,6 mm.
 Ni še natisnjeno: zračnost vodil 0,2 mm na stran je prva ocena za PETG.
+
+## 28. 12. (2) – čelni steni ob okvirjih
+- Levo od K1: stena x 102,4–103,2, y 12,9–29,2, od hrbta pokrova do 0,6 mm pred tiskanino; zapre pogled na tiskanino in priveže strop na hrbet. Spodaj se konča nad stebričkom plošče; 0,43 mm od dela na tiskanini.
+- Desno od K4: stena x 300,9–301,7 od dna do stropa, strop podaljšan do stranske stene.
+- Ni še natisnjeno.
