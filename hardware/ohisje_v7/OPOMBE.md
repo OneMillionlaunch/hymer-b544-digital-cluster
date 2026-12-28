@@ -39,3 +39,8 @@ Ni še natisnjeno: zračnost vodil 0,2 mm na stran je prva ocena za PETG.
 - Levo od K1: stena x 102,4–103,2, y 12,9–29,2, od hrbta pokrova do 0,6 mm pred tiskanino; zapre pogled na tiskanino in priveže strop na hrbet. Spodaj se konča nad stebričkom plošče; 0,43 mm od dela na tiskanini.
 - Desno od K4: stena x 300,9–301,7 od dna do stropa, strop podaljšan do stranske stene.
 - Ni še natisnjeno.
+
+## 28. 12. (3) – pregled pred tiskom
+- Sprednji del: nov `Hymer_ohisje_V7_sprednji_del.stl`. Spodnje krilo ob K1–K4 skrajšano z 18,2 na 10 mm; levo rebro pri ušesu (y 56–75) izrezano v debelini ušesa plošče (z 0–2,7), ker je segalo 1,1 mm v ploščo.
+- Ostane: stebrički plošče (vrh 48,15) so 0,25 mm višji od notranje ploskve pokrova (47,9).
+- Komplet za tisk: `Hymer_V7_ohisje_za_tisk.zip`.
