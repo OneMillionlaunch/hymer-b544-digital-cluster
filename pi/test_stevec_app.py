@@ -548,6 +548,14 @@ if A.mapa_teme("original"):
     _r = A.RisarTema(1920, 720, {}, 1.0, A.mapa_teme("globina")); _s = A.Stanje(); _s.sprejmi({"speed": 60, "volt": 14.1}, 1.0); _d = _s.korak(.03, 1.1)
     _i = _r.narisi(_d, 0.0)
     preveri("Tema Globina 3D: slika prave velikosti, vsak kazalec ima senco, napetost pride do napisa", _i.size == (_r.w, _r.h) and all(k.get("senca") for k in _r.kaz) and len(_r.kaz) == 4 and _r._besedila(_d)["volt_v"].startswith("14"))
+    # raztegnjen zaslon (Tovis): konica kazalca mora biti na istem mestu risbe kot na neraztegnjenem
+    def _konica(risar, k_):
+        z_ = [q for g_ in risar.kaz for q in (g_["clani"] if g_["vrsta"] == "skupina" else [g_]) if q["kljuc"] == k_ and q["vrsta"] == "kazalec"][0]; f_ = math.radians(risar._stanje_dela(z_, {k_: z_["deli"] * .9}) - z_["ref"]); v_ = [((w_ - z_["p"][0]), (h_ - z_["p"][1])) for w_ in (0, z_["im"].size[0]) for h_ in (0, z_["im"].size[1])]
+        x_, y_ = sum(a_[0] for a_ in v_) / 4, sum(a_[1] for a_ in v_) / 4
+        return ((x_ * math.cos(f_) - y_ * math.sin(f_)) / risar.kx, (x_ * math.sin(f_) + y_ * math.cos(f_)) * risar.raz_k / risar.ky)
+    for _t in ("retroskin", "original", "kamper", "globina"):
+        _a, _b = [_konica(A.RisarTema(*v_, 1.0, A.mapa_teme(_t)), "speed") for v_ in ((1920, 720, {}), (1920, 1080, {"tovis": True}))]
+        preveri("Tema %s: kazalec na raztegnjenem zaslonu kaže na isto črtico" % _t, math.dist(_a, _b) < 3, (_a, _b))
     preveri("Tema: med vožnjo se ne menja", s.ukaz("theme", "retroskin", 2.0) is False and n["tema"] == "original")
     r = A.naredi_risarja(1920, 720, {}, 1.0, "original")
     preveri("Tema: risar iz paketa, slika čez celo polje 1920 x 619", isinstance(r, A.RisarTema) and (r.w, r.h) == (1920, 619) and r.y0 == 50, (r.w, r.h, r.y0))

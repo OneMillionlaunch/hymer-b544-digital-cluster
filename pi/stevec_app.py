@@ -51,7 +51,7 @@ NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oil
 OBJR = {"vib": {"hz": (0, 300), "q": (0, 1), "a": (0, 4)}, "gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000), "ac": (0, 5000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
         "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
                  "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
-APPV = "A1.13"
+APPV = "A1.14"
 REZERVOAR = 70.0         # litri, če prostornina ni vpisana v daljincu (Ducato 280/290: 70 l)
 SERV = [("olje", "Olje in filter", 10000), ("zrak", "Zračni filter", 20000), ("gorivo", "Filter goriva", 20000), ("jermen", "Zobati jermen", 60000)]
 MEJE = {"headMax": 115, "egtMax": 650, "oilIdle": .5, "oilHi": 1.2, "voltMin": 13.2, "riseMax": .4}   # kot LIMDEF v index.html
@@ -2237,8 +2237,7 @@ class RisarTema(Risar):
     # Navigacija v temah: zemljevid dobi svoje polje, merilniki ostanejo vidni (pomanjšani izrezi žive slike ali pa ostanejo na mestu).
     # Mere so v mreži 1240 × 400 (kot oder v brskalniku). kos: (izrez x1, y1, x2, y2), (kam x, y), merilo, oblika "krog" | "polje".
     NAV_TEME = {
-        "original": {"zem": (98, 14, 906, 386), "temno": [(98, 14, 906, 386, 5)],    # notranjost plošče najprej temna: brez ostankov velikih merilnikov
-                     "cisti": [((x, 385, x + 50, 400), (440, 385)) for x in (210, 260, 310, 360, 640, 690, 740, 790)],   # spodnji robovi obrob pod ploščo
+        "original": {"zem": (104, 20, 900, 380), "plosca": ("nav_plosca.png", 140),    # plošča z oknom za zemljevid: brez ostankov velikih merilnikov
                      "kosi": [((125, 32, 472, 378), (104, 206), .5, "krog"), ((533, 32, 880, 378), (727, 206), .5, "krog")]},
     }
 
@@ -2259,6 +2258,12 @@ class RisarTema(Risar):
         ziva = self.narisi(st, time.time() * 1000)
         im = ziva.copy()
         z = R(N["zem"])
+        if N.get("plosca"):
+            if getattr(self, "_nav_plosca", None) is None:
+                q = Image.open(os.path.join(self.mapa, N["plosca"][0])).convert("RGB")
+                q = q.resize((int(round(q.size[0] * self.kx)), self.h), Image.LANCZOS)
+                self._nav_plosca = q if sv == 1.0 else ImageEnhance.Brightness(q).enhance(sv)
+            im.paste(self._nav_plosca, (int(round(N["plosca"][1] * self.kx)), 0))
         for b in N.get("temno", ()):                             # temna podlaga (pred zemljevidom, da se zemljevid zlije vanjo)
             self._nav_temno(im, R(b[:4]), int(b[4] * fy) if len(b) > 4 else None)
         maska, f = self._nav_mehko(im, z)                      # mehak rob: zemljevid se zlije z ozadjem teme
@@ -2318,6 +2323,7 @@ class RisarTema(Risar):
     def __init__(self, zw, zh, n=None, svetlost=1.0, mapa=None, jezik="sl"):
         n = n or {}
         self.svetlost = svetlost
+        self.mapa = mapa
         with open(os.path.join(mapa, "tema.json"), encoding="utf-8") as f:
             T = self.T = json.load(f)
         px, py, pw_, ph = polje(zw, zh, n)
@@ -2344,13 +2350,17 @@ class RisarTema(Risar):
             self.odo_xy = [(int(round(o[0] * self.kx)), int(round(o[1] * self.ky))) for o in T["odo"]["okna"]]
         sl = {}
         self.kaz = []
+        # Kazalec je v enakomernem merilu; če je slika raztegnjena (zaslon Tovis), se po višini raztegne šele po zasuku,
+        # sicer bi bil napačno dolg in bi kazal mimo črtic.
+        self.raz_k = self.ky / self.kx
+        enako = lambda im: im.resize((max(1, int(round(im.size[0] * k))), max(1, int(round(im.size[1] * k)))), Image.LANCZOS)
         for z in T.get("kazalci", []):
             if z["slika"] not in sl:
-                sl[z["slika"]] = temni(mer(odpri(z["slika"], "RGBA")))
+                sl[z["slika"]] = temni(enako(odpri(z["slika"], "RGBA")))
             im = sl[z["slika"]]
-            px_, py_ = z["os_slike"][0] * self.kx, z["os_slike"][1] * self.ky
+            px_, py_ = z["os_slike"][0] * k, z["os_slike"][1] * k
             cx, cy = z["os"][0] * self.kx, z["os"][1] * self.ky
-            r = max(math.hypot(a - px_, b - py_) for a in (0, im.size[0]) for b in (0, im.size[1])) * 1.08 + 3
+            r = max(math.hypot(a - px_, b - py_) for a in (0, im.size[0]) for b in (0, im.size[1])) * 1.08 * max(1.0, self.raz_k) + 3
             obm = [max(0, int(cx - r)), max(0, int(cy - r)), min(self.w, int(cx + r) + 1), min(self.h, int(cy + r) + 1)]
             izrez = z.get("izrez")
             if izrez:
@@ -2367,7 +2377,7 @@ class RisarTema(Risar):
                              "kot": z["kot"], "obm": obm, "pokrovi": [], "napisi": [], "vrsta": "kazalec"})
             if z.get("senca"):                                 # senca kazalca: zasuka se enako, odmik ostane vedno v isto smer (luč od zgoraj)
                 q = z["senca"]
-                self.kaz[-1]["senca"] = (mer(odpri(q["slika"], "RGBA")), (q["os_slike"][0] * self.kx, q["os_slike"][1] * self.ky), (q["dx"] * self.kx, q["dy"] * self.ky))
+                self.kaz[-1]["senca"] = (enako(odpri(q["slika"], "RGBA")), (q["os_slike"][0] * k, q["os_slike"][1] * k), (q["dx"] * self.kx, q["dy"] * self.ky))
         self.pokrovi = []
         for z in T.get("pokrovi", []):
             im = temni(mer(odpri(z["slika"], "RGBA")))
@@ -2377,7 +2387,7 @@ class RisarTema(Risar):
                 if x < o[2] and x + im.size[0] > o[0] and y < o[3] and y + im.size[1] > o[1]:
                     kz["pokrovi"].append((x, y, im))
             self.pokrovi.append((x, y, im))
-        self.napisi_t = [dict(z, f=pisava_s(z["px"] * self.ky, bool(z.get("krepko")), bool(z.get("lezece")))) for z in T.get("napisi", [])]
+        self.napisi_t = [dict(z, f=pisava(z["px"] * self.ky, True) if z.get("ozka") else pisava_s(z["px"] * self.ky, bool(z.get("krepko")), bool(z.get("lezece")))) for z in T.get("napisi", [])]
         # --- digitalni deli: 7-segmentne celice, stolpci, velike številke ---
         R4 = lambda o: [int(round(o[0] * self.kx)), int(round(o[1] * self.ky)), int(round((o[0] + o[2]) * self.kx)), int(round((o[1] + o[3]) * self.ky))]
         for z in T.get("celice", []):
@@ -2688,7 +2698,7 @@ class RisarTema(Risar):
         if z.get("senca"):
             plasti.insert(0, z["senca"])
         for im, (px_, py_), (dx, dy) in plasti:
-            F = _m3(Tr(ox + dx, oy + dy), _m3(z["Pm"], _m3(Tr(cx - ox, cy - oy), _m3([[c, -s_, 0], [s_, c, 0], [0, 0, 1]], Tr(-px_, -py_)))))
+            F = _m3(Tr(ox + dx, oy + dy), _m3(z["Pm"], _m3(Tr(cx - ox, cy - oy), _m3([[c, -s_, 0], [s_ * self.raz_k, c * self.raz_k, 0], [0, 0, 1]], Tr(-px_, -py_)))))
             w, h = im.size
             xs, ys = [], []
             for a, b in ((0, 0), (w, 0), (w, h), (0, h)):
@@ -2723,7 +2733,7 @@ def tema_za(stanje):
 
 def naredi_risarja(zw, zh, n, svetlost, tema, jezik="sl"):
     """Risar za izbrano temo; če paketa ni ali je pokvarjen, glavna retro podoba."""
-    m = mapa_teme(tema) if tema and tema != "retroskin" else None
+    m = mapa_teme(tema) if tema else None                      # tudi glavna podoba ima paket (z globino); brez njega jo nariše Risar
     if m:
         try:
             return RisarTema(zw, zh, n, svetlost, m, jezik)
