@@ -265,6 +265,12 @@ def _vse(m, t):
     hodi([{"k": "koren", "i": 0}], 0); return r
 _v = _vse(mm, tm); _sl = [b for p in _v for b in [p["naslov"], p["noga"]] + [x for v in p.get("vrstice", []) for x in v] if any(c in b for c in "čšžČŠŽ")]
 preveri("Meni: vsi podmeniji se izrišejo, v angleščini ni slovenskih besed", len(_v) >= 15 and not _sl, (len(_v), _sl))
+import ast as _ast
+_src = open(os.path.join(TU, "stevec_app.py"), encoding="utf-8").read(); _src = _src[_src.index("class Meni:"):_src.index("class MeniOkno")]
+_br = sorted({n.args[0].value for n in _ast.walk(_ast.parse(_src)) if isinstance(n, _ast.Call) and getattr(n.func, "attr", "") in ("T", "_povej") and n.args and isinstance(n.args[0], _ast.Constant)} - set(A.EN))
+_br += sorted((set(A.Meni.NASLOVI.values()) | set(A.Meni.NAPAKE.values()) | {x[1] for x in A.SERV}) - set(A.EN))
+_br += [x for p in _v for v in p.get("vrstice", []) for x in v if x in A.EN and A.EN[x] != x]
+preveri("Meni: vsak napis ima angleški prevod", not _br, _br)
 _ok = A.MeniOkno(); _im = [_ok.slika(p, 1920, 557, 1.0) for p in _v]
 mm.pot = [{"k": "koren", "i": 0}]; mm._dotik(tm); _miruj(99)
 preveri("Meni: po 10 s brez dotika je še odprt do roka", mm.odprt); _miruj(3)
