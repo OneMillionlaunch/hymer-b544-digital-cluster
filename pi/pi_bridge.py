@@ -196,6 +196,24 @@ async def ws_handler(ws, *_):
                 cluster_state = obj["state"]
                 await send_remotes({"state": cluster_state})
                 continue
+            if isinstance(obj, dict) and set(obj) == {"meril"}:       # meni z vrtljivim gumbom: kilometri in umeritve (None = samo stanje)
+                u, odg = obj["meril"], {}
+                if MER and isinstance(u, dict) and u.get("cmd") in merilnik.UKAZI:
+                    try:
+                        ok_, kaj = MER.ukaz(u["cmd"], u.get("arg"))
+                    except Exception as e:
+                        ok_, kaj = False, "napaka"
+                        print("Merilnik (meni):", e, flush=True)
+                    print("Meni, ukaz meritev:", u["cmd"], "->", kaj, flush=True)
+                    odg = {"cmd": u["cmd"], "ok": bool(ok_), "kaj": kaj}
+                    if ok_:
+                        await send_remotes({"meril": MER.stanje()})
+                        if u["cmd"] == "tank":
+                            await broadcast({"tank": MER.rezervoar or 0})
+                if MER:
+                    odg["stanje"] = MER.stanje()
+                await ws.send(json.dumps({"merilo": odg}))
+                continue
             if valid_cmd(obj) and ser_out is not None:
                 line = (json.dumps(obj, separators=(",", ":")) + "\n").encode()
                 try:

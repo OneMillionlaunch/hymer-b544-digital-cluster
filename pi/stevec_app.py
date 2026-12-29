@@ -51,7 +51,7 @@ NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oil
 OBJR = {"vib": {"hz": (0, 300), "q": (0, 1), "a": (0, 4)}, "gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000), "ac": (0, 5000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
         "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
                  "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
-APPV = "A1.14"
+APPV = "A1.15"
 REZERVOAR = 70.0         # litri, če prostornina ni vpisana v daljincu (Ducato 280/290: 70 l)
 SERV = [("olje", "Olje in filter", 10000), ("zrak", "Zračni filter", 20000), ("gorivo", "Filter goriva", 20000), ("jermen", "Zobati jermen", 60000)]
 MEJE = {"headMax": 115, "egtMax": 650, "oilIdle": .5, "oilHi": 1.2, "voltMin": 13.2, "riseMax": .4}   # kot LIMDEF v index.html
@@ -137,7 +137,9 @@ EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PO
       "NI SIGNALA – kamera izklopljena": "NO SIGNAL – camera off", "ZAMRZNJENA SLIKA – ni novih sličic": "FROZEN IMAGE – no new frames",
       "Zadnja ovira": "Rear obstacle", "Prestava": "Gear", "Video": "Video", "slika sveža": "image live",
       "USB zajemnik ni priklopljen ali manjka python3-opencv": "USB capture not connected or python3-opencv missing",
-      "Izguba video signala": "Video signal lost", "Vodila so približna – niso umerjena na kamero.": "Guide lines are approximate – not calibrated to the camera."}
+      "Izguba video signala": "Video signal lost", "Vodila so približna – niso umerjena na kamero.": "Guide lines are approximate – not calibrated to the camera.",
+      # meni z vrtljivim gumbom
+      "Zapri": "Close", "Nazaj": "Back", "Tema": "Theme", "Kamera": "Camera", "Radio": "Radio", "Dnevni kilometri na 0": "Reset trip meter", "Dnevni kilometri so na 0": "Trip meter reset", "Servis opravljen": "Service done", "Samodejna kamera": "Automatic camera", "Samodejni zemljevid": "Automatic map", "Umerjanje": "Calibration", "Ustavi": "Stop", "Predvajaj": "Play", "Naslednja postaja": "Next station", "Vse postaje": "All stations", "Ni podatka o kilometrih": "No odometer data", "Ni povezave z mostom": "No link to the bridge", "Kilometri": "Odometer", "Gorivo": "Fuel", "Temperatura motorja": "Engine temperature", "Prava temperatura": "Actual temperature", "Rezervoar": "Tank", "Hitrost samo iz GPS": "Speed from GPS only", "Izbriši umeritev": "Clear calibration", "Rezervoar je poln": "Tank is full", "Rezervoar je na pol": "Tank is half full", "Lučka rezerve se je prižgala": "Reserve lamp just came on", "Umeritev izbrisana": "Calibration cleared", "Izbriši: gorivo": "Clear: fuel", "Izbriši: temperatura": "Clear: temperature", "Izbriši: hitrost": "Clear: speed", "Ne": "No", "Da": "Yes", "Res?": "Sure?", "Shranjeno": "Saved", "Ni uspelo": "Failed", "Ni odgovora": "No reply", "Ni meritve s tipala": "No sensor reading", "Kilometri so že vneseni": "Odometer already set", "Kilometri so se vmes spremenili": "Odometer changed meanwhile", "Napačna vrednost": "Invalid value", "MENI": "MENU", "RADIO": "RADIO", "TEMA": "THEME", "SERVIS OPRAVLJEN": "SERVICE DONE", "UMERJANJE": "CALIBRATION", "GORIVO": "FUEL", "IZBRIŠI UMERITEV": "CLEAR CALIBRATION", "KILOMETRI": "ODOMETER", "vrti: izbira  ·  pritisni: potrdi  ·  drži: nazaj": "turn: select  ·  press: OK  ·  hold: back", "Spremembe: drži vrtljivi gumb ali v daljincu.": "To change: hold the knob or use the remote."}
 
 
 def tr(jezik, b):
@@ -2742,6 +2744,314 @@ def naredi_risarja(zw, zh, n, svetlost, tema, jezik="sl"):
     return Risar(zw, zh, n, svetlost)
 
 
+MENI_S, MENI_DOLGO_S = 10.0, 30.0          # po toliko sekundah brez dotika se meni zapre (daljše pri vnosu števil in potrditvah)
+MENI_VOZNJA = ("koren", "radio", "postaje")  # kar je v meniju dovoljeno med vožnjo
+
+
+class Meni:
+    """Meni na zaslonu, ki se upravlja samo z vrtljivim gumbom: držanje odpre / nazaj, vrtenje izbira, pritisk potrdi.
+    Ukazi gredo po isti poti kot z daljinca (Stanje.ukaz), kilometri in umeritve pa mostu (pi_bridge.py -> merilnik.py)."""
+    NAPAKE = {"vozi": "Med vožnjo ni dovoljeno", "ni meritve": "Ni meritve s tipala", "zaklenjeno": "Kilometri so že vneseni",
+              "potrditev": "Kilometri so se vmes spremenili", "vrednost": "Napačna vrednost"}
+
+    def __init__(self, s):
+        self.s, self.pot, self.do, self.obv, self.obv_do = s, [], 0.0, "", 0.0
+        self.meril, self.meril_t, self.caka, self.opoz = None, -1e9, None, set()
+
+    def T(self, b):
+        return tr(self.s.nast["lang"], b)
+
+    # ----- odpiranje, zapiranje -----
+    @property
+    def odprt(self):
+        return bool(self.pot)
+
+    def zapri(self):
+        self.pot, self.caka, self.obv_do = [], None, 0.0
+
+    def odpri(self, t):
+        self.pot, self.opoz, self.obv_do = [{"k": "koren", "i": 0}], self._opozorila(t), 0.0
+        self._dotik(t)
+        self._most(None)
+
+    def _dotik(self, t):
+        self.do = t + (MENI_DOLGO_S if self.pot and self.pot[-1]["k"] in ("res", "stevilo", "km") else MENI_S)
+
+    def _opozorila(self, t):
+        """Prižgane opozorilne lučke in opozorila brez številk: spremenjena vrednost (npr. temperatura) ni novo opozorilo."""
+        return {re.sub(r"[\d.,−-]+", "", a) for a in self.s.alarmi_zdaj} | {k for k in OPOZ if self.s._luc(k, t)}
+
+    def _nazaj(self):
+        self.pot.pop()
+
+    def _pod(self, k, **x):
+        self.pot.append(dict({"k": k, "i": 0}, **x))
+
+    def tik(self, t):
+        """Vsak korak prikaza: samodejno zapiranje, speljevanje, novo opozorilo."""
+        if not self.pot:
+            return
+        a = self._opozorila(t)
+        if t >= self.do or a - self.opoz:          # novo opozorilo ima prednost pred menijem
+            self.zapri()
+            return
+        self.opoz = a
+        if self.s.vozi(t) and any(p["k"] not in MENI_VOZNJA for p in self.pot):
+            self.pot = [{"k": "koren", "i": 0}]
+            self._povej("Med vožnjo ni dovoljeno", t)
+        if self.caka and t - self.caka[1] > 3.0:
+            self.caka = None
+            self._povej("Ni odgovora", t)
+
+    def _povej(self, b, t):
+        self.obv, self.obv_do = self.T(b), t + 3.0
+
+    # ----- zveza z mostom (kilometri, umeritve) -----
+    def _most(self, ukaz, arg=None, uspeh="Shranjeno", t=None):
+        self.s.za_most.append({"meril": None if ukaz is None else {"cmd": ukaz, "arg": arg}})
+        if ukaz is not None:
+            self.caka = (ukaz, t, uspeh)
+
+    def odgovor(self, v, t):
+        if isinstance(v.get("stanje"), dict):
+            self.meril, self.meril_t = v["stanje"], t
+        if self.caka and v.get("cmd") == self.caka[0]:
+            uspeh, self.caka = self.caka[2], None
+            self._povej(uspeh if v.get("ok") is True else self.NAPAKE.get(v.get("kaj"), "Ni uspelo"), t)
+
+    def _ukaz(self, cmd, arg, t):
+        """Ukaz števcu; njegovo sporočilo pokaže tudi v meniju. Vrne True, če je treba podobo sestaviti znova."""
+        s = self.s
+        prej, s.sporocilo = s.sporocilo, None
+        r = s.ukaz(cmd, arg, t)
+        if s.sporocilo is None:
+            s.sporocilo = prej
+        else:
+            self.obv, self.obv_do = s.sporocilo, t + 3.0
+        return r
+
+    # ----- vsebina: (besedilo, vrednost, dejanje(t)) -----
+    def vrstice(self, t):
+        s, T, N, p = self.s, self.T, self.s.nast, self.pot[-1]
+        k, M = p["k"], self.meril or {}
+        dane = lambda v: T("vklopljeno") if v else T("izklopljeno")
+        pod = lambda kl, **x: (lambda t: self._pod(kl, **x))
+        nazaj = (T("Zapri") if len(self.pot) == 1 else T("Nazaj"), "", lambda t: self._nazaj())
+        pre = lambda i: (lambda t: self._ukaz(i, not N[i], t))
+        most = lambda vpr, *a: pod("res", naslov=vpr, fn=lambda t: self._most(*a, t=t))
+        if k == "koren":
+            r = [(T("Radio"), s.radio.ime() if s.radio.on else T("izklopljeno"), pod("radio")), (T("Nočni način"), dane(N["night"]), pre("night"))]
+            if s.vozi(t):
+                return r + [nazaj]
+
+            def kamera(t):
+                self.zapri()
+                return s.ukaz("page", "drive" if s.stran == "cam" else "cam", t)
+            ime = next((i for x, i in TEME if x == N["tema"]), "")
+            return r + [(T("Tema"), T(ime), pod("tema")), (T("Kamera"), "", kamera),
+                        (T("Dnevni kilometri na 0"), fmt(M["trip"]) + " km" if "trip" in M else "", most("Dnevni kilometri na 0", "trip0", None, "Dnevni kilometri so na 0")),
+                        (T("Servis opravljen"), "", pod("servis")), (T("Varovanje"), dane(N["sentry"]), pre("sentry")),
+                        (T("Glasovna opozorila"), dane(N["voice"]), pre("voice")), (T("Samodejna kamera"), dane(N["auto"]), pre("auto")),
+                        (T("Samodejni zemljevid"), dane(N["zemauto"]), pre("zemauto")),
+                        (T("Jezik"), "slovenščina" if N["lang"] == "sl" else "English", lambda t: self._ukaz("lang", "en" if N["lang"] == "sl" else "sl", t)),
+                        (T("Umerjanje"), "", pod("umeri")), nazaj]
+        if k == "radio":
+            R = s.radio
+            return [(T("Ustavi") if R.on else T("Predvajaj"), R.ime(), lambda t: self._ukaz("radio", "stop" if R.on else "play", t)),
+                    (T("Naslednja postaja"), "", lambda t: self._ukaz("radio", "next", t)),
+                    (T("Vse postaje"), "%d" % len(R.postaje), pod("postaje", i=R.i)), nazaj]
+        if k == "postaje":
+            R = s.radio
+            return [(x["n"], "●" if R.on and i == R.i else "", (lambda i: lambda t: self._ukaz("radio", i, t))(i)) for i, x in enumerate(R.postaje)] + [nazaj]
+        if k == "tema":
+            return [(T(ime), "●" if x == N["tema"] else "", (lambda x: lambda t: self._ukaz("theme", x, t))(x)) for x, ime in TEME if x == "retroskin" or mapa_teme(x)] + [nazaj]
+        if k == "servis":
+            def zabelezi(i):
+                def f(t):
+                    if not s.svez("odo", t, 5.0):
+                        return self._povej("Ni podatka o kilometrih", t)
+                    return self._ukaz("service", i, t)
+                return f
+            r = []
+            for i, ime, razmik in SERV:
+                se = N["servis"][i] + razmik - s.S["odo"] if i in N["servis"] and s.svez("odo", t, 5.0) else None
+                r.append((T(ime), "" if se is None else T("ZAMUJEN") if se < 0 else "%s %d km" % (T("čez"), se), pod("res", naslov=ime, fn=zabelezi(i))))
+            return r + [nazaj]
+        if k == "umeri":
+            if not self.meril:
+                return [(T("Ni povezave z mostom"), "", lambda t: self._most(None)), nazaj]
+            km = [int(c) for c in "%07d" % min(9999999, int(M.get("odo", 0)))]
+            shrani_t = lambda v, t: self._most("tempcal", v, t=t)
+            shrani_r = lambda v, t: self._most("tank", v, t=t)
+            return [(T("Kilometri"), "%d km" % M.get("odo", 0), pod("km", st=km)),
+                    (T("Gorivo"), "" if M.get("gorivo") is None else "%d %%" % round(M["gorivo"] * 100), pod("gorivo")),
+                    (T("Temperatura motorja"), "—" if M.get("temp") is None else "%d °C" % M["temp"],
+                     pod("stevilo", naslov="Prava temperatura", v=min(130, max(40, M.get("temp") or 80)), mn=40, mx=130, enota="°C", fn=shrani_t)),
+                    (T("Rezervoar"), "%d l" % M["rezervoar"] if M.get("rezervoar") else "—",
+                     pod("stevilo", naslov="Rezervoar", v=int(min(300, max(20, M.get("rezervoar") or REZERVOAR))), mn=20, mx=300, enota="l", fn=shrani_r)),
+                    (T("Hitrost samo iz GPS"), dane(M.get("samoGps")), lambda t: self._most("gpsonly", not M.get("samoGps"), t=t)),
+                    (T("Izbriši umeritev"), "", pod("brisi")), nazaj]
+        if k == "gorivo":
+            return [(T("Rezervoar je poln"), "", most("Rezervoar je poln", "fuelcal", "full")), (T("Rezervoar je na pol"), "", most("Rezervoar je na pol", "fuelcal", "half")),
+                    (T("Lučka rezerve se je prižgala"), "", most("Lučka rezerve se je prižgala", "fuelcal", "res")), nazaj]
+        if k == "brisi":
+            return [(T(b), "", most(v, "calreset", a, "Umeritev izbrisana")) for b, v, a in
+                    (("Gorivo", "Izbriši: gorivo", "fuel"), ("Temperatura motorja", "Izbriši: temperatura", "temp"), ("Hitrost", "Izbriši: hitrost", "speed"))] + [nazaj]
+        if k == "res":
+            def da(t):
+                fn = p["fn"]
+                self.pot = self.pot[:-p.get("nazaj", 1)]
+                return fn(t)
+            return [(T("Ne"), "", lambda t: self._nazaj()), (T("Da"), "", da)]
+        return []
+
+    # ----- gumb -----
+    def gumb(self, arg, t):
+        """Vrne True, če je treba podobo sestaviti znova (tema, dan/noč, jezik)."""
+        if arg not in (1, -1, "press", "hold") or isinstance(arg, bool):
+            return False
+        p, r = self.pot[-1], False
+        if arg == "hold":
+            self._nazaj()
+        elif p["k"] == "stevilo":
+            if arg == "press":
+                self._nazaj()
+                p["fn"](p["v"], t)
+            else:
+                p["v"] = min(p["mx"], max(p["mn"], p["v"] + arg))
+        elif p["k"] == "km":
+            if arg != "press":
+                p["st"][p["i"]] = (p["st"][p["i"]] + arg) % 10
+            elif p["i"] < len(p["st"]) - 1:
+                p["i"] += 1
+            else:
+                novo = int("".join(map(str, p["st"])))
+
+                def shrani(t):
+                    M = self.meril or {}
+                    if M.get("vnesen"):
+                        self._most("odofix", {"zdaj": int(M.get("odo", 0)), "novo": novo}, t=t)
+                    else:
+                        self._most("odoset", novo, t=t)
+                self._pod("res", naslov="%d km" % novo, fn=shrani, nazaj=2)
+        else:
+            v = self.vrstice(t)
+            p["i"] = min(p["i"], len(v) - 1)
+            if arg == "press":
+                r = bool(v[p["i"]][2](t))
+            else:
+                p["i"] = min(len(v) - 1, max(0, p["i"] + arg))
+        self._dotik(t)
+        return r
+
+    NASLOVI = {"koren": "MENI", "radio": "RADIO", "postaje": "RADIO", "tema": "TEMA", "servis": "SERVIS OPRAVLJEN", "umeri": "UMERJANJE",
+               "gorivo": "GORIVO", "brisi": "IZBRIŠI UMERITEV", "km": "KILOMETRI"}
+
+    def podatki(self, t):
+        """Slovar za izris ali None, ko je meni zaprt."""
+        if not self.pot:
+            return None
+        p, s = self.pot[-1], self.s
+        o = {"naslov": self.T("Res?") + "  " + self.T(p["naslov"]) if p["k"] == "res" else self.T(p["naslov"]) if p["k"] == "stevilo" else self.T(self.NASLOVI[p["k"]]),
+             "hitrost": "%d km/h" % round(s.D["speed"]) if s.vozi(t) else "", "obv": self.obv if t < self.obv_do else "",
+             "noga": self.T("vrti: izbira  ·  pritisni: potrdi  ·  drži: nazaj")}
+        if p["k"] == "stevilo":
+            o["stevilo"] = "%d %s" % (p["v"], p["enota"])
+        elif p["k"] == "km":
+            o["km"], o["i"] = list(p["st"]), p["i"]
+        else:
+            v = self.vrstice(t)
+            p["i"] = min(p["i"], len(v) - 1)
+            o["vrstice"], o["i"] = [(a, b) for a, b, _ in v], p["i"]
+        return o
+
+
+class MeniOkno:
+    """Nariše meni čez podobo števca (enako pri vseh temah). Lučke ob robu ostanejo vidne; hitrost med vožnjo je tudi v meniju."""
+    X0, X1, Y0, Y1, VRST = .405, .705, .02, .81, 5       # konča se nad vrstico lučk (Avtodom, Vodoravni lok, Globina)
+
+    def __init__(self):
+        self.kljuc, self.im, self.pis = None, None, {}
+
+    def _pis(self, v):
+        v = max(8, int(round(v)))
+        if v not in self.pis:
+            self.pis[v] = pisava(v)
+        return self.pis[v]
+
+    def slika(self, m, w, h, sv):
+        W, H = max(60, int((self.X1 - self.X0) * w)), max(40, int((self.Y1 - self.Y0) * h))
+        B = lambda r, g, b: (int(r * sv), int(g * sv), int(b * sv))
+        im = Image.new("RGB", (W, H), B(12, 15, 19))
+        d = ImageDraw.Draw(im)
+        rob, e = max(4, int(W * .03)), H / 7.9
+        debel = max(2, int(H * .005))
+        d.rectangle((0, 0, W - 1, H - 1), outline=B(255, 173, 69), width=debel)
+
+        def bes(x, y, b, f, barva, najv, desno=False):
+            while b and d.textlength(b, font=f) > najv:
+                b = b[:-2].rstrip() + "…" if len(b) > 2 else ""
+            sir = d.textlength(b, font=f)
+            d.text((x - sir if desno else x, y), b, font=f, fill=barva, anchor="lm")
+            return sir
+        y = e * .75
+        hs = bes(W - rob, y, m["hitrost"], self._pis(e * .62), B(255, 255, 255), W * .4, True) if m["hitrost"] else 0
+        bes(rob, y, m["naslov"], self._pis(e * .56), B(255, 173, 69), W - 3 * rob - hs)
+        d.line((rob, int(e * 1.35), W - rob, int(e * 1.35)), fill=B(120, 84, 38), width=debel)
+        f, fv = self._pis(e * .56), self._pis(e * .46)
+        if "stevilo" in m:
+            b = m["stevilo"]
+            d.text((W / 2, H * .5), b, font=self._pis(e * 1.7), fill=B(255, 255, 255), anchor="mm")
+        elif "km" in m:
+            n = len(m["km"])
+            sk = (W - 2 * rob) / n
+            for i, c in enumerate(m["km"]):
+                x = rob + i * sk
+                iz = i == m["i"]
+                d.rectangle((x + 2, H * .36, x + sk - 2, H * .64), fill=B(255, 173, 69) if iz else B(30, 35, 41))
+                d.text((x + sk / 2, H * .5), str(c), font=self._pis(min(e * 1.5, sk * 1.3)), fill=B(10, 12, 14) if iz else B(235, 235, 235), anchor="mm")
+        else:
+            v, i = m["vrstice"], m["i"]
+            od = max(0, min(i - self.VRST // 2, len(v) - self.VRST))
+            for j, (a, b) in enumerate(v[od:od + self.VRST]):
+                yy = e * 1.5 + j * e * 1.05
+                iz = od + j == i
+                if iz:
+                    d.rectangle((rob // 2, yy, W - rob * 1.3, yy + e), fill=B(255, 173, 69))
+                bv = bes(W - rob * 1.9, yy + e / 2, b, fv, B(40, 28, 10) if iz else B(150, 160, 170), W * .42, True) if b else 0
+                bes(rob, yy + e / 2, a, f, B(10, 12, 14) if iz else B(235, 235, 235), W - rob * 3.4 - bv)
+            if len(v) > self.VRST:                             # drsnik na desni
+                vis = e * 1.05 * self.VRST
+                y0 = e * 1.5 + vis * od / len(v)
+                d.rectangle((W - rob * .8, y0, W - rob * .5, y0 + vis * self.VRST / len(v)), fill=B(120, 84, 38))
+        if m["obv"]:
+            bes(rob, H - e * .5, m["obv"], self._pis(e * .46), B(255, 214, 120), W - 2 * rob)
+        else:
+            bes(rob, H - e * .5, m["noga"], self._pis(e * .36), B(130, 138, 146), W - 2 * rob)
+        return im
+
+    def cez(self, kosi, m, w, h, sv):
+        """Koščkom slike doda meni: kar je pod njim, prekrije že pred izpisom na zaslon (brez utripanja)."""
+        if not m:
+            self.kljuc = None
+            return kosi
+        kl = (repr(m), w, h, sv)
+        nov = kl != self.kljuc
+        if nov:
+            self.kljuc, self.im = kl, self.slika(m, w, h, sv)
+        mx, my, (mw, mh) = int(self.X0 * w), int(self.Y0 * h), self.im.size
+        izid = []
+        for x, y, im in kosi:
+            iw, ih = im.size
+            if x < mx + mw and x + iw > mx and y < my + mh and y + ih > my:
+                if x >= mx and y >= my and x + iw <= mx + mw and y + ih <= my + mh:
+                    continue                                   # v celoti pod menijem
+                im = im.copy()
+                im.paste(self.im, (mx - x, my - y))
+            izid.append((x, y, im))
+        return izid + [(mx, my, self.im)] if nov else izid
+
+
 class Stanje:
     def __init__(self, nast=None):
         self.S = {"speed": 0.0, "rpm": 0.0, "fuel": 0.0, "temp": 0.0, "volt": 0.0, "odo": 0.0, "trip": 0.0, "cons": 9.6}
@@ -2776,6 +3086,7 @@ class Stanje:
         self.kamera, self.kam_samodejno, self.kam_prej, self.kam_pogled, self.kam_napaka = Kamera(nastavitve().get("kamera", 0)), False, "drive", "ZADAJ", ""
         self.posod = None                        # Posodobitev (nastavi jo tek_zaslon)
         self.posod_javljeno = ""
+        self.za_most, self.meni = [], Meni(self)  # sporočila mostu (kilometri, umeritve) in meni z vrtljivim gumbom
 
     # ----- kamera (enako kot v3tick v index.html: vzvratna ali smernik pod 10 km/h) -----
     def _kamera(self, t):
@@ -3047,6 +3358,9 @@ class Stanje:
                     if v is True:
                         self.povej(tr(self.nast["lang"], "Posodabljam program plošče – ne ugašaj kontakta"), t, 4.0)
                     continue
+                elif k == "merilo" and isinstance(v, dict):    # odgovor mostu meniju: kilometri in umeritve
+                    self.meni.odgovor(v, t)
+                    continue
                 elif k == "remoteHello":
                     self._daljinec_tu()
                     self.ukazi.append(("_stanje", None))
@@ -3140,8 +3454,10 @@ class Stanje:
         return False
 
     def _gumb(self, arg, t):
-        """Vrtljivi gumb plošče 1DIN: vrtenje = svetlost, kratek pritisk = naslednji pogled, držanje = dan/noč."""
+        """Vrtljivi gumb plošče 1DIN: vrtenje = svetlost, kratek pritisk = naslednji pogled, držanje = meni."""
         J = self.nast["lang"]
+        if self.meni.odprt:
+            return self.meni.gumb(arg, t)
         if isinstance(arg, int) and not isinstance(arg, bool) and arg in (1, -1):
             k = "svN" if self.nast["night"] else "svD"
             nova = round(min(1.0, max(SV_MIN, self.svetlost() + arg * SV_KORAK)), 2)
@@ -3151,9 +3467,8 @@ class Stanje:
             self.povej("%s %d %%" % (tr(J, "Svetlost"), round(nova * 100)), t, 1.5)
             return False
         if arg == "hold":
-            self.nast.nastavi("night", not self.nast["night"])
-            self.povej(tr(J, "Nočni način") if self.nast["night"] else tr(J, "Dnevni način"), t, 2.0)
-            return True
+            self.meni.odpri(t)
+            return False
         if arg == "press":
             if self.vozi(t):
                 krog = MOVING_OK["page"]
@@ -3356,7 +3671,7 @@ class Stanje:
             k3 = [(T("Različica"), APPV), (T("Daljinec"), T("povezan") if self.daljinec_viden else T("ni povezan"))]
             if self.daljinec:
                 k3 += [("PIN", self.daljinec["pin"])] + ([("_besedilo", self.daljinec["url"])] if self.daljinec["url"] else [])
-            k3.append(("_besedilo", T("Spremembe nastavitev: v daljincu na telefonu.")))
+            k3.append(("_besedilo", T("Spremembe: drži vrtljivi gumb ali v daljincu.")))
             return {"naslov": T("NASTAVITVE"), "kartice": [(T("Prikaz"), k1), (T("Zaščita motorja – meje"), k2), (T("Aplikacija"), k3)],
                     "noga": T("Nazaj na števec: v daljincu izberi Vožnja.")}
         return None
@@ -3446,6 +3761,7 @@ class Stanje:
             self._zem_samodejno(t, g, zivo)
             if self.stran not in ("drive", "nav") and not (self.stran == "cam" and self.kam_samodejno) and zivo and S["speed"] > 2:
                 self.stran = "drive"
+            self.meni.tik(t)
             lamps = {k: True for k in LUCKE} if test else {k: (v and self.svez("lamp:" + k, t)) for k, v in self.lamps.items()}
             opomba = ""
             if t < self.sporocilo_do:
@@ -3471,7 +3787,7 @@ class Stanje:
                     "temp_ni": zivo and not self.svez("temp", t), "fuel_ni": zivo and not self.svez("fuel", t),
                     "tOut": S.get("tOut") if self.svez("tOut", t) else None, "egt": S.get("egt") if self.svez("egt", t) else None,
                     "pot_max": self.pot["max"], "pot_sek": self.pot["sek"], "zunaj": tr(J, "Zunaj"), "doseg_b": tr(J, "doseg"),
-                    "stran": self._stran(t, zivo)}
+                    "stran": self._stran(t, zivo), "meni": self.meni.podatki(t)}
 
     def _stran(self, t, zivo):
         if self.stran == "drive":
@@ -3779,7 +4095,7 @@ def tek_zaslon():
             pass
     threading.Thread(target=pocisti_radio, daemon=True).start()
     zadnji = time.time()
-    prva = True
+    prva, meni_prej, okno_menija = True, False, MeniOkno()
     stevec, t_izris, t_porocilo, t_stanje, t_celo, zadnja_stran = 0, 0.0, time.time(), 0.0, time.time(), "drive"
     try:
         while True:
@@ -3810,6 +4126,8 @@ def tek_zaslon():
                     except queue.Empty:
                         break
                 izhod.put({"state": stanje.za_daljinec(zdaj)})
+            while stanje.za_most:                                  # meni: kilometri in umeritve
+                izhod.put(stanje.za_most.pop(0))
             if stanje.svetlost_zrela(zdaj):                        # gumb se je umiril: podoba z novo svetlostjo
                 risar = naredi_risarja(zw, zh, n, svetlost(), tema_za(stanje), stanje.nast["lang"])
                 risar.vse_znova()
@@ -3828,7 +4146,10 @@ def tek_zaslon():
                 risar.vse_znova()
                 obnovi = not prva
             tema_risarja = tema_za(stanje)
-            kosi = risar.kosi(st)
+            if meni_prej and not st.get("meni"):                   # meni se je zaprl: podobo pod njim nariši znova
+                risar.vse_znova()
+            meni_prej = bool(st.get("meni"))
+            kosi = okno_menija.cez(risar.kosi(st), st.get("meni"), risar.w, risar.h, svetlost())
             if obnovi or prva:
                 t_celo = zdaj
             if obnovi:                                             # in počrni pasove okoli podobe

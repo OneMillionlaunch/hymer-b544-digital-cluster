@@ -144,3 +144,11 @@ Lokalne spremembe z 22. 12. so se izgubile ob zamenjavi delovnega okolja (niso b
   Naslova v Workerju Smer sta že v živo (22. 12., različica 0ad80eee); paket še ni naložen.
 - `esp_nalaganje.py` + most `esp_zanka`, rezervacija vrat, obvestilo `espNalaganje`. Preverbe: `test_esp_nalaganje.py`.
 - Most se po posodobitvi svojih datotek sam zažene znova, ko avtodom stoji 60 s.
+
+## 29. 12. – meni z vrtljivim gumbom (A1.15)
+- Držanje 1 s odpre meni (prej dan/noč), vrtenje izbira, pritisk potrdi, držanje = nazaj; po 10 s (vnos števil in potrditev 30 s) se zapre sam.
+- V meniju: radio, dan/noč, tema, kamera, dnevni km, servis, varovanje, glas, samodejna kamera in zemljevid, jezik, umerjanje (kilometri, gorivo, temperatura, rezervoar, samo GPS, izbris).
+- Med vožnjo samo radio in dan/noč; hitrost je izpisana v meniju. Nova rdeča lučka ali opozorilo meni zapre. Okno ne pokrije vrstice z lučkami.
+- Kamere med vožnjo v meniju ni: stran kamere pokrije hitrost in jo program med vožnjo že zapira. Samodejni prikaz (vzvratna, smernik) ostane.
+- Ukazi gredo po poti daljinca (Stanje.ukaz); kilometri in umeritve prek mostu: {"meril": {"cmd","arg"}} -> {"merilo": {"cmd","ok","kaj","stanje"}}.
+- Preverjeno s testi in slikami, na pravem gumbu (plošča DIN + V6.1) še ne.

@@ -106,5 +106,21 @@ async def main():
             len(w.out) == 3 and all(o.get("ok") and o.get("state") == {"x": 1} for o in w.out) and len([o for _, o in poslano if o == {"remoteHello": True}]) == 1, w.out)
     w = WS([json.dumps({"pin": "0000"})]); await B.remote_handler(w)
     preveri("Daljinec: napačen PIN brez stanja", w.out == [{"err": "pin"}], w.out)
+    # meni z vrtljivim gumbom: števec (127.0.0.1) prosi za kilometre in umeritve
+    class Mer:
+        rezervoar = 80
+        def __init__(self): self.u = []
+        def stanje(self): return {"odo": 5}
+        def ukaz(self, c, a):
+            if a == "poci": raise ValueError("x")
+            self.u.append((c, a)); return (False, "vozi") if a == 1 else (True, "ok")
+    B.MER = Mer(); poslano.clear(); B.ser_out = Ser()
+    w = WS([json.dumps(x) for x in ({"meril": None}, {"meril": {"cmd": "tank", "arg": 80}}, {"meril": {"cmd": "tempcal", "arg": 1}}, {"meril": {"cmd": "rm", "arg": 1}}, {"meril": {"cmd": "tank", "arg": "poci"}})])
+    await B.ws_handler(w); o = [x["merilo"] for x in w.out if "merilo" in x]
+    preveri("Meni: most odgovori s stanjem in izidom, neznan ukaz prezre, napaka ga ne ustavi", len(o) == 5 and o[0] == {"stanje": {"odo": 5}} and o[1]["ok"] is True and o[2]["ok"] is False and o[2]["kaj"] == "vozi"
+            and "cmd" not in o[3] and o[4]["kaj"] == "napaka" and B.MER.u == [("tank", 80), ("tempcal", 1)] and not B.ser_out.v, o)
+    preveri("Meni: nova prostornina gre tudi števcu", [x for _, x in poslano] == [{"tank": 80}], poslano)
+    B.MER = None; w = WS([json.dumps({"meril": None})]); await B.ws_handler(w)
+    preveri("Meni: brez merilnika prazen odgovor", w.out[-1] == {"merilo": {}}, w.out)
     print("\n%d od %d preverb uspešnih" % (ok[1], ok[0]))
 asyncio.run(main())

@@ -186,7 +186,12 @@ for i in range(30): sg.ukaz("knob", -1, tg + 2)
 preveri("Gumb: svetlost ne gre pod 15 %", sg.svetlost() == .15, sg.svetlost())
 for i in range(30): sg.ukaz("knob", 1, tg + 3)
 preveri("Gumb: in ne nad 100 %", sg.svetlost() == 1.0 and sg.nast["svD"] == 1.0)
-preveri("Gumb: držanje preklopi noč (podoba se sestavi takoj) in nočna svetlost je svoja", sg.ukaz("knob", "hold", tg + 4) is True and sg.nast["night"] is True and sg.svetlost() == .55)
+preveri("Gumb: držanje odpre meni", sg.ukaz("knob", "hold", tg + 4) is False and sg.meni.odprt)
+sg.ukaz("knob", 1, tg + 4)
+preveri("Meni: vrtenje izbira in ne spreminja svetlosti", sg.meni.pot[-1]["i"] == 1 and sg.svetlost() == 1.0)
+preveri("Meni: pritisk na Nočni način preklopi noč (podoba se sestavi takoj) in nočna svetlost je svoja", sg.ukaz("knob", "press", tg + 4) is True and sg.nast["night"] is True and sg.svetlost() == .55)
+sg.ukaz("knob", "hold", tg + 4)
+preveri("Meni: držanje na prvi ravni zapre meni", not sg.meni.odprt)
 sg.ukaz("knob", 1, tg + 5)
 preveri("Gumb: ponoči se nastavlja nočna svetlost, dnevna ostane", sg.nast["svN"] == .6 and sg.nast["svD"] == 1.0)
 sn_ = A.AppNast(sg.nast.pot[:-len("app_stanje.json")])
@@ -199,7 +204,91 @@ for i in range(30):
 sg.stran = "drive"; pp = []
 for i in range(3): sg.ukaz("knob", "press", tg); pp.append(sg.stran)
 preveri("Gumb: med vožnjo samo Vožnja in Navigacija", pp == ["nav", "drive", "nav"], pp)
-preveri("Gumb: med vožnjo svetlost in dan/noč delata", sg.ukaz("knob", -1, tg) is False and sg.ukaz("knob", "hold", tg) is True and sg.zavrnjen != "knob")
+preveri("Gumb: med vožnjo svetlost dela", sg.ukaz("knob", -1, tg) is False and sg.zavrnjen != "knob")
+# --- meni med vožnjo
+sg.ukaz("knob", "hold", tg)
+preveri("Meni: med vožnjo samo radio, dan/noč in Zapri; hitrost je izpisana", [v[0] for v in sg.meni.vrstice(tg)] == ["Radio", "Nočni način", "Zapri"] and sg.meni.podatki(tg)["hitrost"].endswith("km/h"), sg.meni.podatki(tg))
+sg.meni.zapri()
+# --- meni med mirovanjem
+def _izb(m, ime, t):
+    """Zavrti do vrstice z imenom in pritisne – samo z ukazi gumba."""
+    v = [x[0] for x in m.vrstice(t)]; j = v.index(ime)
+    while m.pot[-1]["i"] != j: m.s.ukaz("knob", 1 if j > m.pot[-1]["i"] else -1, t)
+    return m.s.ukaz("knob", "press", t)
+sm = A.Stanje(A.AppNast(tempfile.mkdtemp())); sm.govor = lambda b, j: None; sm.obvesti = lambda *a, **k: None; tm = 9000.0; mm = sm.meni
+sm.radio.zazeni = lambda u: types.SimpleNamespace(poll=lambda: None, terminate=lambda: None, wait=lambda timeout=0: 0, kill=lambda: None)
+def _miruj(n=1):
+    global tm
+    for _ in range(n): tm += .1; sm.sprejmi({"speed": 0.0, "rpm": 0.0, "odo": 187432.0, "trip": 12.0}, tm); sm.korak(.1, tm)
+_miruj(3); sm.ukaz("knob", "hold", tm)
+preveri("Meni: ob odprtju vpraša most za kilometre", sm.za_most == [{"meril": None}], sm.za_most); sm.za_most.clear()
+_st = {"odo": 187432, "vnesen": True, "trip": 12.0, "samoGps": False, "rezervoar": None, "gorivo": .5, "temp": 88}
+sm.sprejmi({"merilo": {"stanje": _st}}, tm)
+_izb(mm, "Dnevni kilometri na 0", tm)
+preveri("Meni: ponastavitev najprej vpraša, izbrano je Ne", mm.pot[-1]["k"] == "res" and mm.vrstice(tm)[mm.pot[-1]["i"]][0] == "Ne" and not sm.za_most)
+sm.ukaz("knob", "press", tm)
+preveri("Meni: Ne ne pošlje ničesar", not sm.za_most and mm.pot[-1]["k"] == "koren")
+_izb(mm, "Dnevni kilometri na 0", tm); _izb(mm, "Da", tm)
+preveri("Meni: Da pošlje mostu trip0", sm.za_most == [{"meril": {"cmd": "trip0", "arg": None}}], sm.za_most); sm.za_most.clear()
+sm.sprejmi({"merilo": {"cmd": "trip0", "ok": True, "kaj": "ok", "stanje": dict(_st, trip=0.0)}}, tm)
+preveri("Meni: uspeh pokaže šele po odgovoru mostu", mm.podatki(tm)["obv"] == "Dnevni kilometri so na 0", mm.podatki(tm)["obv"])
+_izb(mm, "Umerjanje", tm); _izb(mm, "Kilometri", tm)
+preveri("Meni: vnos kilometrov začne pri trenutni vrednosti", mm.pot[-1]["st"] == [0, 1, 8, 7, 4, 3, 2])
+for _ in range(6): sm.ukaz("knob", "press", tm)
+sm.ukaz("knob", 1, tm); sm.ukaz("knob", "press", tm); _izb(mm, "Da", tm)
+preveri("Meni: popravek kilometrov gre na most s potrditvijo stare vrednosti", sm.za_most == [{"meril": {"cmd": "odofix", "arg": {"zdaj": 187432, "novo": 187433}}}] and mm.pot[-1]["k"] == "umeri", (sm.za_most, mm.pot[-1]["k"])); sm.za_most.clear()
+sm.sprejmi({"merilo": {"cmd": "odofix", "ok": False, "kaj": "potrditev"}}, tm)
+preveri("Meni: zavrnitev mostu se pokaže", "vmes" in mm.podatki(tm)["obv"])
+_izb(mm, "Temperatura motorja", tm); sm.ukaz("knob", 1, tm); sm.ukaz("knob", 1, tm); sm.ukaz("knob", "press", tm)
+preveri("Meni: temperatura se nastavi z vrtenjem", sm.za_most == [{"meril": {"cmd": "tempcal", "arg": 90}}], sm.za_most); sm.za_most.clear()
+_miruj(35)
+preveri("Meni: brez odgovora mostu to pove", mm.caka is None and mm.podatki(tm)["obv"] == "Ni odgovora", mm.podatki(tm))
+sm.ukaz("knob", "hold", tm); _izb(mm, "Servis opravljen", tm); _izb(mm, "Zračni filter", tm); _izb(mm, "Da", tm)
+preveri("Meni: servis se zabeleži pri trenutnih kilometrih", sm.nast["servis"] == {"zrak": 187432}, sm.nast["servis"])
+sm.ukaz("knob", "hold", tm); _izb(mm, "Radio", tm); _izb(mm, "Predvajaj", tm)
+preveri("Meni: radio se vklopi", sm.radio.on and sm.radio.ime() in mm.podatki(tm)["obv"], mm.podatki(tm)["obv"])
+_izb(mm, "Ustavi", tm); sm.ukaz("knob", "hold", tm)
+_izb(mm, "Tema", tm); _r = _izb(mm, "Avtodom", tm)
+preveri("Meni: tema se zamenja in podoba sestavi znova", _r is True and sm.nast["tema"] == "kamper"); sm.ukaz("knob", "hold", tm)
+_izb(mm, "Jezik", tm)
+def _vse(m, t):
+    """Vse vrstice vseh podmenijev."""
+    r = []
+    def hodi(pot, g):
+        m.pot = [dict(p) for p in pot]; r.append(m.podatki(t))
+        for i, (a, b, f) in enumerate(m.vrstice(t) if "vrstice" in r[-1] else []):
+            m.pot = [dict(p) for p in pot]
+            if g < 4 and f.__qualname__.startswith("Meni.vrstice.<locals>.<lambda>.<locals>"):
+                n = len(m.pot); f(t)
+                if len(m.pot) > n and m.pot[-1]["k"] != "res": hodi(m.pot, g + 1)
+                elif len(m.pot) > n: r.append(m.podatki(t))
+    hodi([{"k": "koren", "i": 0}], 0); return r
+_v = _vse(mm, tm); _sl = [b for p in _v for b in [p["naslov"], p["noga"]] + [x for v in p.get("vrstice", []) for x in v] if any(c in b for c in "čšžČŠŽ")]
+preveri("Meni: vsi podmeniji se izrišejo, v angleščini ni slovenskih besed", len(_v) >= 15 and not _sl, (len(_v), _sl))
+_ok = A.MeniOkno(); _im = [_ok.slika(p, 1920, 557, 1.0) for p in _v]
+mm.pot = [{"k": "koren", "i": 0}]; mm._dotik(tm); _miruj(99)
+preveri("Meni: po 10 s brez dotika je še odprt do roka", mm.odprt); _miruj(3)
+preveri("Meni: potem se zapre sam", not mm.odprt)
+sm.ukaz("knob", "hold", tm); _izb(mm, "Theme", tm)
+for _ in range(5): tm += .1; sm.sprejmi({"speed": 20.0, "rpm": 2.0}, tm); sm.korak(.1, tm)
+preveri("Meni: ob speljevanju se zaklenjeni del zapre", len(mm.pot) == 1 and mm.pot[0]["k"] == "koren", mm.pot)
+for _ in range(20): tm += .1; sm.sprejmi({"speed": 20.0, "rpm": 2.0, "engine": True, "lamps": {"olje": True}}, tm); sm.korak(.1, tm)
+preveri("Meni: rdeča lučka (olje nima napisa) zapre meni", sm._luc("olje", tm) and not mm.odprt)
+sm.ukaz("knob", "hold", tm); sm.ukaz("knob", 1, tm)
+for _ in range(3): tm += .1; sm.sprejmi({"speed": 20.0, "engine": True, "egt": 700.0}, tm); sm.korak(.1, tm)
+preveri("Meni: novo opozorilo z napisom zapre meni", bool(sm.alarmi_zdaj) and not mm.odprt, sm.alarmi_zdaj)
+sm.ukaz("knob", "hold", tm); _a1 = list(sm.alarmi_zdaj)
+for i in range(20): tm += .1; sm.sprejmi({"speed": 20.0, "rpm": 2.0, "engine": True, "egt": 701.0 + i, "lamps": {"olje": True}}, tm); sm.korak(.1, tm)
+preveri("Meni: isto opozorilo z drugo številko menija ne zapre", mm.odprt and sm.alarmi_zdaj != _a1, (_a1, sm.alarmi_zdaj)); mm.zapri()
+# --- meni čez podobo
+from PIL import Image as _I
+_p = {"naslov": "MENI", "hitrost": "", "obv": "", "noga": "x", "vrstice": [("a", ""), ("b", "c")], "i": 0}; _o = A.MeniOkno()
+_cela = _I.new("RGB", (1000, 300), (9, 9, 9)); _k = _o.cez([(0, 0, _cela)], _p, 1000, 300, 1.0)
+preveri("Meni: okno se nariše v celo sliko, izvirnik ostane nespremenjen", _k[0][2].getpixel((405, 15)) != (9, 9, 9) and _cela.getpixel((405, 15)) == (9, 9, 9))
+preveri("Meni: nespremenjen meni ne riše ničesar", _o.cez([], _p, 1000, 300, 1.0) == [])
+preveri("Meni: košček v celoti pod menijem odpade, košček ob strani ostane", [x[0] for x in _o.cez([(500, 100, _I.new("RGB", (20, 20))), (10, 10, _I.new("RGB", (20, 20)))], _p, 1000, 300, 1.0)] == [10])
+_z2 = _I.new("RGB", (60, 20), (9, 9, 9)); _kk = _o.cez([(380, 100, _z2)], _p, 1000, 300, 1.0)[0][2]
+preveri("Meni: košček, ki sega pod meni, ga ne prekrije", _kk.getpixel((0, 5)) == (9, 9, 9) and _kk.getpixel((55, 5)) == _o.im.getpixel((380 + 55 - 405, 100 + 5 - 15)))
 preveri("Gumb: neveljaven ukaz ne naredi ničesar", sg.ukaz("knob", 5, tg) is False and sg.ukaz("knob", "x", tg) is False and sg.ukaz("knob", True, tg) is False)
 sg.sprejmi({"izklop": 27}, tg)
 preveri("Odštevanje do izklopa se pokaže na zaslonu", "27 s" in sg.sporocilo and sg.sporocilo_do > tg, sg.sporocilo)
