@@ -152,3 +152,5 @@ Lokalne spremembe z 22. 12. so se izgubile ob zamenjavi delovnega okolja (niso b
 - Kamere med vožnjo v meniju ni: stran kamere pokrije hitrost in jo program med vožnjo že zapira. Samodejni prikaz (vzvratna, smernik) ostane.
 - Ukazi gredo po poti daljinca (Stanje.ukaz); kilometri in umeritve prek mostu: {"meril": {"cmd","arg"}} -> {"merilo": {"cmd","ok","kaj","stanje"}}.
 - Preverjeno s testi in slikami, na pravem gumbu (plošča DIN + V6.1) še ne.
+- A1.16: glasnost (0–100, korak 5) v meniju, tudi med vožnjo; pri mpv takoj prek --input-ipc-server, shranjena v app_stanje.json ("glasn"). Govorna opozorila nikoli tišja od 40.
+  Ojačevalnika na ploščah ni in Pi 5 nima analognega izhoda: potreben je zunanji (USB zvočna kartica + 12 V ojačevalnik, ali izhod gonilnika zaslona, če ga ima).

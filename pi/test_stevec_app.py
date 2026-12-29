@@ -187,8 +187,8 @@ preveri("Gumb: svetlost ne gre pod 15 %", sg.svetlost() == .15, sg.svetlost())
 for i in range(30): sg.ukaz("knob", 1, tg + 3)
 preveri("Gumb: in ne nad 100 %", sg.svetlost() == 1.0 and sg.nast["svD"] == 1.0)
 preveri("Gumb: držanje odpre meni", sg.ukaz("knob", "hold", tg + 4) is False and sg.meni.odprt)
-sg.ukaz("knob", 1, tg + 4)
-preveri("Meni: vrtenje izbira in ne spreminja svetlosti", sg.meni.pot[-1]["i"] == 1 and sg.svetlost() == 1.0)
+sg.ukaz("knob", 1, tg + 4); sg.ukaz("knob", 1, tg + 4)
+preveri("Meni: vrtenje izbira in ne spreminja svetlosti", sg.meni.pot[-1]["i"] == 2 and sg.svetlost() == 1.0)
 preveri("Meni: pritisk na Nočni način preklopi noč (podoba se sestavi takoj) in nočna svetlost je svoja", sg.ukaz("knob", "press", tg + 4) is True and sg.nast["night"] is True and sg.svetlost() == .55)
 sg.ukaz("knob", "hold", tg + 4)
 preveri("Meni: držanje na prvi ravni zapre meni", not sg.meni.odprt)
@@ -207,8 +207,17 @@ preveri("Gumb: med vožnjo samo Vožnja in Navigacija", pp == ["nav", "drive", "
 preveri("Gumb: med vožnjo svetlost dela", sg.ukaz("knob", -1, tg) is False and sg.zavrnjen != "knob")
 # --- meni med vožnjo
 sg.ukaz("knob", "hold", tg)
-preveri("Meni: med vožnjo samo radio, dan/noč in Zapri; hitrost je izpisana", [v[0] for v in sg.meni.vrstice(tg)] == ["Radio", "Nočni način", "Zapri"] and sg.meni.podatki(tg)["hitrost"].endswith("km/h"), sg.meni.podatki(tg))
-sg.meni.zapri()
+preveri("Meni: med vožnjo samo radio, dan/noč in Zapri; hitrost je izpisana", [v[0] for v in sg.meni.vrstice(tg)] == ["Glasnost", "Radio", "Nočni način", "Zapri"] and sg.meni.podatki(tg)["hitrost"].endswith("km/h"), sg.meni.podatki(tg))
+sg.ukaz("knob", "press", tg); sg.ukaz("knob", 1, tg); sg.ukaz("knob", 1, tg); sg.ukaz("knob", -1, tg); sg.korak(.03, tg)
+preveri("Meni: glasnost se med vožnjo nastavlja takoj ob vrtenju in ostane shranjena", sg.radio.glasnost == 75 and sg.nast["glasn"] == 75 and sg.meni.podatki(tg)["stevilo"] == "75 %" and A.AppNast(sg.nast.pot[:-len("app_stanje.json")])["glasn"] == 75)
+for _ in range(30): sg.ukaz("knob", -1, tg)
+preveri("Meni: glasnost ne gre pod 0", sg.radio.glasnost == 0); sg.ukaz("knob", "press", tg)
+preveri("Meni: pritisk se vrne v meni", sg.meni.pot[-1]["k"] == "koren"); sg.meni.zapri()
+import socket as _so
+_ra = A.Radio(tempfile.mkdtemp()); _ra.vtic = os.path.join(tempfile.mkdtemp(), "v"); _ra.p = object()
+preveri("Radio: glasnost brez predvajalnika ne ustavi števca", _ra.glasno(30) is False and _ra.glasnost == 30)
+_sv = _so.socket(_so.AF_UNIX); _sv.bind(_ra.vtic); _sv.listen(1); _ra.glasno(45); _c = _sv.accept()[0].recv(200)
+preveri("Radio: predvajalniku mpv pošlje novo glasnost", json.loads(_c) == {"command": ["set_property", "volume", 45]}, _c)
 # --- meni med mirovanjem
 def _izb(m, ime, t):
     """Zavrti do vrstice z imenom in pritisne – samo z ukazi gumba."""

@@ -15,7 +15,7 @@ Preizkus:   python3 stevec_app.py --png slika.png --demo "speed=62,rpm=2.4,fuel=
             python3 stevec_app.py --hitrost      (izmeri čas izrisa ene slike)
 Potrebuje:  python3-pil, python3-pygame, python3-websockets (vse je v Raspberry Pi OS z namizjem)
 """
-import base64, io, json, math, os, queue, re, shutil, subprocess, sys, threading, time
+import base64, io, json, math, os, queue, re, shutil, socket, subprocess, sys, tempfile, threading, time
 
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
@@ -51,13 +51,13 @@ NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oil
 OBJR = {"vib": {"hz": (0, 300), "q": (0, 1), "a": (0, 4)}, "gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000), "ac": (0, 5000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
         "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
                  "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
-APPV = "A1.15"
+APPV = "A1.16"
 REZERVOAR = 70.0         # litri, če prostornina ni vpisana v daljincu (Ducato 280/290: 70 l)
 SERV = [("olje", "Olje in filter", 10000), ("zrak", "Zračni filter", 20000), ("gorivo", "Filter goriva", 20000), ("jermen", "Zobati jermen", 60000)]
 MEJE = {"headMax": 115, "egtMax": 650, "oilIdle": .5, "oilHi": 1.2, "voltMin": 13.2, "riseMax": .4}   # kot LIMDEF v index.html
 OPOZ = {"olje": "Tlak olja", "bat": "Polnjenje", "temp": "Temperatura motorja", "zavore": "Zavore", "filter": "Zračni filter",
         "voda": "Voda v filtru goriva", "gorivo": "Rezerva goriva"}
-MOVING_OK = {"page": ("drive", "nav"), "night": 1, "zemauto": 1, "voice": 1, "sentry": 1, "side": 1, "radio": 1, "knob": 1}
+MOVING_OK = {"page": ("drive", "nav"), "night": 1, "zemauto": 1, "voice": 1, "sentry": 1, "side": 1, "radio": 1, "knob": 1, "volume": 1}
 STRANI_GUMB = ("drive", "nav", "park", "cool", "service", "settings")     # vrstni red pogledov za tipko vrtljivega gumba
 SV_MIN, SV_KORAK = .15, .05                                               # najmanjša svetlost in korak na en zaskok gumba
 EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PODATKE …": "WAITING FOR DATA…",
@@ -139,7 +139,7 @@ EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PO
       "USB zajemnik ni priklopljen ali manjka python3-opencv": "USB capture not connected or python3-opencv missing",
       "Izguba video signala": "Video signal lost", "Vodila so približna – niso umerjena na kamero.": "Guide lines are approximate – not calibrated to the camera.",
       # meni z vrtljivim gumbom
-      "vklopljeno": "on", "izklopljeno": "off", "Zapri": "Close", "Nazaj": "Back", "Tema": "Theme", "Kamera": "Camera", "Radio": "Radio", "Dnevni kilometri na 0": "Reset trip meter", "Dnevni kilometri so na 0": "Trip meter reset", "Servis opravljen": "Service done", "Samodejna kamera": "Automatic camera", "Samodejni zemljevid": "Automatic map", "Umerjanje": "Calibration", "Ustavi": "Stop", "Predvajaj": "Play", "Naslednja postaja": "Next station", "Vse postaje": "All stations", "Ni podatka o kilometrih": "No odometer data", "Ni povezave z mostom": "No link to the bridge", "Kilometri": "Odometer", "Gorivo": "Fuel", "Temperatura motorja": "Engine temperature", "Prava temperatura": "Actual temperature", "Rezervoar": "Tank", "Hitrost samo iz GPS": "Speed from GPS only", "Izbriši umeritev": "Clear calibration", "Rezervoar je poln": "Tank is full", "Rezervoar je na pol": "Tank is half full", "Lučka rezerve se je prižgala": "Reserve lamp just came on", "Umeritev izbrisana": "Calibration cleared", "Izbriši: gorivo": "Clear: fuel", "Izbriši: temperatura": "Clear: temperature", "Izbriši: hitrost": "Clear: speed", "Ne": "No", "Da": "Yes", "Res?": "Sure?", "Shranjeno": "Saved", "Ni uspelo": "Failed", "Ni odgovora": "No reply", "Ni meritve s tipala": "No sensor reading", "Kilometri so že vneseni": "Odometer already set", "Kilometri so se vmes spremenili": "Odometer changed meanwhile", "Napačna vrednost": "Invalid value", "MENI": "MENU", "RADIO": "RADIO", "TEMA": "THEME", "SERVIS OPRAVLJEN": "SERVICE DONE", "UMERJANJE": "CALIBRATION", "GORIVO": "FUEL", "IZBRIŠI UMERITEV": "CLEAR CALIBRATION", "KILOMETRI": "ODOMETER", "vrti: izbira  ·  pritisni: potrdi  ·  drži: nazaj": "turn: select  ·  press: OK  ·  hold: back", "Spremembe: drži vrtljivi gumb ali v daljincu.": "To change: hold the knob or use the remote."}
+      "vklopljeno": "on", "izklopljeno": "off", "Glasnost": "Volume", "GLASNOST": "VOLUME", "Zapri": "Close", "Nazaj": "Back", "Tema": "Theme", "Kamera": "Camera", "Radio": "Radio", "Dnevni kilometri na 0": "Reset trip meter", "Dnevni kilometri so na 0": "Trip meter reset", "Servis opravljen": "Service done", "Samodejna kamera": "Automatic camera", "Samodejni zemljevid": "Automatic map", "Umerjanje": "Calibration", "Ustavi": "Stop", "Predvajaj": "Play", "Naslednja postaja": "Next station", "Vse postaje": "All stations", "Ni podatka o kilometrih": "No odometer data", "Ni povezave z mostom": "No link to the bridge", "Kilometri": "Odometer", "Gorivo": "Fuel", "Temperatura motorja": "Engine temperature", "Prava temperatura": "Actual temperature", "Rezervoar": "Tank", "Hitrost samo iz GPS": "Speed from GPS only", "Izbriši umeritev": "Clear calibration", "Rezervoar je poln": "Tank is full", "Rezervoar je na pol": "Tank is half full", "Lučka rezerve se je prižgala": "Reserve lamp just came on", "Umeritev izbrisana": "Calibration cleared", "Izbriši: gorivo": "Clear: fuel", "Izbriši: temperatura": "Clear: temperature", "Izbriši: hitrost": "Clear: speed", "Ne": "No", "Da": "Yes", "Res?": "Sure?", "Shranjeno": "Saved", "Ni uspelo": "Failed", "Ni odgovora": "No reply", "Ni meritve s tipala": "No sensor reading", "Kilometri so že vneseni": "Odometer already set", "Kilometri so se vmes spremenili": "Odometer changed meanwhile", "Napačna vrednost": "Invalid value", "MENI": "MENU", "RADIO": "RADIO", "TEMA": "THEME", "SERVIS OPRAVLJEN": "SERVICE DONE", "UMERJANJE": "CALIBRATION", "GORIVO": "FUEL", "IZBRIŠI UMERITEV": "CLEAR CALIBRATION", "KILOMETRI": "ODOMETER", "vrti: izbira  ·  pritisni: potrdi  ·  drži: nazaj": "turn: select  ·  press: OK  ·  hold: back", "Spremembe: drži vrtljivi gumb ali v daljincu.": "To change: hold the knob or use the remote."}
 
 
 def tr(jezik, b):
@@ -148,7 +148,7 @@ def tr(jezik, b):
 
 class AppNast:
     """Nastavitve aplikacije, ki morajo preživeti ponovni zagon (app_stanje.json)."""
-    PRIVZETO = {"night": False, "lang": "sl", "servis": {}, "sentry": False, "voice": False, "auto": True, "zemauto": True, "radioI": 0, "ckey": "", "cmdN": 0, "tema": "retroskin", "zaslon": [], "daljinec_ok": False, "hlajenje": False, "svD": 1.0, "svN": .55}
+    PRIVZETO = {"night": False, "lang": "sl", "servis": {}, "sentry": False, "voice": False, "auto": True, "zemauto": True, "radioI": 0, "ckey": "", "cmdN": 0, "tema": "retroskin", "zaslon": [], "daljinec_ok": False, "hlajenje": False, "svD": 1.0, "svN": .55, "glasn": 70}
 
     def __init__(self, mapa=None):
         self.pot = os.path.join(mapa or HERE, "app_stanje.json")
@@ -272,14 +272,31 @@ class Radio:
             pass
         self.i = i % len(self.postaje) if isinstance(i, int) else 0
         self.on, self.p, self.od, self.napaka = False, None, 0.0, ""
+        self.glasnost, self.vtic = 70, os.path.join(tempfile.gettempdir(), "hymer-radio-%d.sock" % os.getpid())
         self.zazeni = self._zazeni
 
     def _zazeni(self, naslov):
         for prog, arg in self.UKAZI:
             pot = shutil.which(prog)
             if pot:
-                return subprocess.Popen([pot] + arg + [naslov], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                g = {"mpv": ["--volume=%d" % self.glasnost, "--input-ipc-server=" + self.vtic], "cvlc": ["--gain", "%.2f" % (self.glasnost / 100.0)],
+                     "ffplay": ["-volume", str(self.glasnost)]}[prog]
+                return subprocess.Popen([pot] + arg + g + [naslov], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return None
+
+    def glasno(self, v):
+        """Glasnost 0..100. Pri mpv se spremeni takoj med predvajanjem, pri drugih predvajalnikih ob naslednjem zagonu postaje."""
+        self.glasnost = min(100, max(0, int(v)))
+        if self.p is None:
+            return False
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as z:
+                z.settimeout(.1)
+                z.connect(self.vtic)
+                z.sendall((json.dumps({"command": ["set_property", "volume", self.glasnost]}) + "\n").encode())
+            return True
+        except (OSError, AttributeError):
+            return False
 
     def ustavi(self):
         p, self.p = self.p, None
@@ -932,6 +949,9 @@ def poslji_obvestilo(naslov, kljuc, besedilo):
 _GOVOR = None
 
 
+GLASNOST = [70]          # zadnja nastavljena glasnost (za govor)
+
+
 def povej_glasno(besedilo, jezik="sl"):
     """Glasovno opozorilo prek espeak-ng (če je nameščen). Ne čaka na konec in nikoli ne ustavi števca."""
     global _GOVOR
@@ -941,7 +961,7 @@ def povej_glasno(besedilo, jezik="sl"):
     try:
         if _GOVOR is not None and _GOVOR.poll() is None:
             _GOVOR.terminate()
-        _GOVOR = subprocess.Popen([prog, "-v", "sl" if jezik == "sl" else "en-gb", "-s", "150", besedilo[:300]],
+        _GOVOR = subprocess.Popen([prog, "-v", "sl" if jezik == "sl" else "en-gb", "-s", "150", "-a", str(max(40, GLASNOST[0])), besedilo[:300]],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True
     except OSError:
@@ -2745,7 +2765,7 @@ def naredi_risarja(zw, zh, n, svetlost, tema, jezik="sl"):
 
 
 MENI_S, MENI_DOLGO_S = 10.0, 30.0          # po toliko sekundah brez dotika se meni zapre (daljše pri vnosu števil in potrditvah)
-MENI_VOZNJA = ("koren", "radio", "postaje")  # kar je v meniju dovoljeno med vožnjo
+MENI_VOZNJA = ("koren", "radio", "postaje", "glasnost")  # kar je v meniju dovoljeno med vožnjo
 
 
 class Meni:
@@ -2839,8 +2859,9 @@ class Meni:
         nazaj = (T("Zapri") if len(self.pot) == 1 else T("Nazaj"), "", lambda t: self._nazaj())
         pre = lambda i: (lambda t: self._ukaz(i, not N[i], t))
         most = lambda vpr, *a: pod("res", naslov=vpr, fn=lambda t: self._most(*a, t=t))
+        glasnost = (T("Glasnost"), "%d %%" % s.radio.glasnost, pod("glasnost"))
         if k == "koren":
-            r = [(T("Radio"), s.radio.ime() if s.radio.on else T("izklopljeno"), pod("radio")), (T("Nočni način"), dane(N["night"]), pre("night"))]
+            r = [glasnost, (T("Radio"), s.radio.ime() if s.radio.on else T("izklopljeno"), pod("radio")), (T("Nočni način"), dane(N["night"]), pre("night"))]
             if s.vozi(t):
                 return r + [nazaj]
 
@@ -2858,7 +2879,7 @@ class Meni:
         if k == "radio":
             R = s.radio
             return [(T("Ustavi") if R.on else T("Predvajaj"), R.ime(), lambda t: self._ukaz("radio", "stop" if R.on else "play", t)),
-                    (T("Naslednja postaja"), "", lambda t: self._ukaz("radio", "next", t)),
+                    glasnost, (T("Naslednja postaja"), "", lambda t: self._ukaz("radio", "next", t)),
                     (T("Vse postaje"), "%d" % len(R.postaje), pod("postaje", i=R.i)), nazaj]
         if k == "postaje":
             R = s.radio
@@ -2913,6 +2934,11 @@ class Meni:
         p, r = self.pot[-1], False
         if arg == "hold":
             self._nazaj()
+        elif p["k"] == "glasnost":
+            if arg == "press":
+                self._nazaj()
+            else:
+                r = self._ukaz("volume", min(100, max(0, self.s.radio.glasnost + 5 * arg)), t)
         elif p["k"] == "stevilo":
             if arg == "press":
                 self._nazaj()
@@ -2945,7 +2971,7 @@ class Meni:
         return r
 
     NASLOVI = {"koren": "MENI", "radio": "RADIO", "postaje": "RADIO", "tema": "TEMA", "servis": "SERVIS OPRAVLJEN", "umeri": "UMERJANJE",
-               "gorivo": "GORIVO", "brisi": "IZBRIŠI UMERITEV", "km": "KILOMETRI"}
+               "gorivo": "GORIVO", "brisi": "IZBRIŠI UMERITEV", "km": "KILOMETRI", "glasnost": "GLASNOST"}
 
     def podatki(self, t):
         """Slovar za izris ali None, ko je meni zaprt."""
@@ -2955,7 +2981,9 @@ class Meni:
         o = {"naslov": self.T("Res?") + "  " + self.T(p["naslov"]) if p["k"] == "res" else self.T(p["naslov"]) if p["k"] == "stevilo" else self.T(self.NASLOVI[p["k"]]),
              "hitrost": "%d km/h" % round(s.D["speed"]) if s.vozi(t) else "", "obv": self.obv if t < self.obv_do else "",
              "noga": self.T("vrti: izbira  ·  pritisni: potrdi  ·  drži: nazaj")}
-        if p["k"] == "stevilo":
+        if p["k"] == "glasnost":
+            o["stevilo"], o["delez"] = "%d %%" % s.radio.glasnost, s.radio.glasnost / 100.0
+        elif p["k"] == "stevilo":
             o["stevilo"] = "%d %s" % (p["v"], p["enota"])
         elif p["k"] == "km":
             o["km"], o["i"] = list(p["st"]), p["i"]
@@ -3002,6 +3030,10 @@ class MeniOkno:
         if "stevilo" in m:
             b = m["stevilo"]
             d.text((W / 2, H * .5), b, font=self._pis(e * 1.7), fill=B(255, 255, 255), anchor="mm")
+            if "delez" in m:
+                d.rectangle((rob * 2, H * .7, W - rob * 2, H * .74), fill=B(40, 46, 53))
+                if m["delez"] > 0:
+                    d.rectangle((rob * 2, H * .7, rob * 2 + (W - rob * 4) * m["delez"], H * .74), fill=B(255, 173, 69))
         elif "km" in m:
             n = len(m["km"])
             sk = (W - 2 * rob) / n
@@ -3079,6 +3111,8 @@ class Stanje:
         self.dnevnik = []                        # dogodki te vožnje (stran SERVIS)
         self.govor = povej_glasno
         self.radio = Radio(os.path.dirname(self.nast.pot), self.nast["radioI"])
+        self.radio.glasno(self.nast["glasn"])
+        GLASNOST[0] = self.radio.glasnost
         self.stoji_od, self.varuje, self.varovanje_t = 0.0, False, -1e9
         self.smer = str(nastavitve().get("smer", "") or "")
         self.obvesti = poslji_obvestilo
@@ -3533,6 +3567,10 @@ class Stanje:
             if self.nast["radioI"] != R.i:
                 self.nast.nastavi("radioI", R.i)
             self.povej("Radio: " + R.ime() + (" – " + tr(J, R.napaka) if R.napaka else "") if (R.on or R.napaka or arg == "next") else tr(J, "Radio ustavljen"), t, 3.0)
+        elif cmd == "volume" and isinstance(arg, int) and not isinstance(arg, bool) and 0 <= arg <= 100:
+            self.nast.nastavi("glasn", arg)
+            GLASNOST[0] = arg
+            self.radio.glasno(arg)
         elif cmd == "sentrytest":
             self._dogodek_varovanja("preizkus – zaznano gibanje", t)
         elif cmd == "theme":
