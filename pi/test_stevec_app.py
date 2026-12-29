@@ -545,6 +545,9 @@ if A.mapa_teme("original"):
     preveri("Tema: ista tema še enkrat ne sestavlja podobe znova", s.ukaz("theme", "original", 1.0) is False)
     preveri("Tema: neznana ali nevarna oznaka se zavrne", s.ukaz("theme", "../../etc", 1.0) is False and s.ukaz("theme", "nimam", 1.0) is False and n["tema"] == "original" and A.mapa_teme(5) is None)
     s.sprejmi({"speed": 50.0, "rpm": 2.0}, 2.0); s.korak(.1, 2.0)
+    _r = A.RisarTema(1920, 720, {}, 1.0, A.mapa_teme("globina")); _s = A.Stanje(); _s.sprejmi({"speed": 60, "volt": 14.1}, 1.0); _d = _s.korak(.03, 1.1)
+    _i = _r.narisi(_d, 0.0)
+    preveri("Tema Globina 3D: slika prave velikosti, vsak kazalec ima senco, napetost pride do napisa", _i.size == (_r.w, _r.h) and all(k.get("senca") for k in _r.kaz) and len(_r.kaz) == 4 and _r._besedila(_d)["volt_v"].startswith("14"))
     preveri("Tema: med vožnjo se ne menja", s.ukaz("theme", "retroskin", 2.0) is False and n["tema"] == "original")
     r = A.naredi_risarja(1920, 720, {}, 1.0, "original")
     preveri("Tema: risar iz paketa, slika čez celo polje 1920 x 619", isinstance(r, A.RisarTema) and (r.w, r.h) == (1920, 619) and r.y0 == 50, (r.w, r.h, r.y0))
@@ -631,7 +634,7 @@ if A.mapa_teme("original"):
     class _V:
         def vozi(self, t): return True
     preveri("Uvodni video: med vožnjo se ne predvaja", A.predvajaj_uvod(_Z(), 1920, 1080, {}, _V(), 1.0) == 0)
-    preveri("Tema: seznam tem na daljincu ima vseh devet", [x[0] for x in s.za_daljinec(1.0)["themes"]] == ["retroskin", "original", "vfd", "minimal", "center", "arcs", "lok", "trak", "kamper"], s.za_daljinec(1.0)["themes"])
+    preveri("Tema: seznam tem na daljincu ima vseh deset", [x[0] for x in s.za_daljinec(1.0)["themes"]] == ["retroskin", "original", "vfd", "minimal", "center", "arcs", "lok", "trak", "kamper", "globina"], s.za_daljinec(1.0)["themes"])
     preveri("Tema: nočni način in pokvarjen paket", A.naredi_risarja(800, 480, {}, .55, "original").w == 800 and type(A.naredi_risarja(800, 480, {}, 1.0, "nimam")) is A.Risar)
 
 # 5. izris: lega, zaplate, nočni način

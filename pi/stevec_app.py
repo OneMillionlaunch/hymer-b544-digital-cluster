@@ -51,7 +51,7 @@ NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oil
 OBJR = {"vib": {"hz": (0, 300), "q": (0, 1), "a": (0, 4)}, "gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000), "ac": (0, 5000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
         "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
                  "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
-APPV = "A1.12"
+APPV = "A1.13"
 REZERVOAR = 70.0         # litri, če prostornina ni vpisana v daljincu (Ducato 280/290: 70 l)
 SERV = [("olje", "Olje in filter", 10000), ("zrak", "Zračni filter", 20000), ("gorivo", "Filter goriva", 20000), ("jermen", "Zobati jermen", 60000)]
 MEJE = {"headMax": 115, "egtMax": 650, "oilIdle": .5, "oilHi": 1.2, "voltMin": 13.2, "riseMax": .4}   # kot LIMDEF v index.html
@@ -127,7 +127,7 @@ EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PO
       "Nova različica števca": "New cluster version", "namestila se bo, ko bo avtodom parkiran": "it will install when the motorhome is parked",
       "Nameščam različico": "Installing version",
       "Poslušam …": "Listening…", "Glasovni ukaz": "Voice command", "Te teme v aplikaciji ni": "This theme is not in the app",
-      "Retro (glavna)": "Retro (main)", "Osrednji merilnik": "Centre gauge", "Odprti loki": "Open arcs", "Vodoravni lok": "Horizontal sweep", "Trak obratov": "Rev ribbon", "Avtodom": "Motorhome",
+      "Retro (glavna)": "Retro (main)", "Osrednji merilnik": "Centre gauge", "Odprti loki": "Open arcs", "Vodoravni lok": "Horizontal sweep", "Trak obratov": "Rev ribbon", "Avtodom": "Motorhome", "Globina 3D": "Deep 3D",
       "NAVIGACIJA": "NAVIGATION", "Ni poti": "No route", "Pot pošlji iz aplikacije Smer na telefonu.": "Send a route from the Smer app on the phone.",
       "Prihod": "Arrival", "Radar": "Speed camera", "IZVEN POTI": "OFF ROUTE", "Cilj": "Destination", "Naprej": "Straight on",
       "Pot iz Smeri": "Route from Smer", "Navigacija končana": "Navigation finished", "KODA ZA SMER": "CODE FOR SMER",
@@ -2218,7 +2218,8 @@ def _inv3(m):
 
 
 TEME = (("retroskin", "Retro (glavna)"), ("original", "Original 1991"), ("vfd", "Retro VFD"), ("minimal", "Minimal Digital"),
-        ("center", "Osrednji merilnik"), ("arcs", "Odprti loki"), ("lok", "Vodoravni lok"), ("trak", "Trak obratov"), ("kamper", "Avtodom"))
+        ("center", "Osrednji merilnik"), ("arcs", "Odprti loki"), ("lok", "Vodoravni lok"), ("trak", "Trak obratov"), ("kamper", "Avtodom"),
+        ("globina", "Globina 3D"))
 
 
 def mapa_teme(ime):
@@ -2364,6 +2365,9 @@ class RisarTema(Risar):
                 O, Pm = (cx, cy), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
             self.kaz.append({"kljuc": z["kljuc"], "deli": z["deli"], "im": im, "p": (px_, py_), "C": (cx, cy), "O": O, "Pm": Pm, "ref": z["ref"],
                              "kot": z["kot"], "obm": obm, "pokrovi": [], "napisi": [], "vrsta": "kazalec"})
+            if z.get("senca"):                                 # senca kazalca: zasuka se enako, odmik ostane vedno v isto smer (luč od zgoraj)
+                q = z["senca"]
+                self.kaz[-1]["senca"] = (mer(odpri(q["slika"], "RGBA")), (q["os_slike"][0] * self.kx, q["os_slike"][1] * self.ky), (q["dx"] * self.kx, q["dy"] * self.ky))
         self.pokrovi = []
         for z in T.get("pokrovi", []):
             im = temni(mer(odpri(z["slika"], "RGBA")))
@@ -2678,23 +2682,27 @@ class RisarTema(Risar):
             return o[0], o[1], kos
         fi = math.radians(kot - z["ref"])
         c, s_ = math.cos(fi), math.sin(fi)
-        (px_, py_), (cx, cy), (ox, oy) = z["p"], z["C"], z["O"]
+        (cx, cy), (ox, oy) = z["C"], z["O"]
         Tr = lambda x, y: [[1, 0, x], [0, 1, y], [0, 0, 1]]
-        F = _m3(Tr(ox, oy), _m3(z["Pm"], _m3(Tr(cx - ox, cy - oy), _m3([[c, -s_, 0], [s_, c, 0], [0, 0, 1]], Tr(-px_, -py_)))))
-        w, h = z["im"].size
-        xs, ys = [], []
-        for a, b in ((0, 0), (w, 0), (w, h), (0, h)):
-            ww = F[2][0] * a + F[2][1] * b + F[2][2]
-            xs.append((F[0][0] * a + F[0][1] * b + F[0][2]) / ww)
-            ys.append((F[1][0] * a + F[1][1] * b + F[1][2]) / ww)
-        bx0, by0 = max(o[0], int(math.floor(min(xs))) - 1), max(o[1], int(math.floor(min(ys))) - 1)
-        bx1, by1 = min(o[2], int(math.ceil(max(xs))) + 1), min(o[3], int(math.ceil(max(ys))) + 1)
-        if bx1 > bx0 and by1 > by0:
-            Mi = _m3(_inv3(F), Tr(bx0, by0))
-            n = Mi[2][2]
-            k = z["im"].transform((bx1 - bx0, by1 - by0), Image.PERSPECTIVE,
-                                  (Mi[0][0] / n, Mi[0][1] / n, Mi[0][2] / n, Mi[1][0] / n, Mi[1][1] / n, Mi[1][2] / n, Mi[2][0] / n, Mi[2][1] / n), Image.BICUBIC)
-            kos.paste(k, (bx0 - o[0], by0 - o[1]), k)
+        plasti = [(z["im"], z["p"], (0, 0))]
+        if z.get("senca"):
+            plasti.insert(0, z["senca"])
+        for im, (px_, py_), (dx, dy) in plasti:
+            F = _m3(Tr(ox + dx, oy + dy), _m3(z["Pm"], _m3(Tr(cx - ox, cy - oy), _m3([[c, -s_, 0], [s_, c, 0], [0, 0, 1]], Tr(-px_, -py_)))))
+            w, h = im.size
+            xs, ys = [], []
+            for a, b in ((0, 0), (w, 0), (w, h), (0, h)):
+                ww = F[2][0] * a + F[2][1] * b + F[2][2]
+                xs.append((F[0][0] * a + F[0][1] * b + F[0][2]) / ww)
+                ys.append((F[1][0] * a + F[1][1] * b + F[1][2]) / ww)
+            bx0, by0 = max(o[0], int(math.floor(min(xs))) - 1), max(o[1], int(math.floor(min(ys))) - 1)
+            bx1, by1 = min(o[2], int(math.ceil(max(xs))) + 1), min(o[3], int(math.ceil(max(ys))) + 1)
+            if bx1 > bx0 and by1 > by0:
+                Mi = _m3(_inv3(F), Tr(bx0, by0))
+                n = Mi[2][2]
+                k = im.transform((bx1 - bx0, by1 - by0), Image.PERSPECTIVE,
+                                 (Mi[0][0] / n, Mi[0][1] / n, Mi[0][2] / n, Mi[1][0] / n, Mi[1][1] / n, Mi[1][2] / n, Mi[2][0] / n, Mi[2][1] / n), Image.BICUBIC)
+                kos.paste(k, (bx0 - o[0], by0 - o[1]), k)
         for x, y, im in z["pokrovi"]:
             kos.paste(im, (x - o[0], y - o[1]), im)
         for t in z["napisi"]:                                  # napis v okencu nad kazalcem
@@ -3448,7 +3456,7 @@ class Stanje:
                 vrstice.append(tr(J, "DALJINEC") + "  " + (self.daljinec["url"] + "   " if self.daljinec["url"] else "") + "PIN " + self.daljinec["pin"])
             vrh = vrstice[int(t / 4) % len(vrstice)] if vrstice else ""
             return {"speed": D["speed"], "rpm": D["rpm"], "fuel": D["fuel"], "temp": D["temp"], "odo": S["odo"], "trip": S["trip"],
-                    "cons": S["cons"], "tank": S.get("tank"), "lamps": lamps, "info": self._info(t), "opomba": opomba, "vrh": vrh, "test": test,
+                    "cons": S["cons"], "tank": S.get("tank"), "volt": S["volt"] if self.svez("volt", t, 5.0) else None, "lamps": lamps, "info": self._info(t), "opomba": opomba, "vrh": vrh, "test": test,
                     "dnevni": tr(J, "dnevni"), "alarm": self._alarm_vrstica(t),
                     "temp_ni": zivo and not self.svez("temp", t), "fuel_ni": zivo and not self.svez("fuel", t),
                     "tOut": S.get("tOut") if self.svez("tOut", t) else None, "egt": S.get("egt") if self.svez("egt", t) else None,
