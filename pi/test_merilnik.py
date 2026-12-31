@@ -76,6 +76,10 @@ m.esp({"speed": 50.0}, u.t); u.t += 0.1; m.esp({"speed": 50.0}, u.t)
 preveri("Med vožnjo so ukazi zavrnjeni", m.ukaz("trip0", None) == (False, "vozi"))
 
 # 5. samo GPS: 20 km pri 90 km/h, potem mirovanje s plešočim signalom
+preveri("Milje: vsak vpis se pokaže enako, tudi po zaokrožitvi na 0,01 km", all(M.v_mi(round(M.v_km(v), 2)) == v for v in range(0, 1000000, 97)))
+m = nov()[0]; preveri("Milje: prvi vnos in stanje", m.ukaz("odoset", {"mi": 116465}) == (True, "ok") and m.stanje()["odoMi"] == 116465 and abs(m.odo - 187432) < 2)
+preveri("Milje: popravek s potrditvijo", m.ukaz("odofix", {"zdaj": 1, "novo": 5, "enota": "mi"}) == (False, "potrditev") and m.ukaz("odofix", {"zdaj": 116465, "novo": 116470, "enota": "mi"})[0] and m.stanje()["odoMi"] == 116470)
+preveri("Milje: napačni vnosi so zavrnjeni", not nov()[0].ukaz("odoset", {"mi": 1.5})[0] and not nov()[0].ukaz("odoset", {"mi": True})[0] and not nov()[0].ukaz("odoset", {"km": 5})[0])
 m, u = nov(); m.ukaz("odoset", 100000); m.ukaz("gpsonly", True)
 tocka = (45.55, 13.73)
 for i in range(800):

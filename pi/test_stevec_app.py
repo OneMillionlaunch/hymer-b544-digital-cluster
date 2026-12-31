@@ -752,6 +752,26 @@ if A.mapa_teme("original"):
 # 5. izris: lega, zaplate, nočni način
 preveri("Lega v načinu TOVIS", [round(v, 1) for v in A.polje(1920, 1080, {"tovis": True})] == [0.0, 32.2, 1476.9, 303.7])
 preveri("Zaslon 12,3\": polna širina", [round(v, 1) for v in A.polje(1920, 720, {})] == [0.0, 0.0, 1920.0, 720.0] and [round(v, 1) for v in A.polje(1920, 1080, {})] == [0.0, 230.3, 1920.0, 619.4])
+# 4m. milje: prikaz, skala, vnos stanja, navigacija; meritve ostanejo v kilometrih
+_n = A.AppNast(tempfile.mkdtemp()); _s = A.Stanje(_n); _km = {"speed": 96.56, "rpm": 2.0, "fuel": .5, "temp": .5, "odo": 160934.41, "trip": 16.0934}
+preveri("Enote: privzeto kilometri", _n["enota"] == "km" and _s.za_daljinec(1.0)["unit"] == "km")
+_s.sprejmi(dict(_km, speed=0.0), 1.0); preveri("Enote: ukaz unit zahteva novo podobo in se shrani", _s.ukaz("unit", "mi", 1.0) is True and A.AppNast(os.path.dirname(_n.pot))["enota"] == "mi" and _s.ukaz("unit", "mi", 1.0) is False)
+_s.sprejmi(_km, 2.0); preveri("Enote: med vožnjo se ne menjajo, napačna vrednost se zavrne", _s.ukaz("unit", "km", 2.0) is False and _n["enota"] == "mi" and _s.ukaz("unit", "ft", 20.0) is False)
+_d = _s.korak(.03, 2.0); _d["speed"] = 96.56; _d["pot_max"] = 96.56
+for _t, _ in A.TEME:
+    for _v in ((1920, 720), (1920, 620)):
+        _r = A.naredi_risarja(*_v, {}, 1.0, _t); _z = [q for g_ in _r.kaz for q in (g_["clani"] if g_["vrsta"] == "skupina" else [g_]) if q["kljuc"] == "speed"]
+        _del = [_r._stanje_dela(q, _d) for q in _z]; _dig = [v for q, v in zip(_z, _del) if q["vrsta"] in ("stevilka", "celice")]
+        A.nastavi_enote("km"); _rk = A.naredi_risarja(*_v, {}, 1.0, _t); _zk = [q for g_ in _rk.kaz for q in (g_["clani"] if g_["vrsta"] == "skupina" else [g_]) if q["kljuc"] == "speed"]
+        _120 = [_rk._stanje_dela(q, {"speed": 120.0}) for q in _zk]; A.nastavi_enote("mi")
+        preveri("Milje, tema %s %d: ozadje in številke v mph" % (_t, _v[1]), isinstance(_r, A.RisarTema) and all(v == 60 for v in _dig) and _r.bg.tobytes() != _rk.bg.tobytes())
+        if _t not in ("kamper", "lok"):                        # 60 mph stoji na isti črtici kot 120 km/h
+            preveri("Milje, tema %s %d: kazalec 60 mph na pravi črtici" % (_t, _v[1]), all(abs(a - b) < .2 for q, a, b in zip(_z, _del, _120) if q["vrsta"] not in ("stevilka", "celice")), (_del, _120))
+_b = A.naredi_risarja(1920, 720, {}, 1.0, "center")._besedila(_d)
+preveri("Milje: števec, dnevni, največja hitrost", _b["odo_t"].endswith(" mi") and _b["odo_s"].replace(".", "").replace(",", "") == "100000" and _b["trip_km"] == "10,0 mi" and _b["max"] == "60 mph", _b)
+preveri("Milje: britanske omejitve hitrosti", [A.omejitev(v) for v in (48, 48.28, 64, 80.47, 113, 50)] == [30, 30, 40, 50, 70, 31])
+preveri("Milje: poraba v mpg", A.poraba_b(9.6) == "29 mpg", A.poraba_b(9.6))
+A.nastavi_enote("km"); _s.nast.nastavi("enota", "km")
 for _t, _ in A.TEME:                                         # cel zaslon: brez črnih robov, krog merilnika ostane krog
     _r = A.naredi_risarja(1920, 720, {}, 1.0, _t)
     _slika = os.path.isfile(os.path.join(A.mapa_teme(_t), "cel", "tema.json"))

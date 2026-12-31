@@ -51,7 +51,7 @@ NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oil
 OBJR = {"vib": {"hz": (0, 300), "q": (0, 1), "a": (0, 4)}, "gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000), "ac": (0, 5000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
         "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
                  "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
-APPV = "A1.18"
+APPV = "A1.19"
 REZERVOAR = 70.0         # litri, če prostornina ni vpisana v daljincu (Ducato 280/290: 70 l)
 SERV = [("olje", "Olje in filter", 10000), ("zrak", "Zračni filter", 20000), ("gorivo", "Filter goriva", 20000), ("jermen", "Zobati jermen", 60000)]
 MEJE = {"headMax": 115, "egtMax": 650, "oilIdle": .5, "oilHi": 1.2, "voltMin": 13.2, "riseMax": .4}   # kot LIMDEF v index.html
@@ -110,7 +110,7 @@ EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PO
       "Voda, plin, temperature": "Water, gas, temperatures", "Čista voda": "Fresh water", "Odpadna voda": "Grey water",
       "Zunaj": "Outside", "Znotraj": "Inside", "Libela": "Level", "Bočno": "Sideways", "Vzdolžno": "Lengthwise",
       "razlika": "difference", "Ni tipala nagiba": "No tilt sensor", "RAVNO": "LEVEL", "Prikaz": "Display",
-      "Jezik": "Language", "Nočni način": "Night mode", "Glasovna opozorila": "Voice alerts",
+      "Jezik": "Language", "Enote": "Units", "Nočni način": "Night mode", "Glasovna opozorila": "Voice alerts",
       "Varovanje ob parkiranju": "Parking guard", "Samodejni prikaz kamer": "Automatic camera view", "Samodejni zemljevid med vožnjo": "Automatic map while driving", "DA": "YES", "NE": "NO",
       "Zaščita motorja – meje": "Engine protection – limits", "EGT opozorilo": "EGT warning",
       "Tlak olja v prostem teku": "Oil pressure at idle", "Tlak olja nad 1200 /min": "Oil pressure above 1200 rpm",
@@ -148,7 +148,7 @@ def tr(jezik, b):
 
 class AppNast:
     """Nastavitve aplikacije, ki morajo preživeti ponovni zagon (app_stanje.json)."""
-    PRIVZETO = {"night": False, "lang": "sl", "servis": {}, "sentry": False, "voice": False, "auto": True, "zemauto": True, "radioI": 0, "ckey": "", "cmdN": 0, "tema": "retroskin", "zaslon": [], "daljinec_ok": False, "hlajenje": False, "svD": 1.0, "svN": .55, "glasn": 70}
+    PRIVZETO = {"night": False, "lang": "sl", "enota": "km", "servis": {}, "sentry": False, "voice": False, "auto": True, "zemauto": True, "radioI": 0, "ckey": "", "cmdN": 0, "tema": "retroskin", "zaslon": [], "daljinec_ok": False, "hlajenje": False, "svD": 1.0, "svN": .55, "glasn": 70}
 
     def __init__(self, mapa=None):
         self.pot = os.path.join(mapa or HERE, "app_stanje.json")
@@ -213,6 +213,51 @@ def nastavi_jezik(jezik):
     DEC = "." if jezik == "en" else ","
 
 
+KM_MI = 0.621371192
+MILJE = False                                # enote prikaza; meritve in shranjene vrednosti so vedno v kilometrih
+
+
+def nastavi_enote(enota):
+    global MILJE
+    MILJE = enota == "mi"
+
+
+def enot(km):
+    """Kilometri (ali km/h) v prikazani enoti."""
+    return km * KM_MI if MILJE else km
+
+
+def celi(km):
+    """Stanje števca kot celo število v prikazani enoti (majhen dodatek: vpisane milje se po pretvorbi pokažejo enake)."""
+    return int(km * KM_MI + 1e-4) if MILJE else int(km)
+
+
+def ed():
+    return "mi" if MILJE else "km"
+
+
+def eh():
+    return "mph" if MILJE else "km/h"
+
+
+def kratka(m, korak=10):
+    """Kratka razdalja v metrih ali jardih, zaokrožena."""
+    return "%d yd" % (round(m * 1.0936 / korak) * korak) if MILJE else "%d m" % (round(m / korak) * korak)
+
+
+def omejitev(kmh):
+    """Omejitev hitrosti v prikazani enoti: britanske omejitve (30, 40 … mph) pridejo iz zemljevida v km/h, zato na najbližjih 5, če je blizu."""
+    if not MILJE:
+        return int(kmh)
+    v = kmh * KM_MI
+    return int(round(v / 5) * 5) if abs(v - round(v / 5) * 5) < .7 else int(round(v))
+
+
+def poraba_b(l100):
+    """Poraba: l/100 km ali britanske milje na galono."""
+    return "%s mpg" % fmt(282.481 / l100, 0) if MILJE and l100 > 0 else "%s l/100 km" % fmt(l100)
+
+
 def fmt(v, d=1):
     return ("%.*f" % (d, v)).replace(".", DEC)
 
@@ -239,7 +284,7 @@ class Zgodovina:
             self.v = []
 
     def dodaj(self, besedilo, km, t):
-        self.v.insert(0, "%s · %d km · %s" % (time.strftime("%d. %m. %Y %H:%M", time.localtime(t)), int(km), besedilo))
+        self.v.insert(0, "%s · %d %s · %s" % (time.strftime("%d. %m. %Y %H:%M", time.localtime(t)), celi(km), ed(), besedilo))
         del self.v[50:]
         try:
             tmp = self.pot + ".tmp"
@@ -516,7 +561,7 @@ class Navigacija:
             dolz = P["cum"][-1]
             nasl = next((k for k in P["steps"] if k["at"] > rs + 8 and k["t"] != "depart"), None)
             out = {"pot": True, "ime": P["name"], "izven": self.odmik > 80, "ocena": not ima_gps}
-            dm = lambda m: (fmt(m / 1000) + " km") if m >= 1000 else ("%d m" % (round(m / 10) * 10))
+            dm = lambda m: (fmt(enot(m / 1000)) + " " + ed()) if m >= (400 if MILJE else 1000) else kratka(m)
             if nasl:
                 m = nasl["m"]
                 out["puscica"] = "cilj" if nasl["t"] == "arrive" else "levo" if "left" in m else "desno" if "right" in m else "naprej"
@@ -526,14 +571,14 @@ class Navigacija:
             ost = max(0.0, dolz - rs)
             sek = ost / dolz * P["duration"] if P["duration"] and dolz else ost / 13
             out["prihod"] = time.strftime("%H:%M", time.localtime(int((t + sek) / 60) * 60))
-            out["ostanek"] = fmt(ost / 1000) + " km"
+            out["ostanek"] = fmt(enot(ost / 1000)) + " " + ed()
             naj = None
             for x in self.lim:
                 if x[0] <= rs <= x[1] and (naj is None or (x[3] if len(x) > 3 else 0) > (naj[3] if len(naj) > 3 else 0)):
                     naj = x
-            out["omejitev"] = int(naj[2]) if naj else None
+            out["omejitev"] = omejitev(naj[2]) if naj else None
             rad = min((x for x in self.cams if -30 < x[0] - rs < 700), key=lambda x: x[0] - rs, default=None)
-            out["radar"] = (max(0, int((rad[0] - rs) / 50) * 50), rad[1] if len(rad) > 1 and isinstance(rad[1], (int, float)) else None) if rad else None
+            out["radar"] = (max(0, int((rad[0] - rs) / 50) * 50), omejitev(rad[1]) if len(rad) > 1 and isinstance(rad[1], (int, float)) and rad[1] else None) if rad else None
             # pot kot črta: točke v metrih glede na vozilo (lega za prikaz), smer vožnje je gor
             pogled = 300.0 if hitrost < 35 else 500.0 if hitrost < 70 else 800.0
             c, cu = P["coords"], P["cum"]
@@ -1251,10 +1296,10 @@ class Risar:
         utrip = int(zdaj_ms / 357) % 2 == 0
         luci = tuple(sorted(k for k, v in st.get("lamps", {}).items()
                             if v and k in self.lucka_kos and (k not in UTRIPA or utrip or st.get("test"))))
-        odo = ("%06d" % int(st.get("odo", 0)))[-6:]
+        odo = ("%06d" % celi(st.get("odo", 0)))[-6:]
         poraba = st.get("cons") or 9.6
-        kl = (luci, odo, (st.get("dnevni") or "dnevni") + " " + fmt(st.get("trip", 0)) + " km", "—" if st.get("temp_ni") else "%d °C" % round(40 + st.get("temp", 0) * 100),
-              "—" if st.get("fuel_ni") else "%d km" % round(st.get("fuel", 0) * (st.get("tank") or REZERVOAR) / poraba * 100), st.get("info") or "", st.get("opomba") or "",
+        kl = (luci, odo, (st.get("dnevni") or "dnevni") + " " + fmt(enot(st.get("trip", 0))) + " " + ed(), "—" if st.get("temp_ni") else "%d °C" % round(40 + st.get("temp", 0) * 100),
+              "—" if st.get("fuel_ni") else "%d %s" % (round(enot(st.get("fuel", 0) * (st.get("tank") or REZERVOAR) / poraba * 100)), ed()), st.get("info") or "", st.get("opomba") or "",
               st.get("vrh") or "", st.get("dnevni") or "dnevni", st.get("alarm") or "")
         if kl == getattr(self, "_osn_kl", None):
             return self._osn, False
@@ -1536,8 +1581,8 @@ class Risar:
             if hit is not None and hit > n["omejitev"] + 3:
                 d.ellipse((lx - r - 4, ly - r - 4, lx + r + 4, ly + r + 4), outline=B(255, 60, 40), width=3)
         if n.get("radar"):
-            raz, lim = n["radar"]
-            b_ = "%s%s %s%d m" % (bes["radar"], " %d" % lim if lim else "", bes["cez"], raz)
+            raz_, lim = n["radar"]
+            b_ = "%s%s %s%s" % (bes["radar"], " %d" % lim if lim else "", bes["cez"], kratka(raz_, 50))
             sir = d.textlength(b_, font=f_ul) + 3 * rob
             d.rounded_rectangle((mx - sir / 2, yn, mx + sir / 2, yn + vis(f_ul) + rob), radius=rob, fill=B(168, 28, 20))
             d.text((mx - sir / 2 + 1.5 * rob, yn + rob / 2 - 2), b_, font=f_ul, fill=bela)
@@ -1564,7 +1609,7 @@ class Risar:
         zem = self._nav_zemljevid(im, p, self.nv_zem, maska)
         f_odo, f_trip = self.nv_f[0], self.nv_f[1]
         koti = self._koti(st)
-        odo = ("%06d" % int(st.get("odo", 0)))[-6:]
+        odo = ("%06d" % celi(st.get("odo", 0)))[-6:]
         for i, (ox, oy, nx, ny) in enumerate(self.NAV_OS):
             T = lambda x, y: (nx + (x - ox) * k, ny + (y - oy) * k)
             lice = self.nv_lice[i]
@@ -1579,7 +1624,7 @@ class Risar:
                 ax, ay = T(408, 403)
                 self._zamegljen(im, (ax, ay, 166 * k, 28 * k), "#0e171e", 1.0)
                 tx, ty = T(491, 425)
-                self._pisi(im, (st.get("dnevni") or "dnevni") + " " + fmt(st.get("trip", 0)) + " km", tx, ty, f_trip, "#dcecf2")
+                self._pisi(im, (st.get("dnevni") or "dnevni") + " " + fmt(enot(st.get("trip", 0))) + " " + ed(), tx, ty, f_trip, "#dcecf2")
             kz = self.nv_kaz.rotate(-koti[i][5], resample=Image.BILINEAR)
             if abs(self.razteg - 1) > .004:
                 kz = kz.resize((kz.size[0], max(2, int(round(kz.size[1] * self.razteg)))), Image.BILINEAR)
@@ -1695,7 +1740,7 @@ class Risar:
         prek = n.get("omejitev") and p["hitrost"] is not None and p["hitrost"] > n["omejitev"] + 3
         d.text((cx - d.textlength(hit, font=f_h) / 2, y1), hit, font=f_h, fill=B(255, 90, 74) if prek else bela)
         y = y1 + vis(f_h) + 2
-        d.text((cx - d.textlength("km/h", font=f_m) / 2, y), "km/h", font=f_m, fill=siva)
+        d.text((cx - d.textlength(eh(), font=f_m) / 2, y), eh(), font=f_m, fill=siva)
         y += vis(f_m) + rob
         if n.get("omejitev"):
             r = max(18, int(h * .075))
@@ -1710,8 +1755,8 @@ class Risar:
             d.text((xt, y + vis(f_s) + 2), n["ostanek"], font=f_n, fill=siva)
         y += 2 * r + rob
         if n.get("radar"):
-            raz, lim = n["radar"]
-            b = "%s%s %s%d m" % (bes["radar"], " %d" % lim if lim else "", bes["cez"], raz)
+            raz_, lim = n["radar"]
+            b = "%s%s %s%s" % (bes["radar"], " %d" % lim if lim else "", bes["cez"], kratka(raz_, 50))
             d.rounded_rectangle((x1 + rob, y, x2 - rob, y + vis(f_n) + rob), radius=rob // 2, fill=B(168, 28, 20))
             d.text((cx - d.textlength(b, font=f_n) / 2, y + rob // 2 - 2), b, font=f_n, fill=bela)
             y += vis(f_n) + 2 * rob
@@ -2360,6 +2405,21 @@ class RisarTema(Risar):
         self.mapa = mapa
         with open(os.path.join(mapa, "tema.json"), encoding="utf-8") as f:
             T = self.T = json.load(f)
+        # skala v miljah: krpa čez ozadje (številke 0–90 mph) in druga delitev kazalca, loka ali stolpca hitrosti
+        mi = None
+        if MILJE:
+            with open(os.path.join(mapa, "mi.json"), encoding="utf-8") as f:
+                mi = json.load(f)
+            for z in (T.get("kazalci") or []) + (T.get("loki") or []) + (T.get("stolpci") or []):
+                if z["kljuc"] == "speed":
+                    z["deli"] = mi["deli"] / KM_MI
+                    if mi.get("tabela"):
+                        z["kot"]["tabela"] = mi["tabela"]
+            for z in T.get("stevilke") or []:
+                if z.get("enota") and z["enota"]["b"].strip() in ("km/h", "km"):
+                    z["enota"] = dict(z["enota"], b=z["enota"]["b"].replace("km/h", "mph").replace("km", "mi"))
+            if mi.get("pokrov"):
+                T["pokrovi"][0]["slika"] = mi["pokrov"]
         px, py, pw_, ph = polje(zw, zh, n)
         self.zw, self.zh = int(zw), int(zh)
         self.x0, self.y0 = int(round(px)), int(round(py))
@@ -2372,7 +2432,11 @@ class RisarTema(Risar):
         odpri = lambda ime, nacin: Image.open(os.path.join(mapa, ime)).convert(nacin)
         mer = lambda im: im.resize((max(1, int(round(im.size[0] * self.kx))), max(1, int(round(im.size[1] * self.ky)))), Image.LANCZOS)
         ozadje = "ozadje_en.png" if jezik == "en" and os.path.isfile(os.path.join(mapa, "ozadje_en.png")) else "ozadje.png"   # napisi v sliki
-        self.bg = temni(odpri(ozadje, "RGB").resize((self.w, self.h), Image.LANCZOS))
+        bg = odpri(ozadje, "RGB")
+        if mi:
+            k_ = odpri("mi.png", "RGBA")
+            bg.paste(k_, (mi["x"], mi["y"]), k_)
+        self.bg = temni(bg.resize((self.w, self.h), Image.LANCZOS))
         self.lucka_kos = {}
         for ime, (x, y) in T.get("lucke", {}).items():
             self.lucka_kos[ime] = (int(round(x * self.kx)), int(round(y * self.ky)), temni(mer(odpri("l_%s.png" % ime, "RGBA"))))
@@ -2513,38 +2577,38 @@ class RisarTema(Risar):
 
     def _besedila(self, st):
         poraba = st.get("cons") or 9.6
-        tis = "{:,}".format(int(st.get("odo", 0))).replace(",", "." if DEC == "," else ",")
+        tis = "{:,}".format(celi(st.get("odo", 0))).replace(",", "." if DEC == "," else ",")
         sek = int(st.get("pot_sek") or 0)
         info = st.get("info") or ""
         zun = "—" if st.get("tOut") is None else fmt(st["tOut"]) + " °C"
-        dos = "—" if st.get("fuel_ni") else "%d km" % round(st.get("fuel", 0) * (st.get("tank") or REZERVOAR) / poraba * 100)
-        return {"trip_km": fmt(st.get("trip", 0)) + " km", "max": "%d km/h" % round(st["pot_max"]) if (st.get("pot_max") or 0) > 2 else "—",
+        dos = "—" if st.get("fuel_ni") else "%d %s" % (round(enot(st.get("fuel", 0) * (st.get("tank") or REZERVOAR) / poraba * 100)), ed())
+        return {"trip_km": fmt(enot(st.get("trip", 0))) + " " + ed(), "max": "%d %s" % (round(enot(st["pot_max"])), eh()) if (st.get("pot_max") or 0) > 2 else "—",
                 "cas": "%d:%02d h" % (sek // 3600, sek // 60 % 60), "info34": info[:33] + "…" if len(info) > 34 else info,
-                "odo_t": tis + " km", "odo_s": tis, "zunaj": (st.get("zunaj") or "Zunaj") + " " + zun, "zunaj_v": zun,
+                "odo_t": tis + " " + ed(), "odo_s": tis, "zunaj": (st.get("zunaj") or "Zunaj") + " " + zun, "zunaj_v": zun,
                 "egt": "EGT " + ("—" if st.get("egt") is None else "%d °C" % round(st["egt"])),
                 "temp_v": "—" if st.get("temp_ni") else "%d" % round(40 + st.get("temp", 0) * 100),
                 "gorivo_v": "—" if st.get("fuel_ni") else "%d" % round(max(0.0, min(1.0, st.get("fuel", 0))) * 100),
                 "gorivo_p": "—" if st.get("fuel_ni") else "%d %%" % round(max(0.0, min(1.0, st.get("fuel", 0))) * 100),
                 "doseg_d": (st.get("doseg_b") or "doseg") + " " + dos,
-                "trip": (st.get("dnevni") or "dnevni") + " " + fmt(st.get("trip", 0)) + " km",
+                "trip": (st.get("dnevni") or "dnevni") + " " + fmt(enot(st.get("trip", 0))) + " " + ed(),
                 "tempC": "—" if st.get("temp_ni") else "%d °C" % round(40 + st.get("temp", 0) * 100),
-                "doseg": "—" if st.get("fuel_ni") else "%d km" % round(st.get("fuel", 0) * (st.get("tank") or REZERVOAR) / poraba * 100),
+                "doseg": "—" if st.get("fuel_ni") else "%d %s" % (round(enot(st.get("fuel", 0) * (st.get("tank") or REZERVOAR) / poraba * 100)), ed()),
                 "info": st.get("info") or "",
                 "volt_v": "—" if not st.get("volt") else fmt(st["volt"]) + " V",
                 "zunaj_c": "—" if st.get("tOut") is None else "%d °C" % round(st["tOut"]),
-                "odo_trip": ("%06d" % int(st.get("odo", 0)))[-6:] + " km · " + (st.get("dnevni") or "dnevni") + " " + fmt(st.get("trip", 0)) + " km"}
+                "odo_trip": ("%06d" % celi(st.get("odo", 0)))[-6:] + " " + ed() + " · " + (st.get("dnevni") or "dnevni") + " " + fmt(enot(st.get("trip", 0))) + " " + ed()}
 
     @staticmethod
     def vrednost(kljuc, st):
         """Celo število, ki ga pokaže digitalni del (None = ni podatka)."""
         if kljuc == "speed":
-            return int(round(st.get("speed", 0)))
+            return int(round(enot(st.get("speed", 0))))
         if kljuc == "rpm":
             return int(round(max(0.0, min(9.9, st.get("rpm", 0))) * 10) * 100)
         if kljuc == "tempC":
             return None if st.get("temp_ni") else int(round(40 + st.get("temp", 0) * 100))
         if kljuc == "doseg":
-            return None if st.get("fuel_ni") else min(999, int(round(st.get("fuel", 0) * (st.get("tank") or REZERVOAR) / (st.get("cons") or 9.6) * 100)))
+            return None if st.get("fuel_ni") else min(999, int(round(enot(st.get("fuel", 0) * (st.get("tank") or REZERVOAR) / (st.get("cons") or 9.6) * 100))))
         return 0
 
     def _napis_razmik(self, besedilo, f, barva, razmik=0.0, sij=None):
@@ -2582,7 +2646,7 @@ class RisarTema(Risar):
         utrip = int(zdaj_ms / 357) % 2 == 0
         luci = tuple(sorted(k for k, v in st.get("lamps", {}).items()
                             if v and k in self.lucka_kos and (k not in UTRIPA or utrip or st.get("test"))))
-        odo = ("%06d" % int(st.get("odo", 0)))[-6:]
+        odo = ("%06d" % celi(st.get("odo", 0)))[-6:]
         bes = self._bes = self._besedila(st)
         kl = (luci, odo, tuple(sorted(bes.items())), st.get("opomba") or "", st.get("alarm") or "", st.get("vrh") or "")
         if kl == getattr(self, "_osn_kl", None):
@@ -2801,6 +2865,11 @@ class Meni:
     def T(self, b):
         return tr(self.s.nast["lang"], b)
 
+    @staticmethod
+    def _odo(M):
+        """Stanje števca, ki ga javlja most, v prikazani enoti."""
+        return int(M.get("odoMi", int(M.get("odo", 0) * KM_MI))) if MILJE else int(M.get("odo", 0))
+
     # ----- odpiranje, zapiranje -----
     @property
     def odprt(self):
@@ -2890,11 +2959,12 @@ class Meni:
                 return s.ukaz("page", "drive" if s.stran == "cam" else "cam", t)
             ime = next((i for x, i in TEME if x == N["tema"]), "")
             return r + [(T("Tema"), T(ime), pod("tema")), (T("Kamera"), "", kamera),
-                        (T("Dnevni kilometri na 0"), fmt(M["trip"]) + " km" if "trip" in M else "", most("Dnevni kilometri na 0", "trip0", None, "Dnevni kilometri so na 0")),
+                        (T("Dnevni kilometri na 0"), fmt(enot(M["trip"])) + " " + ed() if "trip" in M else "", most("Dnevni kilometri na 0", "trip0", None, "Dnevni kilometri so na 0")),
                         (T("Servis opravljen"), "", pod("servis")), (T("Varovanje"), dane(N["sentry"]), pre("sentry")),
                         (T("Glasovna opozorila"), dane(N["voice"]), pre("voice")), (T("Samodejna kamera"), dane(N["auto"]), pre("auto")),
                         (T("Samodejni zemljevid"), dane(N["zemauto"]), pre("zemauto")),
                         (T("Jezik"), "slovenščina" if N["lang"] == "sl" else "English", lambda t: self._ukaz("lang", "en" if N["lang"] == "sl" else "sl", t)),
+                        (T("Enote"), "mi · mph" if N["enota"] == "mi" else "km · km/h", lambda t: self._ukaz("unit", "km" if N["enota"] == "mi" else "mi", t)),
                         (T("Umerjanje"), "", pod("umeri")), nazaj]
         if k == "radio":
             R = s.radio
@@ -2916,15 +2986,16 @@ class Meni:
             r = []
             for i, ime, razmik in SERV:
                 se = N["servis"][i] + razmik - s.S["odo"] if i in N["servis"] and s.svez("odo", t, 5.0) else None
-                r.append((T(ime), "" if se is None else T("ZAMUJEN") if se < 0 else "%s %d km" % (T("čez"), se), pod("res", naslov=ime, fn=zabelezi(i))))
+                r.append((T(ime), "" if se is None else T("ZAMUJEN") if se < 0 else "%s %d %s" % (T("čez"), enot(se), ed()), pod("res", naslov=ime, fn=zabelezi(i))))
             return r + [nazaj]
         if k == "umeri":
             if not self.meril:
                 return [(T("Ni povezave z mostom"), "", lambda t: self._most(None)), nazaj]
-            km = [int(c) for c in "%07d" % min(9999999, int(M.get("odo", 0)))]
+            stanje = self._odo(M)
+            km = [int(c) for c in "%07d" % min(9999999, stanje)]
             shrani_t = lambda v, t: self._most("tempcal", v, t=t)
             shrani_r = lambda v, t: self._most("tank", v, t=t)
-            return [(T("Kilometri"), "%d km" % M.get("odo", 0), pod("km", st=km)),
+            return [(T("Kilometri"), "%d %s" % (stanje, ed()), pod("km", st=km)),
                     (T("Gorivo"), "" if M.get("gorivo") is None else "%d %%" % round(M["gorivo"] * 100), pod("gorivo")),
                     (T("Temperatura motorja"), "—" if M.get("temp") is None else "%d °C" % M["temp"],
                      pod("stevilo", naslov="Prava temperatura", v=min(130, max(40, M.get("temp") or 80)), mn=40, mx=130, enota="°C", fn=shrani_t)),
@@ -2976,10 +3047,10 @@ class Meni:
                 def shrani(t):
                     M = self.meril or {}
                     if M.get("vnesen"):
-                        self._most("odofix", {"zdaj": int(M.get("odo", 0)), "novo": novo}, t=t)
+                        self._most("odofix", dict({"zdaj": self._odo(M), "novo": novo}, **({"enota": "mi"} if MILJE else {})), t=t)
                     else:
-                        self._most("odoset", novo, t=t)
-                self._pod("res", naslov="%d km" % novo, fn=shrani, nazaj=2)
+                        self._most("odoset", {"mi": novo} if MILJE else novo, t=t)
+                self._pod("res", naslov="%d %s" % (novo, ed()), fn=shrani, nazaj=2)
         else:
             v = self.vrstice(t)
             p["i"] = min(p["i"], len(v) - 1)
@@ -2999,7 +3070,7 @@ class Meni:
             return None
         p, s = self.pot[-1], self.s
         o = {"naslov": self.T("Res?") + "  " + self.T(p["naslov"]) if p["k"] == "res" else self.T(p["naslov"]) if p["k"] == "stevilo" else self.T(self.NASLOVI[p["k"]]),
-             "hitrost": "%d km/h" % round(s.D["speed"]) if s.vozi(t) else "", "obv": self.obv if t < self.obv_do else "",
+             "hitrost": "%d %s" % (round(enot(s.D["speed"])), eh()) if s.vozi(t) else "", "obv": self.obv if t < self.obv_do else "",
              "noga": self.T("vrti: izbira  ·  pritisni: potrdi  ·  drži: nazaj")}
         if p["k"] == "glasnost":
             o["stevilo"], o["delez"] = "%d %%" % s.radio.glasnost, s.radio.glasnost / 100.0
@@ -3171,7 +3242,7 @@ class Stanje:
         slika, n, nap = self.kamera.stanje(t)
         raz = "%d cm" % round(S["rearDistance"]) if self.svez("rearDistance", t) and "rearDistance" in S else "—"
         return {"cam": {"n": n, "napaka": T(nap) if nap else "", "pogled": T(self.kam_pogled), "zadaj": self.kam_pogled == "ZADAJ",
-                        "hitrost": "%d km/h" % round(self.D["speed"]) if zivo else "—", "prestava": "R" if S.get("reverse") is True and self.svez("reverse", t) else "—",
+                        "hitrost": "%d %s" % (round(enot(self.D["speed"])), eh()) if zivo else "—", "prestava": "R" if S.get("reverse") is True and self.svez("reverse", t) else "—",
                         "razdalja": raz, "blizu": self.svez("rearDistance", t) and S.get("rearDistance", 999) < 50,
                         "video": (T(nap) if nap else "USB · " + T("slika sveža")),
                         "pomoc": T("USB zajemnik ni priklopljen ali manjka python3-opencv") if nap == "NI VIDEA" else T("Vodila so približna – niso umerjena na kamero."),
@@ -3212,7 +3283,7 @@ class Stanje:
         g = self.O.get("gps") if self.svez("gps", t, 3.0) else None
         d = self.nav.podatki(t, D["speed"], g is not None, T)
         lucke = [tr(J, OPOZ[k]) for k in OPOZ if self._luc(k, t)]
-        return {"nav": d, "naslov": T("NAVIGACIJA"), "hitrost": int(round(D["speed"])) if zivo else None,
+        return {"nav": d, "naslov": T("NAVIGACIJA"), "hitrost": int(round(enot(D["speed"]))) if zivo else None,
                 "zem": (_ZEM[0].verzija, bool(_ZEM[0].v_vrsti), 0 if _ZEM[0].stanje == "ok" else int(t / 3)) if _ZEM and _ZEM[0] else 0,   # nova ploščica -> nova slika; dokler zemljevida ni, nov poskus vsake 3 s (tudi ko vozilo stoji)
                 "gorivo": "%d %%" % round(D["fuel"] * 100) if self.svez("fuel", t, 5.0) else "—",
                 "temp": "%d °C" % round(40 + D["temp"] * 100) if self.svez("temp", t, 5.0) else "—", "lucke": lucke,
@@ -3555,6 +3626,11 @@ class Stanje:
             if self.nast["lang"] != arg:
                 self.nast.nastavi("lang", arg)
                 return self.nast["tema"] != "retroskin"         # teme imajo napise v sliki ozadja: podobo sestavi znova
+        elif cmd == "unit" and arg in ("km", "mi"):
+            if self.nast["enota"] != arg:
+                self.nast.nastavi("enota", arg)
+                nastavi_enote(arg)
+                return True                                     # številke na merilnikih so v sliki ozadja: podobo sestavi znova
         elif cmd == "boot":
             self.zagon_t = t
         elif cmd in ("sentry", "voice", "auto", "zemauto") and isinstance(arg, bool):
@@ -3609,7 +3685,7 @@ class Stanje:
         J = self.nast["lang"]
         return {"theme": self.nast["tema"] if self.nast["tema"] == "retroskin" or mapa_teme(self.nast["tema"]) else "retroskin", "page": self.stran, "sentry": self.nast["sentry"], "voice": self.nast["voice"],
                 "auto": self.nast["auto"], "zemauto": self.nast["zemauto"], "night": self.nast["night"], "ver": APPV, "speed": int(round(self.D["speed"])),
-                "demo": False, "moving": self.vozi(t), "lang": J, "side": {"a": "", "b": "", "list": []},
+                "demo": False, "moving": self.vozi(t), "lang": J, "unit": self.nast["enota"], "side": {"a": "", "b": "", "list": []},
                 "radio": {"on": self.radio.on, "i": self.radio.i, "list": [x["n"] for x in self.radio.postaje]}, "themes": [[k, tr(J, ime)] for k, ime in TEME if k == "retroskin" or mapa_teme(k)], "sideL": [],
                 "serv": [[i, tr(J, ime)] for i, ime, _ in SERV], "rej": self.zavrnjen}
 
@@ -3624,7 +3700,7 @@ class Stanje:
         dane = lambda b: T("DA") if b else T("NE")
         zivo = bool(self.zadnji_esp) and t - self.zadnji_esp < 3.0
         if self.stran == "service":
-            k1 = [(T("Hitrost"), v("speed", lambda x: fmt(x) + " km/h")), (T("Obrati"), v("rpm", lambda x: "%d /min" % round(x * 1000) + (" (" + T("ocena") + ")" if S.get("rpmEst") is True and sv("rpmEst") else ""))),
+            k1 = [(T("Hitrost"), v("speed", lambda x: fmt(enot(x)) + " " + eh())), (T("Obrati"), v("rpm", lambda x: "%d /min" % round(x * 1000) + (" (" + T("ocena") + ")" if S.get("rpmEst") is True and sv("rpmEst") else ""))),
                   (T("Tresljaji motorja"), "%s Hz · %s mg · %d %%" % (fmt(O["vib"]["hz"]), fmt(O["vib"]["a"] * 1000), round(O["vib"]["q"] * 100))
                    if sv("vib") and all(k in O.get("vib", {}) for k in ("hz", "q", "a")) else "—"),
                   (T("Hladilna tekočina"), v("temp", lambda x: "%d °C" % round(40 + x * 100))),
@@ -3644,7 +3720,7 @@ class Stanje:
                     k2.append((T(ime), T("ni zabeležen")))
                 elif sv("odo"):
                     se = self.nast["servis"][i] + razmik - S["odo"]
-                    k2.append((T(ime), T("ZAMUJEN"), "slabo") if se < 0 else (T(ime), "%s %d km" % (T("čez"), se)))
+                    k2.append((T(ime), T("ZAMUJEN"), "slabo") if se < 0 else (T(ime), "%s %d %s" % (T("čez"), enot(se), ed())))
                 else:
                     k2.append((T(ime), "—"))
             k3 = [(T("Podatki"), T("ŽIVI") if zivo else T("NI PODATKOV")) + (() if zivo else ("slabo",)),
@@ -3699,7 +3775,7 @@ class Stanje:
             k["servis"] = []
             if sv("odo") and "olje" in self.nast["servis"]:
                 se = self.nast["servis"]["olje"] + 10000 - S["odo"]
-                k["servis"].append(("oil-service", T("Menjava olja čez") if se >= 0 else T("Menjava olja"), "%d km" % se if se >= 0 else T("ZAMUJEN"), se < 0))
+                k["servis"].append(("oil-service", T("Menjava olja čez") if se >= 0 else T("Menjava olja"), "%d %s" % (enot(se), ed()) if se >= 0 else T("ZAMUJEN"), se < 0))
             if sv("roll") and sv("pitch"):
                 r, pt = S["roll"], S["pitch"]
                 dR, dP = 180.0 * math.tan(math.radians(r)), 345.0 * math.tan(math.radians(pt))          # cm: kolotek 1,80 m, medosje 3,45 m
@@ -3750,30 +3826,31 @@ class Stanje:
         if sv("tpms") and "tpms" in O:
             v.append(tr(J, "Pnevmatike") + " " + " / ".join(fmt(x) for x in O["tpms"]) + " bar")
         if sv("fuel"):
-            v.append("%s %s l/100 km · %s %d km" % (tr(J, "Poraba"), fmt(S["cons"]), tr(J, "doseg"), round(S["fuel"] * (S.get("tank") or REZERVOAR) / (S["cons"] or 9.6) * 100)))
+            v.append("%s %s · %s %d %s" % (tr(J, "Poraba"), poraba_b(S["cons"]), tr(J, "doseg"), round(enot(S["fuel"] * (S.get("tank") or REZERVOAR) / (S["cons"] or 9.6) * 100)), ed()))
         if sv("alt"):
             v.append("%s %d m" % (tr(J, "Višina"), round(S["alt"])) + (" · %s %s %%" % (tr(J, "naklon"), fmt(S.get("incline", 0), 0)) if sv("incline") else ""))
         P = self.pot
         if sv("trip"):
             # povprečje iz kilometrov TE vožnje: dnevni števec se ohrani čez ponovni zagon, čas vožnje pa ne
             # največja hitrost te vožnje (namesto povprečne – Danielova odločitev 18. 12.)
-            najv = "%d" % round(P["max"]) if P["max"] > 2 else "—"
-            v.append("%s %s km · max %s km/h · %d:%02d h" % (tr(J, "Vožnja"), fmt(S["trip"]), najv, P["sek"] // 3600, P["sek"] % 3600 // 60))
+            najv = "%d" % round(enot(P["max"])) if P["max"] > 2 else "—"
+            v.append("%s %s %s · max %s %s · %d:%02d h" % (tr(J, "Vožnja"), fmt(enot(S["trip"])), ed(), najv, eh(), P["sek"] // 3600, P["sek"] % 3600 // 60))
         if P["odo0"] is not None and sv("odo"):
             km, l = S["odo"] - P["odo0"], (P["gorivo0"] - S["fuel"]) * (S.get("tank") or REZERVOAR)
-            v.append("%s %s km · %s l · %s l/100" % (tr(J, "Od tankanja"), fmt(km, 0), fmt(l), fmt(l / km * 100)) if km > 2 and l > 0
-                     else "%s %s km" % (tr(J, "Od tankanja"), fmt(max(0, km))))
+            v.append("%s %s %s · %s l · %s" % (tr(J, "Od tankanja"), fmt(enot(km), 0), ed(), fmt(l), poraba_b(l / km * 100).replace(" km", "")) if km > 2 and l > 0
+                     else "%s %s %s" % (tr(J, "Od tankanja"), fmt(enot(max(0, km))), ed()))
         if sv("odo"):
             for i, ime, razmik in SERV:
                 if i in self.nast["servis"]:
                     se = self.nast["servis"][i] + razmik - S["odo"]
                     if se < 2000:
-                        v.append("%s: %s" % (tr(J, ime), tr(J, "ZAMUJEN") if se < 0 else "%s %d km" % (tr(J, "čez"), se)))
+                        v.append("%s: %s" % (tr(J, ime), tr(J, "ZAMUJEN") if se < 0 else "%s %d %s" % (tr(J, "čez"), enot(se), ed())))
         return v[int(t / 6) % len(v)]
 
     # ----- korak prikaza -----
     def korak(self, dt, t=None):
         nastavi_jezik(self.nast["lang"])
+        nastavi_enote(self.nast["enota"])
         """Premakne kazalce proti izmerjenim vrednostim in vrne slovar za izris."""
         t = time.time() if t is None else t
         dt = min(.1, max(0.0, dt))
@@ -4086,6 +4163,7 @@ def tek_zaslon():
             pass
     n = nastavitve()
     nast = AppNast()
+    nastavi_enote(nast["enota"])
     def svetlost():                                    # posebej za dan in noč (vrtljivi gumb); meje kot v Stanje.svetlost
         v = nast["svN" if nast["night"] else "svD"]
         return min(1.0, max(SV_MIN, v)) if isinstance(v, float) else (.55 if nast["night"] else 1.0)

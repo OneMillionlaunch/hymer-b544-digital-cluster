@@ -39,6 +39,18 @@ TOC_MIN_DVIG = 0.15       # plovec se mora dvigniti vsaj za toliko (delež skale
 TOC_TOCK = 8              # toliko točk ima krivulja (kot Popravek)
 
 
+KM_MI = 0.621371192
+
+
+def v_mi(km):
+    """Cele milje na števcu; kilometri ostanejo osnova. Majhen dodatek, da se vpisane milje pokažejo enake."""
+    return int(km * KM_MI + 1e-4)
+
+
+def v_km(mi):
+    return mi / KM_MI + 0.01                    # stanje se javlja na 0,01 km: brez dodatka bi se lahko pokazala 1 milja manj
+
+
 def razdalja_km(a, b):
     """Razdalja med točkama (lat, lon) v km."""
     r = 6371.0088
@@ -390,7 +402,7 @@ class Merilnik:
 
     # ---------------- ukazi z daljinca ----------------
     def stanje(self):
-        return {"odo": int(self.odo), "vnesen": self.odo_vnesen, "trip": round(self.trip, 1),
+        return {"odo": int(self.odo), "odoMi": v_mi(self.odo), "vnesen": self.odo_vnesen, "trip": round(self.trip, 1),
                 "k": round(self.k, 4), "umerjen": self.k_umerjen, "samoGps": self.samo_gps,
                 "gorivoT": len(self.gorivo.tocke), "tempT": len(self.temp.tocke), "rezervoar": self.rezervoar,
                 "toc": None if self.toc is None else {"s": int(self.toc["akt"]), "premor": self.toc["premor"],
@@ -406,12 +418,26 @@ class Merilnik:
         if cmd == "odoset":
             if self.odo_vnesen:
                 return False, "zaklenjeno"
+            if isinstance(arg, dict) and set(arg) == {"mi"} and cel(arg["mi"]) and 0 <= arg["mi"] <= 6000000:      # vpis v miljah
+                staro, self.odo, self.odo_vnesen = round(self.odo, 1), v_km(arg["mi"]), True
+                self._dnevnik("prvi vnos kilometrov (%d mi)" % arg["mi"], staro, round(self.odo, 1))
+                return self.shrani(), "ok"
             if not cel(arg) or not 0 <= arg <= 9999999:
                 return False, "vrednost"
             staro, self.odo, self.odo_vnesen = round(self.odo, 1), float(arg), True
             self._dnevnik("prvi vnos kilometrov", staro, arg)
             return self.shrani(), "ok"
         if cmd == "odofix":
+            if isinstance(arg, dict) and set(arg) == {"zdaj", "novo", "enota"}:                                    # popravek v miljah
+                if arg["enota"] != "mi" or not cel(arg["zdaj"]) or not cel(arg["novo"]) or not 0 <= arg["novo"] <= 6000000:
+                    return False, "vrednost"
+                if not self.odo_vnesen:
+                    return False, "ni vnosa"
+                if arg["zdaj"] != v_mi(self.odo):
+                    return False, "potrditev"
+                staro, self.odo = int(self.odo), v_km(arg["novo"])
+                self._dnevnik("popravek kilometrov (%d mi)" % arg["novo"], staro, round(self.odo, 1))
+                return self.shrani(), "ok"
             if (not isinstance(arg, dict) or set(arg) != {"zdaj", "novo"} or not cel(arg["zdaj"])
                     or not cel(arg["novo"]) or not 0 <= arg["novo"] <= 9999999):
                 return False, "vrednost"
