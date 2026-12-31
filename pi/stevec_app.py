@@ -51,7 +51,7 @@ NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oil
 OBJR = {"vib": {"hz": (0, 300), "q": (0, 1), "a": (0, 4)}, "gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000), "ac": (0, 5000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
         "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
                  "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
-APPV = "A1.19"
+APPV = "A1.20"
 REZERVOAR = 70.0         # litri, če prostornina ni vpisana v daljincu (Ducato 280/290: 70 l)
 SERV = [("olje", "Olje in filter", 10000), ("zrak", "Zračni filter", 20000), ("gorivo", "Filter goriva", 20000), ("jermen", "Zobati jermen", 60000)]
 MEJE = {"headMax": 115, "egtMax": 650, "oilIdle": .5, "oilHi": 1.2, "voltMin": 13.2, "riseMax": .4}   # kot LIMDEF v index.html
@@ -110,7 +110,7 @@ EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PO
       "Voda, plin, temperature": "Water, gas, temperatures", "Čista voda": "Fresh water", "Odpadna voda": "Grey water",
       "Zunaj": "Outside", "Znotraj": "Inside", "Libela": "Level", "Bočno": "Sideways", "Vzdolžno": "Lengthwise",
       "razlika": "difference", "Ni tipala nagiba": "No tilt sensor", "RAVNO": "LEVEL", "Prikaz": "Display",
-      "Jezik": "Language", "Enote": "Units", "Nočni način": "Night mode", "Glasovna opozorila": "Voice alerts",
+      "Jezik": "Language", "JEZIK": "LANGUAGE", "Enote": "Units", "Nočni način": "Night mode", "Glasovna opozorila": "Voice alerts",
       "Varovanje ob parkiranju": "Parking guard", "Samodejni prikaz kamer": "Automatic camera view", "Samodejni zemljevid med vožnjo": "Automatic map while driving", "DA": "YES", "NE": "NO",
       "Zaščita motorja – meje": "Engine protection – limits", "EGT opozorilo": "EGT warning",
       "Tlak olja v prostem teku": "Oil pressure at idle", "Tlak olja nad 1200 /min": "Oil pressure above 1200 rpm",
@@ -118,7 +118,7 @@ EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PO
       "Aplikacija": "Application", "Zaslon": "Screen", "Daljinec": "Remote", "povezan": "connected", "ni povezan": "not connected",
       "Spremembe nastavitev: v daljincu na telefonu.": "Change settings in the remote on the phone.",
       "Nazaj na števec: v daljincu izberi Vožnja.": "Back to the cluster: choose Drive in the remote.", "slovenščina": "Slovenian",
-      "angleščina": "English", "Servis": "Service", "čez": "in", "ni zabeležen": "not recorded",
+      "angleščina": "English", "italijanščina": "Italian", "Servis": "Service", "čez": "in", "ni zabeležen": "not recorded",
       "Radio ustavljen": "Radio stopped", "predvaja": "playing", "ni predvajalnika (namesti mpv)": "no player (install mpv)",
       "ni povezave s postajo": "no connection to the station",
       "Varovanje": "Guard", "zaznano gibanje ob avtodomu": "movement detected near the motorhome",
@@ -142,8 +142,92 @@ EN = {"dnevni": "trip", "NI PODATKOV SENZORJEV": "NO SENSOR DATA", "ČAKAM NA PO
       "vklopljeno": "on", "izklopljeno": "off", "Glasnost": "Volume", "GLASNOST": "VOLUME", "Zapri": "Close", "Nazaj": "Back", "Tema": "Theme", "Kamera": "Camera", "Radio": "Radio", "Dnevni kilometri na 0": "Reset trip meter", "Dnevni kilometri so na 0": "Trip meter reset", "Servis opravljen": "Service done", "Samodejna kamera": "Automatic camera", "Samodejni zemljevid": "Automatic map", "Umerjanje": "Calibration", "Ustavi": "Stop", "Predvajaj": "Play", "Naslednja postaja": "Next station", "Vse postaje": "All stations", "Ni podatka o kilometrih": "No odometer data", "Ni povezave z mostom": "No link to the bridge", "Kilometri": "Odometer", "Gorivo": "Fuel", "Temperatura motorja": "Engine temperature", "Prava temperatura": "Actual temperature", "Rezervoar": "Tank", "Hitrost samo iz GPS": "Speed from GPS only", "Izbriši umeritev": "Clear calibration", "Rezervoar je poln": "Tank is full", "Rezervoar je na pol": "Tank is half full", "Lučka rezerve se je prižgala": "Reserve lamp just came on", "Umeritev izbrisana": "Calibration cleared", "Izbriši: gorivo": "Clear: fuel", "Izbriši: temperatura": "Clear: temperature", "Izbriši: hitrost": "Clear: speed", "Ne": "No", "Da": "Yes", "Res?": "Sure?", "Shranjeno": "Saved", "Ni uspelo": "Failed", "Ni odgovora": "No reply", "Ni meritve s tipala": "No sensor reading", "Kilometri so že vneseni": "Odometer already set", "Kilometri so se vmes spremenili": "Odometer changed meanwhile", "Napačna vrednost": "Invalid value", "MENI": "MENU", "RADIO": "RADIO", "TEMA": "THEME", "SERVIS OPRAVLJEN": "SERVICE DONE", "UMERJANJE": "CALIBRATION", "GORIVO": "FUEL", "IZBRIŠI UMERITEV": "CLEAR CALIBRATION", "KILOMETRI": "ODOMETER", "vrti: izbira  ·  pritisni: potrdi  ·  drži: nazaj": "turn: select  ·  press: OK  ·  hold: back", "Spremembe: drži vrtljivi gumb ali v daljincu.": "To change: hold the knob or use the remote."}
 
 
+# italijanščina (besedila mora pred prodajo pregledati Italijan); česar ni tu, se pokaže v angleščini
+IT = {"dnevni": "parziale", "NI PODATKOV SENZORJEV": "NESSUN DATO DAI SENSORI", "ČAKAM NA PODATKE …": "IN ATTESA DEI DATI…",
+      "NI SIGNALA GPS – HITROST JE OCENA": "NESSUN SEGNALE GPS – VELOCITÀ STIMATA",
+      "KILOMETRI NISO VNESENI – vpiši jih v daljincu": "CONTACHILOMETRI NON IMPOSTATO – inseriscilo dal telecomando", "akumulator": "batteria", "Zagonski": "Motore",
+      "bivalni": "servizi", "Motor": "Motore", "izpuh": "scarico", "Pnevmatike": "Pneumatici", "Poraba": "Consumo", "doseg": "autonomia", "Višina": "Altitudine",
+      "naklon": "pendenza", "Vožnja": "Viaggio", "Od tankanja": "Dal pieno", "DALJINEC": "TELECOMANDO", "Olje in filter": "Olio e filtro",
+      "Zračni filter": "Filtro aria", "Filter goriva": "Filtro gasolio", "Zobati jermen": "Cinghia di distribuzione", "čez": "tra", "ZAMUJEN": "SCADUTO",
+      "Servis zabeležen": "Tagliando registrato", "Med vožnjo ni dovoljeno": "Non consentito durante la guida", "Nočni način": "Modalità notte",
+      "Ta stran v aplikaciji še ni narejena": "Questa pagina non è ancora disponibile", "Svetlost": "Luminosità", "Dnevni način": "Modalità giorno",
+      "Izklop čez": "Spegnimento tra", "pritisni gumb, če ostaneš": "premi la manopola per restare", "Retro podoba": "Aspetto retrò",
+      "NIZEK TLAK OLJA – varno ustavite in ugasnite motor": "PRESSIONE OLIO BASSA – fermati in sicurezza e spegni il motore",
+      "PREGREVANJE – varno ustavite": "SURRISCALDAMENTO – fermati in sicurezza", "Odprta bivalna vrata": "Porta cellula aperta",
+      "Izvlečena stopnica": "Gradino estratto", "Priklopljen kabel 230 V": "Cavo 230 V collegato",
+      "NIZEK NIVO HLADILNE TEKOČINE – takoj ustavite": "LIVELLO LIQUIDO REFRIGERANTE BASSO – fermati subito",
+      "VODA V FILTRU GORIVA – izpustite vodo iz filtra": "ACQUA NEL FILTRO GASOLIO – scarica l'acqua dal filtro", "GLAVA MOTORJA": "TESTATA MOTORE",
+      "zmanjšajte obremenitev": "riduci il carico", "VAROVALKA VENTILATORJA": "FUSIBILE VENTOLA", "ventilator nima napajanja": "la ventola non è alimentata",
+      "Krmilnik ventilatorjev ne odgovarja – deluje samo originalno termostikalo": "La centralina ventole non risponde – funziona solo il termocontatto originale",
+      "TLAK OLJA": "PRESSIONE OLIO", "pod mejo": "sotto il limite", "TEMPERATURA HITRO NARAŠČA": "TEMPERATURA IN RAPIDO AUMENTO",
+      "ALTERNATOR NE POLNI": "L'ALTERNATORE NON CARICA", "HITRO PADA TLAK – pnevmatika": "PERDITA RAPIDA DI PRESSIONE – pneumatico",
+      "Raspberry Pi se pregreva": "Raspberry Pi surriscaldato", "NI PODATKA": "NESSUN DATO", "preveri tipalo": "controlla il sensore", "temperatura": "temperatura",
+      "gorivo": "gasolio", "Opozorilo": "Avviso", "SERVIS": "MANUTENZIONE", "HLAJENJE": "RAFFREDDAMENTO", "KAMP": "SOSTA", "NASTAVITVE": "IMPOSTAZIONI",
+      "Motor · živi vhodi": "Motore · valori attuali", "Hitrost": "Velocità", "Obrati": "Giri", "ocena": "stima", "Tresljaji motorja": "Vibrazioni motore",
+      "Hladilna tekočina": "Liquido refrigerante", "Napetost / polnjenje": "Tensione / carica", "Tlak olja": "Pressione olio", "Temperatura olja": "Temperatura olio",
+      "Turbo – največ ta vožnja": "Turbo – max in questo viaggio", "Bivalni del in servis": "Cellula e manutenzione", "Razsmernik 230 V": "Inverter 230 V",
+      "Posodabljam program plošče – ne ugašaj kontakta": "Aggiornamento della scheda – non spegnere il quadro", "Baterija": "Batteria", "Voda": "Acqua", "Plin": "Gas",
+      "Bočni naklon": "Inclinazione laterale", "Vzdolžni naklon": "Inclinazione longitudinale", "Hladilnik": "Frigorifero", "Sistem in dogodki": "Sistema ed eventi",
+      "Podatki": "Dati", "ŽIVI": "ATTIVI", "NI PODATKOV": "NESSUN DATO", "Starost podatkov": "Età dei dati", "Pi temperatura": "Temperatura Pi", "Različica": "Versione",
+      "Brez dogodkov": "Nessun evento", "ZGODOVINA OPOZORIL": "CRONOLOGIA AVVISI", "Temperatura in nivo": "Temperatura e livello", "Glava motorja": "Testata motore",
+      "Nivo v posodi": "Livello nella vaschetta", "V redu": "OK", "NIZEK!": "BASSO!", "Ventilatorja": "Ventole", "Ventilator": "Ventola", "VRTI SE": "IN FUNZIONE",
+      "miruje": "ferma", "VKLOP": "ON", "IZKLOP": "OFF", "Stanje in varnost": "Stato e sicurezza", "Varovalka ventilator": "Fusibile ventola",
+      "PREGORELA / ni napetosti": "BRUCIATO / senza tensione", "Čas delovanja V1 / V2": "Ore di lavoro V1 / V2", "Krmilnik": "Centralina", "Odziva se": "Risponde",
+      "NE ODGOVARJA": "NON RISPONDE", "Krmilnik hlajenja ni priklopljen": "Centralina di raffreddamento non collegata",
+      "Originalni termostikali ostaneta priklopljeni.": "I termocontatti originali restano collegati.", "Bivalna baterija": "Batteria servizi", "Napolnjenost": "Carica",
+      "Napetost": "Tensione", "Tok": "Corrente", "360° · ptičja perspektiva": "360° · vista dall'alto", "Izbrana kamera": "Telecamera selezionata",
+      "Manevriranje": "Manovra", "360° sestavljeno sliko priključi prek AVM video izhoda": "Collega l'immagine 360° tramite l'uscita video AVM",
+      "risba – razdalja s tipala zadaj": "disegno – distanza dal sensore posteriore", "Libela – ravnanje vozila": "Livella – messa in piano",
+      "Bivalni akumulator": "Batteria servizi", "Temperature": "Temperature", "Plin (LPG)": "Gas (GPL)", "Nevarnost zmrzali": "Rischio di gelo",
+      "Menjava olja čez": "Cambio olio tra", "Menjava olja": "Cambio olio", "levo–desno": "sinistra–destra", "spredaj–zadaj": "avanti–dietro",
+      "Vozilo je ravno": "Il camper è in piano", "Podloži označena kolesa": "Alza le ruote indicate", "Ni podatka o bateriji": "Nessun dato batteria",
+      "Sončne celice": "Solare", "Polni se": "In carica", "Zdrži še": "Dura ancora", "dni": "gg", "Voda, plin, temperature": "Acqua, gas, temperature",
+      "Čista voda": "Acque chiare", "Odpadna voda": "Acque grigie", "Zunaj": "Esterna", "Znotraj": "Interna", "Libela": "Livella", "Bočno": "Laterale",
+      "Vzdolžno": "Longitudinale", "razlika": "differenza", "Ni tipala nagiba": "Nessun sensore di inclinazione", "RAVNO": "IN PIANO", "Prikaz": "Schermo",
+      "Jezik": "Lingua", "JEZIK": "LINGUA", "Enote": "Unità", "Glasovna opozorila": "Avvisi vocali", "Varovanje ob parkiranju": "Sorveglianza in sosta",
+      "Samodejni prikaz kamer": "Telecamere automatiche", "Samodejni zemljevid med vožnjo": "Mappa automatica in viaggio", "DA": "SÌ", "NE": "NO",
+      "Zaščita motorja – meje": "Protezione motore – limiti", "EGT opozorilo": "Avviso EGT", "Tlak olja v prostem teku": "Pressione olio al minimo",
+      "Tlak olja nad 1200 /min": "Pressione olio oltre 1200 giri", "Najmanjša napetost polnjenja": "Tensione minima di carica",
+      "Najhitrejši dvig temperature": "Aumento max temperatura", "Aplikacija": "Applicazione", "Zaslon": "Schermo", "Daljinec": "Telecomando", "povezan": "collegato",
+      "ni povezan": "non collegato", "Spremembe nastavitev: v daljincu na telefonu.": "Modifica le impostazioni dal telecomando sul telefono.",
+      "Nazaj na števec: v daljincu izberi Vožnja.": "Per tornare al quadro: scegli Guida nel telecomando.", "slovenščina": "Sloveno", "angleščina": "Inglese",
+      "italijanščina": "Italiano", "Servis": "Manutenzione", "ni zabeležen": "non registrato", "Radio ustavljen": "Radio spenta", "predvaja": "in riproduzione",
+      "ni predvajalnika (namesti mpv)": "nessun lettore (installa mpv)", "ni povezave s postajo": "nessun collegamento alla stazione", "Varovanje": "Sorveglianza",
+      "zaznano gibanje ob avtodomu": "movimento rilevato vicino al camper", "preizkus – zaznano gibanje": "prova – movimento rilevato",
+      "telefon ni povezan (Smer)": "telefono non collegato (Smer)", "Varovanje vklopljeno": "Sorveglianza attiva", "Nova različica števca": "Nuova versione del quadro",
+      "namestila se bo, ko bo avtodom parkiran": "verrà installata a camper parcheggiato", "Nameščam različico": "Installazione versione", "Poslušam …": "In ascolto…",
+      "Glasovni ukaz": "Comando vocale", "Te teme v aplikaciji ni": "Tema non disponibile", "Retro (glavna)": "Retrò (principale)",
+      "Osrednji merilnik": "Strumento centrale", "Odprti loki": "Archi aperti", "Vodoravni lok": "Arco orizzontale", "Trak obratov": "Nastro dei giri",
+      "Avtodom": "Camper", "Globina 3D": "Profondità 3D", "NAVIGACIJA": "NAVIGAZIONE", "Ni poti": "Nessun percorso",
+      "Pot pošlji iz aplikacije Smer na telefonu.": "Invia un percorso dall'app Smer sul telefono.", "Prihod": "Arrivo", "Radar": "Autovelox",
+      "IZVEN POTI": "FUORI PERCORSO", "Cilj": "Destinazione", "Naprej": "Dritto", "Pot iz Smeri": "Percorso da Smer", "Navigacija končana": "Navigazione terminata",
+      "KODA ZA SMER": "CODICE PER SMER", "Telefon povezan s števcem": "Telefono collegato al quadro",
+      "ni zemljevida (ni povezave)": "mappa assente (nessuna connessione)", "nalagam zemljevid": "caricamento mappa",
+      "ni signala GPS – lega je ocena": "nessun segnale GPS – posizione stimata", "omejitev": "limite", "čez ": "tra ", "KAMERA": "TELECAMERA", "ZADAJ": "POSTERIORE",
+      "LEVO": "SINISTRA", "DESNO": "DESTRA", "NI VIDEA": "NESSUN VIDEO", "NI SIGNALA – kamera izklopljena": "NESSUN SEGNALE – telecamera spenta",
+      "ZAMRZNJENA SLIKA – ni novih sličic": "IMMAGINE BLOCCATA – nessun nuovo fotogramma", "Zadnja ovira": "Ostacolo posteriore", "Prestava": "Marcia", "Video": "Video",
+      "slika sveža": "immagine attiva", "USB zajemnik ni priklopljen ali manjka python3-opencv": "Acquisizione USB non collegata o python3-opencv mancante",
+      "Izguba video signala": "Segnale video perso", "Vodila so približna – niso umerjena na kamero.": "Linee guida approssimative – non calibrate sulla telecamera.",
+      "vklopljeno": "ON", "izklopljeno": "OFF", "Glasnost": "Volume", "GLASNOST": "VOLUME", "Zapri": "Chiudi", "Nazaj": "Indietro", "Tema": "Tema",
+      "Kamera": "Telecamera", "Radio": "Radio", "Dnevni kilometri na 0": "Azzera parziale", "Dnevni kilometri so na 0": "Parziale azzerato",
+      "Servis opravljen": "Tagliando fatto", "Samodejna kamera": "Telecamera automatica", "Samodejni zemljevid": "Mappa automatica", "Umerjanje": "Calibrazione",
+      "Ustavi": "Ferma", "Predvajaj": "Riproduci", "Naslednja postaja": "Stazione successiva", "Vse postaje": "Tutte le stazioni",
+      "Ni podatka o kilometrih": "Nessun dato del contachilometri", "Ni povezave z mostom": "Nessun collegamento interno", "Kilometri": "Contachilometri",
+      "Gorivo": "Gasolio", "Temperatura motorja": "Temperatura motore", "Prava temperatura": "Temperatura reale", "Rezervoar": "Serbatoio",
+      "Hitrost samo iz GPS": "Velocità solo da GPS", "Izbriši umeritev": "Cancella calibrazione", "Rezervoar je poln": "Il serbatoio è pieno",
+      "Rezervoar je na pol": "Il serbatoio è a metà", "Lučka rezerve se je prižgala": "Spia riserva appena accesa", "Umeritev izbrisana": "Calibrazione cancellata",
+      "Izbriši: gorivo": "Cancella: gasolio", "Izbriši: temperatura": "Cancella: temperatura", "Izbriši: hitrost": "Cancella: velocità", "Ne": "No", "Da": "Sì",
+      "Res?": "Sicuro?", "Shranjeno": "Salvato", "Ni uspelo": "Non riuscito", "Ni odgovora": "Nessuna risposta", "Ni meritve s tipala": "Nessuna lettura dal sensore",
+      "Kilometri so že vneseni": "Contachilometri già impostato", "Kilometri so se vmes spremenili": "Il contachilometri è cambiato nel frattempo",
+      "Napačna vrednost": "Valore non valido", "MENI": "MENU", "RADIO": "RADIO", "TEMA": "TEMA", "SERVIS OPRAVLJEN": "TAGLIANDO FATTO", "UMERJANJE": "CALIBRAZIONE",
+      "GORIVO": "GASOLIO", "IZBRIŠI UMERITEV": "CANCELLA CALIBRAZIONE", "KILOMETRI": "CONTACHILOMETRI",
+      "vrti: izbira  ·  pritisni: potrdi  ·  drži: nazaj": "gira: scegli  ·  premi: OK  ·  tieni: indietro",
+      "Spremembe: drži vrtljivi gumb ali v daljincu.": "Per modificare: tieni premuta la manopola o usa il telecomando."}
+JEZIKI = (("sl", "slovenščina", "Slovenščina"), ("en", "angleščina", "English"), ("it", "italijanščina", "Italiano"))     # oznaka, ključ, lastno ime
+
+
 def tr(jezik, b):
-    return EN.get(b, b) if jezik == "en" else b
+    return b if jezik == "sl" else EN.get(b, b) if jezik == "en" else IT.get(b, EN.get(b, b))
 
 
 class AppNast:
@@ -1006,7 +1090,7 @@ def povej_glasno(besedilo, jezik="sl"):
     try:
         if _GOVOR is not None and _GOVOR.poll() is None:
             _GOVOR.terminate()
-        _GOVOR = subprocess.Popen([prog, "-v", "sl" if jezik == "sl" else "en-gb", "-s", "150", "-a", str(max(40, GLASNOST[0])), besedilo[:300]],
+        _GOVOR = subprocess.Popen([prog, "-v", {"sl": "sl", "it": "it"}.get(jezik, "en-gb"), "-s", "150", "-a", str(max(40, GLASNOST[0])), besedilo[:300]],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True
     except OSError:
@@ -2431,7 +2515,7 @@ class RisarTema(Risar):
         temni = (lambda im: im) if svetlost == 1.0 else self._temni
         odpri = lambda ime, nacin: Image.open(os.path.join(mapa, ime)).convert(nacin)
         mer = lambda im: im.resize((max(1, int(round(im.size[0] * self.kx))), max(1, int(round(im.size[1] * self.ky)))), Image.LANCZOS)
-        ozadje = "ozadje_en.png" if jezik == "en" and os.path.isfile(os.path.join(mapa, "ozadje_en.png")) else "ozadje.png"   # napisi v sliki
+        ozadje = next((o for o in (["ozadje_%s.png" % jezik, "ozadje_en.png"] if jezik != "sl" else []) if os.path.isfile(os.path.join(mapa, o))), "ozadje.png")   # napisi v sliki
         bg = odpri(ozadje, "RGB")
         if mi:
             k_ = odpri("mi.png", "RGBA")
@@ -2963,7 +3047,7 @@ class Meni:
                         (T("Servis opravljen"), "", pod("servis")), (T("Varovanje"), dane(N["sentry"]), pre("sentry")),
                         (T("Glasovna opozorila"), dane(N["voice"]), pre("voice")), (T("Samodejna kamera"), dane(N["auto"]), pre("auto")),
                         (T("Samodejni zemljevid"), dane(N["zemauto"]), pre("zemauto")),
-                        (T("Jezik"), "slovenščina" if N["lang"] == "sl" else "English", lambda t: self._ukaz("lang", "en" if N["lang"] == "sl" else "sl", t)),
+                        (T("Jezik"), next(x[2] for x in JEZIKI if x[0] == N["lang"]), pod("jezik")),
                         (T("Enote"), "mi · mph" if N["enota"] == "mi" else "km · km/h", lambda t: self._ukaz("unit", "km" if N["enota"] == "mi" else "mi", t)),
                         (T("Umerjanje"), "", pod("umeri")), nazaj]
         if k == "radio":
@@ -2976,6 +3060,8 @@ class Meni:
             return [(x["n"], "●" if R.on and i == R.i else "", (lambda i: lambda t: self._ukaz("radio", i, t))(i)) for i, x in enumerate(R.postaje)] + [nazaj]
         if k == "tema":
             return [(T(ime), "●" if x == N["tema"] else "", (lambda x: lambda t: self._ukaz("theme", x, t))(x)) for x, ime in TEME if x == "retroskin" or mapa_teme(x)] + [nazaj]
+        if k == "jezik":
+            return [(ime, "●" if x == N["lang"] else "", lambda t, x=x: self._ukaz("lang", x, t)) for x, _, ime in JEZIKI] + [nazaj]
         if k == "servis":
             def zabelezi(i):
                 def f(t):
@@ -3061,7 +3147,7 @@ class Meni:
         self._dotik(t)
         return r
 
-    NASLOVI = {"koren": "MENI", "radio": "RADIO", "postaje": "RADIO", "tema": "TEMA", "servis": "SERVIS OPRAVLJEN", "umeri": "UMERJANJE",
+    NASLOVI = {"koren": "MENI", "radio": "RADIO", "postaje": "RADIO", "tema": "TEMA", "jezik": "JEZIK", "servis": "SERVIS OPRAVLJEN", "umeri": "UMERJANJE",
                "gorivo": "GORIVO", "brisi": "IZBRIŠI UMERITEV", "km": "KILOMETRI", "glasnost": "GLASNOST"}
 
     def podatki(self, t):
@@ -3622,7 +3708,7 @@ class Stanje:
                 return False                              # že nastavljeno: podobe ni treba sestavljati znova
             self.nast.nastavi("night", arg)
             return True
-        if cmd == "lang" and arg in ("sl", "en"):
+        if cmd == "lang" and arg in [x[0] for x in JEZIKI]:
             if self.nast["lang"] != arg:
                 self.nast.nastavi("lang", arg)
                 return self.nast["tema"] != "retroskin"         # teme imajo napise v sliki ozadja: podobo sestavi znova
@@ -3796,7 +3882,7 @@ class Stanje:
                     "noga": T("Nazaj na števec: v daljincu izberi Vožnja.")}
         if self.stran == "settings":
             N = self.nast
-            k1 = [(T("Jezik"), T("slovenščina") if J == "sl" else T("angleščina")), (T("Nočni način"), dane(N["night"])),
+            k1 = [(T("Jezik"), T(next((x[1] for x in JEZIKI if x[0] == J), "angleščina"))), (T("Nočni način"), dane(N["night"])),
                   (T("Glasovna opozorila"), dane(N["voice"])), (T("Varovanje ob parkiranju"), dane(N["sentry"])),
                   (T("Samodejni prikaz kamer"), dane(N["auto"])), (T("Samodejni zemljevid med vožnjo"), dane(N["zemauto"]))]
             k2 = [(T("Glava motorja"), "%d °C" % MEJE["headMax"]), (T("EGT opozorilo"), "%d °C" % MEJE["egtMax"]),
@@ -4349,13 +4435,15 @@ def main(argv):
             demo[k.strip()] = [x for x in v.split("+") if x] if k.strip() == "lamps" else float(v)
     if "--png" in argv or "--hitrost" in argv:
         t0 = time.time()
-        r = naredi_risarja(zw, zh, n, 1.0, arg("--tema"), "en" if "--en" in sys.argv else "sl")
+        r = naredi_risarja(zw, zh, n, 1.0, arg("--tema"), "en" if "--en" in sys.argv else "it" if "--it" in sys.argv else "sl")
         priprava = time.time() - t0
         st = Stanje()
         if "--noc" in argv:
-            r = naredi_risarja(zw, zh, n, .55, arg("--tema"), "en" if "--en" in sys.argv else "sl")
+            r = naredi_risarja(zw, zh, n, .55, arg("--tema"), "en" if "--en" in sys.argv else "it" if "--it" in sys.argv else "sl")
         if "--en" in argv:
             st.nast.d["lang"] = "en"
+        if "--it" in sys.argv:
+            st.nast.d["lang"] = "it"
         o = {k: v for k, v in demo.items() if k != "lamps"}
         o["lamps"] = {k: True for k in demo.get("lamps", [])}
         st.sprejmi(o, 1000.0)

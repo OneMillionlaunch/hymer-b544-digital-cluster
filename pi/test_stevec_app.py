@@ -259,7 +259,9 @@ preveri("Meni: radio se vklopi", sm.radio.on and sm.radio.ime() in mm.podatki(tm
 _izb(mm, "Ustavi", tm); sm.ukaz("knob", "hold", tm)
 _izb(mm, "Tema", tm); _r = _izb(mm, "Avtodom", tm)
 preveri("Meni: tema se zamenja in podoba sestavi znova", _r is True and sm.nast["tema"] == "kamper"); sm.ukaz("knob", "hold", tm)
-_izb(mm, "Jezik", tm)
+_izb(mm, "Jezik", tm); _r = _izb(mm, "English", tm)
+preveri("Meni: jezik se izbere s seznama", _r is True and sm.nast["lang"] == "en" and [x[0] for x in mm.vrstice(tm)[:3]] == ["Slovenščina", "English", "Italiano"] and mm.vrstice(tm)[1][1] == "●")
+sm.ukaz("knob", "hold", tm)
 def _vse(m, t):
     """Vse vrstice vseh podmenijev."""
     r = []
@@ -272,7 +274,7 @@ def _vse(m, t):
                 if len(m.pot) > n and m.pot[-1]["k"] != "res": hodi(m.pot, g + 1)
                 elif len(m.pot) > n: r.append(m.podatki(t))
     hodi([{"k": "koren", "i": 0}], 0); return r
-_v = _vse(mm, tm); _sl = [b for p in _v for b in [p["naslov"], p["noga"]] + [x for v in p.get("vrstice", []) for x in v] if any(c in b for c in "čšžČŠŽ")]
+_v = _vse(mm, tm); _sl = [b for p in _v for b in [p["naslov"], p["noga"]] + [x for v in p.get("vrstice", []) for x in v] if any(c in b for c in "čšžČŠŽ") and b != "Slovenščina"]
 preveri("Meni: vsi podmeniji se izrišejo, v angleščini ni slovenskih besed", len(_v) >= 15 and not _sl, (len(_v), _sl))
 import ast as _ast
 _src = open(os.path.join(TU, "stevec_app.py"), encoding="utf-8").read(); _src = _src[_src.index("class Meni:"):_src.index("class MeniOkno")]
@@ -281,6 +283,17 @@ _br += sorted((set(A.Meni.NASLOVI.values()) | set(A.Meni.NAPAKE.values()) | {x[1
 _br += [x for p in _v for v in p.get("vrstice", []) for x in v if x in A.EN and A.EN[x] != x]
 preveri("Meni: vsak napis ima angleški prevod", not _br, _br)
 _ok = A.MeniOkno(); _im = [_ok.slika(p, 1920, 557, 1.0) for p in _v]
+# --- italijanščina
+sm.ukaz("lang", "it", tm); _vi = _vse(mm, tm); _bi = [b for p in _vi for b in [p["naslov"], p["noga"]] + [x for v in p.get("vrstice", []) for x in v]]
+preveri("Italijanščina: vsi podmeniji brez slovenskih besed", len(_vi) == len(_v) and not [b for b in _bi if any(c in b for c in "čšžČŠŽ") and b != "Slovenščina"], _bi[:9])
+[_ok.slika(p, 1920, 557, 1.0) for p in _vi]
+preveri("Italijanščina: ima iste ključe kot angleščina", set(A.IT) == set(A.EN), set(A.IT) ^ set(A.EN))
+preveri("Italijanščina: presledki in vejice na robovih ostanejo", not [k for k in A.IT if (k[:1] == " ", k[-1:] == " ") != (A.IT[k][:1] == " ", A.IT[k][-1:] == " ")])
+preveri("Italijanščina: neznano besedilo pade na izvirnik", A.tr("it", "xyz") == "xyz" and A.tr("it", "Voda") == "Acqua")
+preveri("Italijanščina: decimalna vejica", (A.nastavi_jezik("it"), A.DEC)[1] == ","); A.nastavi_jezik("en")
+for _t in ("center", "arcs", "globina"):
+    preveri("Italijanščina: tema %s ima svoje napise" % _t, os.path.isfile(os.path.join(TU, "teme", _t, "ozadje_it.png")))
+sm.ukaz("lang", "en", tm)
 mm.pot = [{"k": "koren", "i": 0}]; mm._dotik(tm); _miruj(99)
 preveri("Meni: po 10 s brez dotika je še odprt do roka", mm.odprt); _miruj(3)
 preveri("Meni: potem se zapre sam", not mm.odprt)
