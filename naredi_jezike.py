@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""it.html iz index.html. Ob spremembi angleške strani popravi še pare spodaj in zaženi znova: python3 naredi_it.py"""
-import re
-t = open("index.html", encoding="utf8").read()
+"""it/de/fr/es.html iz index.html. Ob spremembi angleške strani popravi še pare spodaj (angleško|italijansko) in
+prevodi_de_fr_es.txt (isti vrstni red, # = začetek angleškega besedila za nadzor) in zaženi znova: python3 naredi_jezike.py"""
+import json, re, subprocess
+VIR = open("index.html", encoding="utf8").read()
 P = """
 lang="en"><head>|lang="it"><head>
 <title>Camper Cluster – digital cluster for classic motorhomes|<title>Camper Cluster – quadro strumenti digitale per camper d'epoca
@@ -14,7 +15,6 @@ og:url" content="https://camper-cluster.eu/"|og:url" content="https://camper-clu
 >Functions</a>|>Funzioni</a>
 >Fit</a>|>Compatibilità</a>
 >Model kit</a>|>Modellino</a>
-<a class="lng" href="/it" lang="it" hreflang="it" aria-label="Italiano">IT</a>|<a class="lng" href="/" lang="en" hreflang="en" aria-label="English">EN</a>
 >Pre-order</a>|>Preordina</a>
 <h1>A digital cluster for your classic motorhome|<h1>Un quadro digitale per il tuo camper d'epoca
 It fits the original opening, takes the original plugs, and adds navigation, camp and service pages to a 1990s dashboard.|Entra nell'apertura originale, usa i connettori originali e porta navigatore, pagina sosta e pagina manutenzione su un cruscotto degli anni '90.
@@ -216,22 +216,48 @@ m.textContent='Please tick the consent box.'|m.textContent='Spunta la casella de
 j.error||'Something went wrong. Please try again.'|({'Please check your name, email and country.':'Controlla nome, email e paese.','Too many sign-ups today. Please try again tomorrow.':'Troppe iscrizioni oggi. Riprova domani.'})[j.error]||'Qualcosa è andato storto. Riprova.'
 'No connection. Please try again.'|'Nessuna connessione. Riprova.'
 """.strip().split("\n")
+PARI = {j: [] for j in ("it", "de", "fr", "es")}
+D = open("prevodi_de_fr_es.txt", encoding="utf8").read().rstrip("\n").split("\n")
 for v in P:
     a, b = v.split("|") if v.count("|") == 1 else re.split(r"(?<!\|)\|(?!\|)", v, maxsplit=1)
-    n = t.count(a)
-    assert n == 1, (n, a)
-    t = t.replace(a, b)
-for a, b, n in (("first-batch price", "prezzo prima serie", 3), ('<option value="">Choose…', '<option value="">Scegli…', 2)):
-    assert t.count(a) == n, (t.count(a), a); t = t.replace(a, b)
+    if D[0].startswith("#"):
+        assert a.startswith(D[0][1:]), (D[0], a); D.pop(0)
+    d = D.pop(0).split("|"); assert len(d) == 3, d
+    for j, x in zip(PARI, [b] + d): PARI[j].append((a, x.replace("⎮", "|")))
+assert not D, D[:2]
 # izbire: vrednost, ki gre v seznam prijav, ostane angleška
-IZB = dict(x.split("=") for x in """Austria=Austria|Belgium=Belgio|Bosnia and Herzegovina=Bosnia ed Erzegovina|Croatia=Croazia|Cyprus=Cipro|Czechia=Cechia|Denmark=Danimarca|Finland=Finlandia|France=Francia|Germany=Germania|Greece=Grecia|Hungary=Ungheria|Iceland=Islanda|Ireland=Irlanda|Italy=Italia|Kosovo=Kosovo|Latvia=Lettonia|Lithuania=Lituania|Luxembourg=Lussemburgo|Moldova=Moldavia|Netherlands=Paesi Bassi|North Macedonia=Macedonia del Nord|Norway=Norvegia|Poland=Polonia|Portugal=Portogallo|Slovakia=Slovacchia|Spain=Spagna|Sweden=Svezia|Switzerland=Svizzera|Turkey=Turchia|Ukraine=Ucraina|United Kingdom=Regno Unito|Other country=Altro paese|Hymer B-series, other model=Hymer serie B, altro modello|Other brand on Fiat Ducato 280 / 290=Altra marca su Fiat Ducato 280 / 290|Peugeot J5 base=Base Peugeot J5|Citroën C25 base=Base Citroën C25|Talbot Express base=Base Talbot Express|Fiat Ducato 230 base (1994–2002)=Base Fiat Ducato 230 (1994–2002)|Fiat Ducato 244 base (2002–2006)=Base Fiat Ducato 244 (2002–2006)|Fiat Ducato 250 base (2006 onwards)=Base Fiat Ducato 250 (dal 2006)|Mercedes base=Base Mercedes|Something else=Altro""".split("|"))
-rab = set()
-def izb(m):
-    b = m.group(2); rab.add(b)
-    return '<option%s value="%s">%s</option>' % (m.group(1), b, IZB[b]) if b in IZB else m.group(0)
-t = re.sub(r'<option((?: data-s="50")?)>([^<]+)</option>', izb, t)
-assert not set(IZB) - rab, set(IZB) - rab
-def uredi(m):   # države po abecedi v italijanščini, »Altro paese« zadnji
-    o = re.findall(r"<option data-s.*?</option>", m.group(0)); return "".join(sorted(o, key=lambda x: re.sub("<.*?>", "", x)))
-t = re.sub(r"(?:<option data-s[^>]*>[^<]*</option>)+", uredi, t)
-open("it.html", "w", encoding="utf8").write(t)
+IZB_IT = dict(x.split("=") for x in """Austria=Austria|Belgium=Belgio|Bosnia and Herzegovina=Bosnia ed Erzegovina|Croatia=Croazia|Cyprus=Cipro|Czechia=Cechia|Denmark=Danimarca|Finland=Finlandia|France=Francia|Germany=Germania|Greece=Grecia|Hungary=Ungheria|Iceland=Islanda|Ireland=Irlanda|Italy=Italia|Kosovo=Kosovo|Latvia=Lettonia|Lithuania=Lituania|Luxembourg=Lussemburgo|Moldova=Moldavia|Netherlands=Paesi Bassi|North Macedonia=Macedonia del Nord|Norway=Norvegia|Poland=Polonia|Portugal=Portogallo|Slovakia=Slovacchia|Spain=Spagna|Sweden=Svezia|Switzerland=Svizzera|Turkey=Turchia|Ukraine=Ucraina|United Kingdom=Regno Unito|Other country=Altro paese|Hymer B-series, other model=Hymer serie B, altro modello|Other brand on Fiat Ducato 280 / 290=Altra marca su Fiat Ducato 280 / 290|Peugeot J5 base=Base Peugeot J5|Citroën C25 base=Base Citroën C25|Talbot Express base=Base Talbot Express|Fiat Ducato 230 base (1994–2002)=Base Fiat Ducato 230 (1994–2002)|Fiat Ducato 244 base (2002–2006)=Base Fiat Ducato 244 (2002–2006)|Fiat Ducato 250 base (2006 onwards)=Base Fiat Ducato 250 (dal 2006)|Mercedes base=Base Mercedes|Something else=Altro""".split("|"))
+VOZILA = {"Hymer B-series, other model": ("Hymer B-Klasse, anderes Modell", "Hymer série B, autre modèle", "Hymer serie B, otro modelo"),
+    "Other brand on Fiat Ducato 280 / 290": ("Andere Marke auf Fiat Ducato 280 / 290", "Autre marque sur Fiat Ducato 280 / 290", "Otra marca sobre Fiat Ducato 280 / 290"),
+    "Fiat Ducato 250 base (2006 onwards)": ("Basis Fiat Ducato 250 (ab 2006)", "Base Fiat Ducato 250 (depuis 2006)", "Base Fiat Ducato 250 (desde 2006)"),
+    "Something else": ("Etwas anderes", "Autre chose", "Otra cosa"), "Other country": ("Anderes Land", "Autre pays", "Otro país")}
+KODE = dict(zip(re.findall(r'<option data-s="50">([^<]+)<', VIR), "AL AD AT BE BA BG HR CY CZ DK EE FI FR DE GR HU IS IE IT XK LV LI LT LU MT MD MC ME NL MK NO PL PT RO SM RS SK SI ES SE CH TR UA GB".split()))
+assert len(KODE) == 44 and KODE["United Kingdom"] == "GB" and KODE["Kosovo"] == "XK", KODE
+DRZ = json.loads(subprocess.check_output(["node", "-e", "const k=" + json.dumps(list(KODE.values())) + ";console.log(JSON.stringify(Object.fromEntries(['de','fr','es'].map(l=>[l,k.map(c=>new Intl.DisplayNames([l],{type:'region'}).of(c))]))))"]))
+MALO = {"it": ("prezzo prima serie", "Scegli…"), "de": ("Preis der ersten Serie", "Auswählen …"), "fr": ("prix première série", "Choisir…"), "es": ("precio primera serie", "Elige…")}
+VSI = {j: dict(PARI[j]) for j in PARI}
+for jez, pari in PARI.items():
+    t = VIR
+    for a, b in pari:
+        n = t.count(a); assert n == 1, (jez, n, a); t = t.replace(a, b)
+    for a, b, n in (("first-batch price", MALO[jez][0], 3), ('<option value="">Choose…', '<option value="">' + MALO[jez][1], 2)):
+        assert t.count(a) == n, (t.count(a), a); t = t.replace(a, b)
+    IZB = dict(IZB_IT)
+    if jez != "it":
+        i = ("de", "fr", "es").index(jez)
+        for b in IZB:
+            if b in VOZILA: IZB[b] = VOZILA[b][i]
+            elif b.endswith("base") or " base (" in b: IZB[b] = ("Basis " if jez == "de" else "Base ") + b.replace(" base", "")
+        IZB.update(zip(KODE, DRZ[jez]))
+    rab = set()
+    def izb(m):
+        b = m.group(2); rab.add(b)
+        return '<option%s value="%s">%s</option>' % (m.group(1), b, IZB[b]) if b in IZB else m.group(0)
+    t = re.sub(r'<option((?: data-s="50")?)>([^<]+)</option>', izb, t)
+    assert not set(IZB) - rab, set(IZB) - rab
+    def uredi(m):   # države po abecedi jezika, »druga država« zadnja
+        kl = lambda x: re.sub("<.*?>", "", x).translate(str.maketrans("ÖÄÜÉÎÍ", "OAUEII"))
+        return "".join(sorted(re.findall(r"<option data-s.*?</option>", m.group(0)), key=kl))
+    t = re.sub(r"(?:<option data-s[^>]*>[^<]*</option>)+", uredi, t)
+    t = t.replace('<option value="%s">' % ("/" + jez), '<option value="/%s" selected>' % jez)
+    open(jez + ".html", "w", encoding="utf8").write(t)

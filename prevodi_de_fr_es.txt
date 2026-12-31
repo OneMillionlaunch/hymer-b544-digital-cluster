@@ -1,0 +1,240 @@
+#lang="en"><head>
+lang="de"><head>|lang="fr"><head>|lang="es"><head>
+<title>Camper Cluster – digitales Kombiinstrument für klassische Wohnmobile|<title>Camper Cluster – combiné numérique pour camping-cars anciens|<title>Camper Cluster – cuadro digital para autocaravanas clásicas
+Ein digitales Kombiinstrument für die originale Öffnung im Armaturenbrett klassischer Wohnmobile auf Fiat Ducato 280 / 290. Jetzt aus der ersten Serie vorbestellen.|Un combiné d’instruments numérique qui se loge dans l’ouverture d’origine du tableau de bord des camping-cars anciens sur Fiat Ducato 280 / 290. Précommande de la première série.|Un cuadro de instrumentos digital que encaja en el hueco original del salpicadero de las autocaravanas clásicas sobre Fiat Ducato 280 / 290. Reserva de la primera serie.
+Camper Cluster – ein digitales Kombiinstrument für dein klassisches Wohnmobil|Camper Cluster – un combiné numérique pour ton camping-car ancien|Camper Cluster – un cuadro digital para tu autocaravana clásica
+Passt in die originale Öffnung und an die originalen Stecker. Jetzt aus der ersten Serie vorbestellen.|Se loge dans l’ouverture d’origine et utilise les connecteurs d’origine. Précommande de la première série.|Encaja en el hueco original y usa los conectores originales. Reserva de la primera serie.
+rel="canonical" href="https://camper-cluster.eu/de"|rel="canonical" href="https://camper-cluster.eu/fr"|rel="canonical" href="https://camper-cluster.eu/es"
+og:url" content="https://camper-cluster.eu/de"|og:url" content="https://camper-cluster.eu/fr"|og:url" content="https://camper-cluster.eu/es"
+#>Themes and navigation</a>
+>Designs und Navigation</a>|>Thèmes et navigation</a>|>Temas y navegación</a>
+>Funktionen</a>|>Fonctions</a>|>Funciones</a>
+>Passt es?</a>|>Compatibilité</a>|>Compatibilidad</a>
+>Modellbausatz</a>|>Maquette</a>|>Maqueta</a>
+>Vorbestellen</a>|>Précommander</a>|>Reservar</a>
+#<h1>A digital
+<h1>Ein digitaler Tacho für dein klassisches Wohnmobil|<h1>Un combiné numérique pour ton <span style="white-space:nowrap">camping-car</span> ancien|<h1>Un cuadro digital para tu autocaravana clásica
+Er passt in die originale Öffnung, nutzt die originalen Stecker und bringt Navigation, Camp- und Serviceseiten in ein Armaturenbrett der 90er.|Il se loge dans l’ouverture d’origine, utilise les connecteurs d’origine et ajoute la navigation et les pages étape et entretien à un tableau de bord des années 90.|Encaja en el hueco original, usa los conectores originales y añade navegación y páginas de acampada y mantenimiento a un salpicadero de los años 90.
+>Jetzt vorbestellen<|>Précommander le tien<|>Reserva el tuyo<
+>Video ansehen<|>Voir la vidéo<|>Ver el vídeo<
+Illustration eines cremefarbenen Hymer B544 von 1991|Illustration d’un camping-car Hymer B544 de 1991 couleur crème|Ilustración de una autocaravana Hymer B544 de 1991 color crema
+Originale Verkabelung bleibt unversehrt|Aucune coupe dans le câblage d’origine|Sin cortar el cableado original
+Prototyp in einem B544 von 1991 gefahren|Prototype testé sur route dans un B544 de 1991|Prototipo probado en carretera en una B544 de 1991
+#Same dashboard, 35
+Dasselbe Armaturenbrett, 35 Jahre jünger|Le même tableau de bord, 35 ans plus jeune|El mismo salpicadero, 35 años más joven
+Zieh den Regler, um zwischen altem und neuem Tacho zu wechseln.|Fais glisser le curseur pour passer de l’ancien combiné au nouveau.|Arrastra el control para pasar del cuadro antiguo al nuevo.
+Originales analoges Kombiinstrument im Armaturenbrett|Combiné analogique d’origine dans le tableau de bord|Cuadro analógico original en el salpicadero
+Digitales Kombiinstrument im selben Armaturenbrett|Combiné numérique dans le même tableau de bord|Cuadro digital en el mismo salpicadero
+>Heute</b>|>Aujourd’hui</b>|>Hoy</b>
+Alten und neuen Tacho vergleichen|Comparer l’ancien et le nouveau combiné|Comparar el cuadro antiguo y el nuevo
+Echtes Armaturenbrett, die endgültige 12,3″-Version ist am Computer eingesetzt.|Vrai tableau de bord, avec la version définitive de 12,3″ intégrée par ordinateur.|Salpicadero real, con la versión definitiva de 12,3″ añadida por ordenador.
+#See how it goes
+So wird alles zusammengebaut|Regarde comment tout s’assemble|Mira cómo se monta
+Alter Tacho raus, neuer rein, und alles, was hinter dem Display steckt. 69 Sekunden, ohne Ton.|L’ancien combiné sort, le nouveau entre, et tout ce qui se cache derrière l’écran. 69 secondes, sans son.|Fuera el cuadro antiguo, dentro el nuevo, y todo lo que hay detrás de la pantalla. 69 segundos, sin sonido.
+<h2>Zehn Designs|<h2>Dix thèmes|<h2>Diez temas
+Wähl den Look, der dir gefällt, und wechsle ihn jederzeit.|Choisis le style qui te plaît et change-le quand tu veux.|Elige el aspecto que te guste y cámbialo cuando quieras.
+#alt="Retro theme"
+alt="Design Retro"|alt="Thème Rétro"|alt="Tema Retro"
+>Retro</button>|>Rétro</button>|>Retro</button>
+>Original 1991</button>|>Original 1991</button>|>Original 1991</button>
+>3D-Tiefe</button>|>Relief 3D</button>|>Profundidad 3D</button>
+>Wohnmobil</button>|>Camping-car</button>|>Autocaravana</button>
+>Horizontaler Bogen</button>|>Arc horizontal</button>|>Arco horizontal</button>
+>Zentralinstrument</button>|>Cadran central</button>|>Reloj central</button>
+>Drehzahlband</button>|>Ruban de régime</button>|>Cinta de revoluciones</button>
+>Offene Bögen</button>|>Arcs ouverts</button>|>Arcos abiertos</button>
+>Digital minimal</button>|>Numérique minimal</button>|>Digital minimalista</button>
+>Retro VFD</button>|>VFD rétro</button>|>VFD retro</button>
+#Navigation between
+Navigation zwischen den Instrumenten|La navigation entre les cadrans|Navegación entre los relojes
+Startet eine Route, wechselt der Tacho zum Design Original 1991: Die Instrumente rücken klein in die Ecken, die Karte nimmt die Mitte ein. Danach kommt dein eigenes Design zurück.|Quand un itinéraire démarre, le combiné passe au thème Original 1991 : les cadrans se réduisent dans les coins et la carte occupe le centre. Ensuite, ton thème revient.|Cuando empieza una ruta, el cuadro cambia al tema Original 1991: los relojes se encogen en las esquinas y el mapa ocupa el centro. Después vuelve tu tema.
+Navigation im Design Original 1991: 3D-Karte mit nächster Abbiegung, Tempolimit und Ankunftszeit zwischen zwei kleinen Instrumenten|Navigation dans le thème Original 1991 : carte 3D avec la prochaine manœuvre, la limite de vitesse et l’heure d’arrivée entre deux petits cadrans|Navegación en el tema Original 1991: mapa 3D con el próximo giro, el límite de velocidad y la hora de llegada entre dos relojes pequeños
+Bilder aus der Tacho-Software auf Englisch, mit Demodaten und Demokarte.|Écrans du logiciel du combiné en anglais, avec données et carte de démonstration.|Pantallas del software del cuadro en inglés, con datos y mapa de demostración.
+#Turn-by-turn
+Abbiegehinweise Schritt für Schritt|Guidage étape par étape|Indicaciones giro a giro
+Du wählst das Ziel am Telefon, und die Route erscheint im Tacho, mit nächster Abbiegung, Straße, Entfernung und Ankunftszeit.|Tu choisis la destination sur ton téléphone et l’itinéraire apparaît dans le combiné, avec la prochaine manœuvre, la rue, la distance et l’heure d’arrivée.|Eliges el destino en el teléfono y la ruta aparece en el cuadro, con el próximo giro, la calle, la distancia y la hora de llegada.
+Für hohe Fahrzeuge gemacht|Pensée pour les véhicules hauts|Pensada para vehículos altos
+Die Navigations-App berücksichtigt dein Wohnmobil und warnt dich vor niedrigen Brücken auf der Route.|L’app de navigation tient compte de ton camping-car et t’avertit des ponts bas sur l’itinéraire.|La app de navegación tiene en cuenta tu autocaravana y te avisa de los puentes bajos en la ruta.
+<h3>Tag und Nacht|<h3>Jour et nuit|<h3>Día y noche
+Nach Sonnenuntergang wird das Display von selbst dunkler, und du kannst die Helligkeit jederzeit ändern.|L’écran s’assombrit tout seul après le coucher du soleil, et tu peux régler la luminosité à tout moment.|La pantalla se atenúa sola tras la puesta de sol, y puedes cambiar el brillo en cualquier momento.
+#Everything else
+Was er sonst noch kann|Tout ce qu’il sait faire d’autre|Todo lo demás que sabe hacer
+Zusätzliche Seiten öffnen sich, wenn du anhältst. Schließ die Sensoren an, die du willst; was du weglässt, bleibt einfach leer.|Des pages supplémentaires s’ouvrent à l’arrêt. Branche les capteurs que tu veux ; ce que tu laisses de côté reste simplement vide.|Las páginas adicionales se abren cuando paras. Conecta los sensores que quieras; lo que no conectes simplemente queda vacío.
+Camp-Seite mit Ausrichten des Fahrzeugs, Aufbaubatterie, Wasser, Gas und Temperaturen|Page étape avec mise à plat, batterie cellule, eau, gaz et températures|Página de acampada con nivelación, batería auxiliar, agua, gas y temperaturas
+Camp-Modus mit Wasserwaage|Mode étape avec mise à plat|Modo acampada con nivelación
+Du siehst, welche Räder du um wie viele Zentimeter unterlegen musst. Daneben: Aufbaubatterie, Frisch- und Abwasser, Gas und die Temperaturen außen, innen und im Kühlschrank.|Tu vois quelles roues caler et de combien de centimètres. À côté : batterie cellule, eau propre et eaux grises, gaz, et températures extérieure, intérieure et du réfrigérateur.|Ves qué ruedas calzar y cuántos centímetros. Al lado: batería auxiliar, agua limpia y aguas grises, gas y temperaturas exterior, interior y de la nevera.
+Kameraseite mit Vogelperspektive, Rückfahrkamera und Hilfslinien|Page caméra avec vue de dessus, caméra arrière et lignes de guidage|Página de cámaras con vista aérea, cámara trasera y líneas de guía
+Rückfahrkamera und 360°-Ansicht|Caméra de recul et vue à 360°|Cámara de marcha atrás y vista de 360°
+Schließ eine Rückfahrkamera oder ein 360°-Kamerasystem an. Das Bild öffnet sich beim Einlegen des Rückwärtsgangs, die Seitenansicht beim Blinken mit niedriger Geschwindigkeit.|Branche une caméra de recul ou un système de caméras à 360°. L’image s’ouvre quand tu passes la marche arrière, et la vue latérale avec le clignotant à basse vitesse.|Conecta una cámara de marcha atrás o un sistema de cámaras de 360°. La imagen se abre al meter la marcha atrás, y la vista lateral con el intermitente a baja velocidad.
+#Service page with
+Serviceseite mit Live-Werten von Motor und Wohnbereich|Page entretien avec les valeurs en direct du moteur et de la cellule|Página de mantenimiento con valores en vivo del motor y la vivienda
+<h3>Servicemodus|<h3>Mode entretien|<h3>Modo mantenimiento
+Live-Werte von Motor und Wohnbereich, Erinnerungen für Öl, Filter und Zahnriemen, ein Lampentest und ein Ereignisprotokoll.|Valeurs en direct du moteur et de la cellule, rappels pour l’huile, les filtres et la courroie de distribution, test des voyants et journal des événements.|Valores en vivo del motor y la vivienda, recordatorios de aceite, filtros y correa de distribución, prueba de testigos y registro de eventos.
+Kühlungsseite mit Temperaturen und Lüftersteuerung|Page refroidissement avec températures et commande des ventilateurs|Página de refrigeración con temperaturas y control de ventiladores
+<h3>Kühlung im Blick|<h3>Surveillance du refroidissement|<h3>Control de la refrigeración
+Temperatur von Kühlmittel und Zylinderkopf, Kühlmittelstand und beide Kühlerlüfter. Er warnt dich, bevor der Motor überhitzt.|Température du liquide de refroidissement et de la culasse, niveau du liquide et les deux ventilateurs du radiateur. Il t’avertit avant que le moteur ne surchauffe.|Temperatura del refrigerante y de la culata, nivel del refrigerante y los dos ventiladores del radiador. Te avisa antes de que el motor se sobrecaliente.
+Demodaten. Kameras und zusätzliche Sensoren sind nicht enthalten. Für Wasser- und Aufbaubatteriewerte braucht es die optionale Heckeinheit.|Données de démonstration. Caméras et capteurs supplémentaires non inclus. Les valeurs d’eau et de batterie cellule nécessitent le module arrière en option.|Datos de demostración. Las cámaras y los sensores adicionales no están incluidos. Para los valores de agua y batería auxiliar hace falta la unidad trasera opcional.
+#Sensors you can add
+Sensoren, die du ergänzen kannst|Les capteurs que tu peux ajouter|Sensores que puedes añadir
+Öldruck und Öltemperatur, Zylinderkopftemperatur, Kühlmittelstand, mehrere Temperaturfühler, Tankfüllstände und Batteriestrom.|Pression et température d’huile, température de culasse, niveau du liquide de refroidissement, plusieurs sondes de température, niveaux des réservoirs et courant de batterie.|Presión y temperatura del aceite, temperatura de la culata, nivel del refrigerante, varias sondas de temperatura, niveles de los depósitos y corriente de la batería.
+Ein Drehzahlmesser, auch wenn du nie einen hattest|Un compte-tours, même si tu n’en as jamais eu|Un cuentarrevoluciones, aunque nunca lo hayas tenido
+Die Motordrehzahl kommt von der Klemme W der Lichtmaschine.|Le régime moteur est lu sur la borne W de l’alternateur.|Las revoluciones del motor se leen en el borne W del alternador.
+Leuchten von den originalen Kabeln|Les voyants depuis les fils d’origine|Los testigos desde los cables originales
+Öl, Ladung, Vorglühen, Bremsen und Licht nutzen die Signale, die dein Fahrzeug schon hat.|Huile, charge, préchauffage, freins et feux utilisent les signaux que ton véhicule possède déjà.|Aceite, carga, calentadores, frenos y luces usan las señales que tu vehículo ya tiene.
+Deine Kilometer bleiben erhalten|Tes kilomètres sont conservés|Tus kilómetros se conservan
+Gib den Stand des alten Kilometerzählers einmal ein, und der Tacho zählt von dort weiter.|Saisis une fois la valeur de l’ancien compteur kilométrique et le combiné continue à partir de là.|Introduce una vez el valor del cuentakilómetros antiguo y el cuadro sigue contando desde ahí.
+#<h3>Phone remote
+<h3>Fernbedienung am Telefon|<h3>Télécommande sur téléphone|<h3>Mando en el teléfono
+Ändere Design, Seite, Helligkeit und Einstellungen vom Telefon aus.|Change le style, la page, la luminosité et les réglages depuis ton téléphone.|Cambia el aspecto, la página, el brillo y los ajustes desde el teléfono.
+<h3>Sprache und Radio|<h3>Voix et radio|<h3>Voz y radio
+Gesprochene Warnungen, Sprachbefehle auf Englisch über Mikrofon oder Telefon, und Internetradio.|Alertes parlées, commandes vocales en anglais avec un micro ou ton téléphone, et radio par internet.|Avisos hablados, comandos de voz en inglés con un micrófono o el teléfono, y radio por internet.
+<h2>Optionales Zubehör|<h2>Options|<h2>Accesorios opcionales
+Ein Bedienfeld fürs Armaturenbrett und eine Heckeinheit für Tanks und Batterien. Wähl sie im Bestellformular oder entscheide später.|Un panneau pour ton tableau de bord et un module arrière pour les réservoirs et les batteries. Choisis-les dans le formulaire, ou décide plus tard.|Un panel para el salpicadero y una unidad trasera para depósitos y baterías. Elígelos en el formulario de pedido o decide más tarde.
+#Dashboard panel: choose
+Bedienfeld: Wähl das, das in deine Öffnung passt|Panneau de bord : choisis celui qui va dans ton ouverture|Panel para el salpicadero: elige el que encaja en tu hueco
+Beide können dasselbe: ein Drehknopf für Menü, Helligkeit und Lautstärke, damit du den Tacho auch ohne Telefon bedienen kannst, fünf Warnleuchten (Tankreserve, Öl, Ladung, Vorglühen, Temperatur), eine Einschalttaste sowie USB-A- und USB-C-Buchsen. Symbole und Buchsen sind beleuchtet.|Les deux font la même chose : un bouton rotatif pour le menu, la luminosité et le volume, pour utiliser le combiné sans téléphone, cinq voyants (réserve, huile, charge, préchauffage, température), un bouton de réveil et des prises USB-A et USB-C. Les symboles et les prises sont éclairés.|Los dos hacen lo mismo: un mando giratorio para el menú, el brillo y el volumen, para usar el cuadro sin teléfono, cinco testigos (reserva, aceite, carga, calentadores, temperatura), un botón de encendido y tomas USB-A y USB-C. Los símbolos y las tomas están iluminados.
+Breites schwarzes Bedienfeld für den Radioschacht mit Einschalttaste, Drehknopf, fünf Warnleuchten und zwei USB-Buchsen|Panneau noir large pour l’emplacement radio avec bouton de réveil, bouton rotatif, cinq voyants et deux prises USB|Panel negro ancho para el hueco de la radio con botón de encendido, mando giratorio, cinco testigos y dos tomas USB
+<h3>Bedienfeld für den Radioschacht|<h3>Panneau pour l’emplacement radio|<h3>Panel para el hueco de la radio
+Kommt in den normalen 1-DIN-Radioschacht, anstelle des Radios.|Se monte dans l’emplacement radio standard 1-DIN, à la place de l’autoradio.|Va en el hueco de radio estándar 1-DIN, en lugar de la radio.
+Kompaktes schwarzes Bedienfeld mit Einschalttaste, Drehknopf, fünf Warnleuchten und zwei USB-Buchsen|Panneau noir compact avec bouton de réveil, bouton rotatif, cinq voyants et deux prises USB|Panel negro compacto con botón de encendido, mando giratorio, cinco testigos y dos tomas USB
+#Compact panel, keeps
+Kompaktes Bedienfeld, das Radio bleibt|Panneau compact, tu gardes ta radio|Panel compacto, conservas la radio
+Kommt in die kleine Öffnung über dem Radioschacht. In unserem B544 von 1991 misst sie 86 × 69 mm. Der Rahmen ist 88 × 75 mm groß und braucht etwa 70 mm freie Tiefe.|Se monte dans la petite ouverture au-dessus de l’emplacement radio. Dans notre B544 de 1991, elle mesure 86 × 69 mm. Le cadre fait 88 × 75 mm et demande environ 70 mm de profondeur libre.|Va en el hueco pequeño encima de la radio. En nuestra B544 de 1991 mide 86 × 69 mm. El marco es de 88 × 75 mm y necesita unos 70 mm de fondo libre.
+Bitte miss deine Öffnung aus, bevor du bestellst.|Mesure ton ouverture avant de commander.|Mide tu hueco antes de pedirlo.
+Heckeinheit mit angehobenem Deckel, sichtbar sind die Platine und die Schraubklemmen für die Kabel|Module arrière avec le couvercle soulevé, montrant la carte électronique et les borniers à vis pour les fils|Unidad trasera con la tapa levantada: se ven la placa y los bornes de tornillo para los cables
+<h3>Heckeinheit|<h3>Module arrière|<h3>Unidad trasera
+Wird an die Tanksonden und Batterien angeschlossen, die dein Wohnmobil schon hat. Kein Kabel nach vorne.|Se branche sur les sondes de réservoir et les batteries déjà présentes dans ton camping-car. Aucun câble vers l’avant.|Se conecta a las sondas de los depósitos y a las baterías que ya tiene tu autocaravana. Sin cable hasta la parte delantera.
+#Fresh and grey water levels
+Füllstand von Frisch- und Abwasser|Niveaux d’eau propre et d’eaux grises|Niveles de agua limpia y aguas grises
+Spannung beider Batterien|Tension des deux batteries|Tensión de las dos baterías
+Optional: Batteriestrom und Temperaturen, mit zusätzlichen Sensoren (nicht enthalten)|En option : courant de batterie et températures, avec des capteurs supplémentaires (non inclus)|Opcional: corriente de la batería y temperaturas, con sensores adicionales (no incluidos)
+Tanksonden sind je nach Wohnmobil verschieden.|Les sondes de réservoir varient d’un camping-car à l’autre.|Las sondas de los depósitos varían según la autocaravana.
+>Schick uns ein Foto</a> deines Kontrollpanels, und wir prüfen es.|>Envoie-nous une photo</a> de ton panneau de contrôle et nous vérifierons.|>Mándanos una foto</a> de tu panel de control y lo comprobamos.
+Computerbilder aus den Konstruktionsdaten. Kleine Details können sich noch ändern.|Images de synthèse issues des fichiers de conception. De petits détails peuvent encore changer.|Imágenes por ordenador hechas a partir de los archivos de diseño. Algún detalle pequeño aún puede cambiar.
+#>Does it fit yours?
+>Passt er in deins?|>Va-t-il dans le tien ?|>¿Encaja en la tuya?
+Er passt in Wohnmobile auf Fiat Ducato 280 und 290, gebaut etwa von 1982 bis 1994, und in die Schwestermodelle.|Il convient aux camping-cars sur Fiat Ducato 280 et 290, construits d’environ 1982 à 1994, et à leurs fourgons jumeaux.|Encaja en autocaravanas sobre Fiat Ducato 280 y 290, fabricadas aproximadamente de 1982 a 1994, y en sus furgonetas gemelas.
+<h3>Passt</h3>|<h3>Compatible</h3>|<h3>Encaja</h3>
+Hymer B-Klasse wie B534, B544, B564, B694 sowie Tramp- und Camp-Modelle auf dieser Basis|Hymer série B comme B534, B544, B564, B694, et modèles Tramp et Camp sur cette base|Hymer serie B como B534, B544, B564, B694, y modelos Tramp y Camp sobre esta base
+Andere Wohnmobile auf Fiat Ducato 280 / 290|Autres camping-cars sur Fiat Ducato 280 / 290|Otras autocaravanas sobre Fiat Ducato 280 / 290
+Peugeot J5, Citroën C25 und Talbot Express|Peugeot J5, Citroën C25 et Talbot Express|Peugeot J5, Citroën C25 y Talbot Express
+Dieselmotoren, mit oder ohne Turbo|Moteurs diesel, avec ou sans turbo|Motores diésel, con o sin turbo
+<h3>Passt nicht|<h3>Non compatible|<h3>No encaja
+Wohnmobile auf Mercedes-Basis|Camping-cars sur base Mercedes|Autocaravanas sobre base Mercedes
+Fiat Ducato ab 2002|Fiat Ducato à partir de 2002|Fiat Ducato desde 2002
+Fiat Ducato 230, 1994–2002: Die passende Version kommt als nächste|Fiat Ducato 230, 1994–2002 : sa propre version arrive ensuite|Fiat Ducato 230, 1994–2002: su versión será la siguiente
+Nicht sicher, was du hast? Schreib es ins Formular, und wir sagen es dir.|Tu ne sais pas ce que tu as ? Écris-le dans le formulaire et nous te le dirons.|¿No sabes cuál tienes? Escríbelo en el formulario y te lo decimos.
+#<span>Coming soon:
+<span>Demnächst:</span>|<span>Bientôt :</span>|<span>Próximamente:</span>
+Die nächste Version ist für Wohnmobile auf Fiat Ducato 1994–2002. Hinterlass deine E-Mail-Adresse, dann erfährst du es als Erster.|La prochaine version est pour les camping-cars sur Fiat Ducato 1994–2002. Laisse ton e-mail et tu seras prévenu en premier.|La próxima versión es para autocaravanas sobre Fiat Ducato 1994–2002. Deja tu correo y te avisaremos antes que a nadie.
+Sag mir Bescheid, wenn sie da ist|Préviens-moi quand elle sera prête|Avísame cuando esté lista
+<strong>Danke für deine Bestellung.</strong> Sobald PayPal die Zahlung bestätigt, schicken wir die ZIP-Datei an die dort genutzte E-Mail-Adresse. Soll sie an eine andere Adresse gehen,|<strong>Merci pour ta commande.</strong> Dès que PayPal confirme le paiement, nous envoyons le ZIP à l’adresse e-mail que tu y as utilisée. Pour le recevoir à une autre adresse,|<strong>Gracias por tu pedido.</strong> Cuando PayPal confirme el pago, enviaremos el ZIP al correo que usaste allí. Si lo quieres en otra dirección,
+class="ct">schreib uns</a>|class="ct">écris-nous</a>|class="ct">escríbenos</a>
+#Print your own
+Druck dir dein eigenes Wohnmobil in 1:16|Imprime ton propre camping-car au 1:16|Imprime tu propia autocaravana a escala 1:16
+Ein detailliertes Modell eines B544 von 1991 für deinen 3D-Drucker, mit Motor unter der Haube und kompletter Einrichtung unter dem Dach.|Une maquette détaillée d’un B544 de 1991 pour ton imprimante 3D, avec le moteur sous le capot et un intérieur complet sous le toit.|Una maqueta detallada de una B544 de 1991 para tu impresora 3D, con el motor bajo el capó y el interior completo bajo el techo.
+Computeranimation: Das Modell wird zerlegt und wieder zusammengesetzt. Gezeigt mit aufgemalten Streifen.|Animation par ordinateur de la maquette qui se démonte et se remonte. Présentée avec les bandes peintes.|Animación por ordenador de la maqueta desmontándose y volviéndose a montar. Se muestra con las franjas pintadas.
+Was du bekommst|Ce que tu reçois|Qué recibes
+Eine ZIP-Datei mit 3MF-Dateien für 27 Druckplatten, nach Farben sortiert|Un ZIP avec les fichiers 3MF pour 27 plateaux d’impression, triés par couleur|Un ZIP con archivos 3MF para 27 placas de impresión, ordenados por color
+76 verschiedene Teile, insgesamt 122 Stück|76 pièces différentes, 122 pièces au total|76 piezas diferentes, 122 en total
+Bebilderte Schritt-für-Schritt-Anleitung und Teileliste, Texte auf Slowenisch|Instructions illustrées pas à pas et liste des pièces, textes en slovène|Instrucciones ilustradas paso a paso y lista de piezas, con textos en esloveno
+Vorlagen für die Seitenstreifen, zum Malen oder als Aufkleber|Gabarits pour les bandes latérales, à peindre ou à découper en autocollants|Plantillas para las franjas laterales, para pintar o cortar como pegatinas
+#What is inside
+Was drinsteckt|Ce qu’il y a dedans|Qué hay dentro
+Fahrerhaus mit Armaturenbrett, Pedalen und zwei Sitzen|Cabine avec tableau de bord, pédales et deux sièges|Cabina con salpicadero, pedales y dos asientos
+Küche, Dinette, Sofa, Kleiderschrank und Hängeschränke|Cuisine, dînette, banquette, penderie et placards|Cocina, dinette, sofá, armario y altillos
+Bad mit Toilette und Waschbecken|Salle d’eau avec toilettes et lavabo|Baño con inodoro y lavabo
+Hubbett über dem Fahrerhaus|Lit pavillon au-dessus de la cabine|Cama abatible sobre la cabina
+Motor, Kühler, Auspuff, Achsen und Kraftstofftank|Moteur, radiateur, échappement, essieux et réservoir|Motor, radiador, escape, ejes y depósito de combustible
+Eingangstür, Fahrertür und Motorhaube an Scharnieren|Porte d’entrée, porte conducteur et capot moteur sur charnières|Puerta de entrada, puerta del conductor y capó con bisagras
+Was du brauchst</h3>|Ce qu’il te faut</h3>|Qué necesitas</h3>
+#Any printer with
+Einen Drucker mit 180 × 180 mm Druckfläche, zum Beispiel den Bambu Lab A1 mini|Une imprimante avec un plateau de 180 × 180 mm, comme la Bambu Lab A1 mini|Una impresora con placa de 180 × 180 mm, como la Bambu Lab A1 mini
+0,4-mm-Düse, Schichten von 0,12 und 0,16 mm|Buse de 0,4 mm, couches de 0,12 et 0,16 mm|Boquilla de 0,4 mm, capas de 0,12 y 0,16 mm
+PLA für die Karosserie, PETG für Clips und klare Fenster|PLA pour la carrosserie, PETG pour les clips et les vitres transparentes|PLA para la carrocería, PETG para los clips y las ventanas transparentes
+Metallstifte mit 1,5 und 2 mm, ein paar M2-Schrauben, Kleber und Farbe|Tiges métalliques de 1,5 et 2 mm, quelques vis M2, colle et peinture|Varillas metálicas de 1,5 y 2 mm, algunos tornillos M2, pegamento y pintura
+Für die ZIP-Datei mit allen Dateien, per E-Mail. Das Modell druckst du selbst.|Pour le ZIP avec tous les fichiers, envoyé par e-mail. Tu imprimes la maquette toi-même.|Por el ZIP con todos los archivos, enviado por correo. La maqueta la imprimes tú.
+<h3>So bestellst du|<h3>Comment commander|<h3>Cómo pedirla
+Zahle €10 mit PayPal oder Karte. Kein Bestellformular nötig.|Paie €10 avec PayPal ou par carte. Aucun formulaire à remplir.|Paga €10 con PayPal o tarjeta. No hace falta formulario.
+Wir schicken die ZIP-Datei an die E-Mail-Adresse, die du bei PayPal nutzt.|Nous envoyons le ZIP à l’adresse e-mail que tu utilises sur PayPal.|Enviamos el ZIP al correo que usas en PayPal.
+352 mm lang. Für erfahrene Modellbauer.|352 mm de long. Pour modélistes expérimentés.|352 mm de largo. Para modelistas con experiencia.
+Die Teile wurden am Computer geprüft, das komplette Modell wurde aber noch nicht testweise gedruckt. Druck zuerst die Clips und eine Wand, um die Passung auf deinem Drucker zu prüfen.|Les pièces ont été vérifiées par ordinateur, mais la maquette complète n’a pas encore été imprimée pour essai. Imprime d’abord les clips et une paroi pour vérifier l’ajustement sur ton imprimante.|Las piezas se han comprobado en el ordenador, pero la maqueta completa aún no se ha impreso de prueba. Imprime primero los clips y una pared para comprobar el ajuste en tu impresora.
+>€10 mit PayPal oder Karte zahlen<|>Payer €10 avec PayPal ou par carte<|>Pagar €10 con PayPal o tarjeta<
+#<strong>Thank you for your order.</strong> Your unit
+<strong>Danke für deine Bestellung.</strong> Dein Gerät ist reserviert. Sobald PayPal die Zahlung bestätigt, schreiben wir dir und beginnen mit dem Bau. Wir versenden innerhalb von 90 Tagen. Fragen?|<strong>Merci pour ta commande.</strong> Ton exemplaire est réservé. Dès que PayPal confirme le paiement, nous t’écrivons et commençons à le fabriquer. Nous expédions sous 90 jours. Des questions ?|<strong>Gracias por tu pedido.</strong> Tu unidad está reservada. Cuando PayPal confirme el pago, te escribiremos y empezaremos a fabricarla. Enviamos en un plazo de 90 días. ¿Preguntas?
+underline">Schreib uns</a>|underline">Écris-nous</a>|underline">Escríbenos</a>
+Reserviere deinen aus der ersten Serie|Réserve le tien dans la première série|Reserva el tuyo de la primera serie
+Preis der ersten Serie für das komplette Kombiinstrument, zuzüglich Versand.|Prix de la première série pour le combiné complet, livraison en plus.|Precio de la primera serie por el cuadro completo, más envío.
+Versand in ganz Europa|Livraison partout en Europe|Envío a toda Europa
+Außerhalb der EU kann dein Land Einfuhrzoll und Steuern erheben. Diese trägt der Käufer.|Hors UE, ton pays peut appliquer des droits de douane et des taxes. Ils sont à la charge de l’acheteur.|Fuera de la UE, tu país puede cobrar aranceles e impuestos de importación. Los paga el comprador.
+#>How it works<
+>So funktioniert es<|>Comment ça marche<|>Cómo funciona<
+Füll das Formular aus und wähl dein Zubehör.|Remplis le formulaire et choisis tes options.|Rellena el formulario y elige los accesorios.
+Zahle mit PayPal, Karte oder Überweisung. Sobald die Zahlung da ist, ist dein Gerät aus der ersten Serie reserviert.|Paie avec PayPal, par carte ou par virement. Dès réception du paiement, ton exemplaire de la première série est réservé.|Paga con PayPal, tarjeta o transferencia. Cuando llegue el pago, tu unidad de la primera serie queda reservada.
+Wir bestätigen die Bestellung per E-Mail und bauen dein Gerät.|Nous confirmons la commande par e-mail et fabriquons ton exemplaire.|Te confirmamos el pedido por correo y fabricamos tu unidad.
+Wir testen es und versenden es innerhalb von 90 Tagen nach deiner Zahlung.|Nous le testons et l’expédions sous 90 jours après ton paiement.|La probamos y la enviamos en un plazo de 90 días desde tu pago.
+<strong>Das ist eine Vorbestellung.</strong> Die erste Serie wird noch vorbereitet. Passt das Gerät nicht in dein Wohnmobil oder können wir es nicht liefern, bekommst du alles zurück, einschließlich Versand.|<strong>Ceci est une précommande.</strong> La première série est encore en préparation. Si ton exemplaire ne convient pas à ton camping-car ou si nous ne pouvons pas le livrer, tu es remboursé intégralement, livraison comprise.|<strong>Esto es una reserva anticipada.</strong> La primera serie aún se está preparando. Si la unidad no encaja en tu autocaravana o no podemos entregarla, te devolvemos todo, incluido el envío.
+#What would you like?
+Was möchtest du?|Que souhaites-tu ?|¿Qué quieres hacer?
+Reservieren und kaufen<small>€649 plus Versand|Réserver et acheter<small>€649 plus livraison|Reservar y comprar<small>€649 más envío
+Auf dem Laufenden halten<small>Keine Bestellung, nur Neuigkeiten|Tiens-moi au courant<small>Pas de commande, juste les nouvelles|Mantenme informado<small>Sin pedido, solo novedades
+>Name<input|>Nom<input|>Nombre<input
+>Land<select|>Pays<select|>País<select
+>Dein Wohnmobil<select|>Ton camping-car<select|>Tu autocaravana<select
+>Baujahr<input|>Année<input|>Año<input
+>Motor<input|>Moteur<input|>Motor<input
+placeholder="z. B. 1991"|placeholder="p. ex. 1991"|placeholder="p. ej. 1991"
+placeholder="z. B. 1.9 TD"|placeholder="p. ex. 1.9 TD"|placeholder="p. ej. 1.9 TD"
+#Add a dashboard panel?
+Bedienfeld dazu?|Ajouter un panneau de bord ?|¿Añadir un panel para el salpicadero?
+<span>Kein Bedienfeld</span>|<span>Sans panneau</span>|<span>Sin panel</span>
+Für den Radioschacht<small>€99, 1-DIN|Emplacement radio<small>€99, 1-DIN|Hueco de la radio<small>€99, 1-DIN
+Kompakt<small>€99, Öffnung 86 × 69 mm|Compact<small>€99, ouverture 86 × 69 mm|Compacto<small>€99, hueco 86 × 69 mm
+Heckeinheit dazu, €99|Ajouter le module arrière, €99|Añadir la unidad trasera, €99
+Was sollten wir wissen? (optional)|Quelque chose à nous signaler (facultatif)|Algo que debamos saber (opcional)
+Ich bin einverstanden, dass meine Angaben gespeichert und genutzt werden, um mich zu Camper Cluster zu kontaktieren, wie im <a href="#privacy">Datenschutzhinweis</a> beschrieben.|J’accepte que mes données soient conservées et utilisées pour me contacter au sujet de Camper Cluster, comme décrit dans la <a href="#privacy">note de confidentialité</a>.|Acepto que mis datos se guarden y se usen para contactarme sobre Camper Cluster, como se describe en la <a href="#privacy">nota de privacidad</a>.
+#How would you like to pay?
+Wie möchtest du zahlen?|Comment veux-tu payer ?|¿Cómo quieres pagar?
+PayPal oder Karte<small>Du zahlst sofort|PayPal ou carte<small>Tu paies tout de suite|PayPal o tarjeta<small>Pagas al momento
+Überweisung<small>Bankdaten kommen per E-Mail|Virement bancaire<small>Coordonnées bancaires par e-mail|Transferencia bancaria<small>Te enviamos los datos por correo
+id="go">Reservieren und zahlen|id="go">Réserver et payer|id="go">Reservar y pagar
+font-size:15px">Du zahlst auf der PayPal-Seite, mit PayPal oder Karte.|font-size:15px">Tu paies sur la page PayPal, avec PayPal ou par carte.|font-size:15px">Pagas en la página de PayPal, con PayPal o tarjeta.
+#>Good to know<
+>Gut zu wissen<|>Bon à savoir<|>Conviene saber<
+Wann wird versendet?|Quand est-ce expédié ?|¿Cuándo se envía?
+Der Prototyp wurde in einem B544 von 1991 gefahren, und die erste Serie wird vorbereitet.|Le prototype a été testé sur route dans un B544 de 1991 et la première série est en préparation.|El prototipo se ha probado en carretera en una B544 de 1991 y la primera serie se está preparando.
+Wir versenden innerhalb von 90 Tagen nach deiner Zahlung. Können wir den Termin nicht halten, kannst du warten oder alles zurückbekommen, einschließlich Versand.|Nous expédions sous 90 jours après ton paiement. Si nous ne pouvons pas tenir le délai, tu peux attendre ou être remboursé intégralement, livraison comprise.|Enviamos en un plazo de 90 días desde tu pago. Si no podemos cumplir la fecha, puedes esperar o recibir el reembolso completo, incluido el envío.
+Was, wenn mein Gerät nicht geliefert werden kann?|Et si mon exemplaire ne peut pas être livré ?|¿Y si no podéis entregar mi unidad?
+Du bekommst dein ganzes Geld zurück, einschließlich Versand.|Tu es remboursé intégralement, livraison comprise.|Te devolvemos todo el dinero, incluido el envío.
+Kann ich stornieren?|Puis-je annuler ?|¿Puedo cancelar?
+Ja. Verbraucher in der EU können einen Onlinekauf außerdem innerhalb von 14 Tagen nach Erhalt widerrufen. Schreib uns, und wir regeln das.|Oui. Les consommateurs de l’UE peuvent aussi se rétracter d’un achat en ligne dans les 14 jours suivant la réception. Écris-nous et nous réglerons cela.|Sí. Además, los consumidores de la UE pueden desistir de una compra en línea en los 14 días siguientes a recibirla. Escríbenos y lo resolvemos.
+#Can I go back
+Kann ich zum originalen Tacho zurück?|Puis-je remettre le combiné d’origine ?|¿Puedo volver al cuadro original?
+Ja. Die originale Verkabelung wird nicht durchtrennt, der alte Tacho lässt sich also wieder einbauen.|Oui. Le câblage d’origine n’est pas coupé, l’ancien combiné peut donc être remonté.|Sí. El cableado original no se corta, así que el cuadro antiguo se puede volver a montar.
+Was brauche ich für den Einbau?|Que faut-il pour l’installer ?|¿Qué necesito para instalarlo?
+Du baust den alten Tacho aus, steckst die originalen Stecker in den neuen und verbindest die Tachowelle mit ihrem Sensor. Für den Drehzahlmesser brauchst du ein Kabel von der Klemme W der Lichtmaschine.|Tu retires l’ancien combiné, tu branches les connecteurs d’origine sur le nouveau et tu raccordes le câble du compteur à son capteur. Pour le compte-tours, il faut un fil depuis la borne W de l’alternateur.|Quitas el cuadro antiguo, enchufas los conectores originales en el nuevo y conectas el cable del velocímetro a su sensor. Para el cuentarrevoluciones necesitas un cable desde el borne W del alternador.
+Koper, Slowenien<br>|Koper, Slovénie<br>|Koper, Eslovenia<br>
+Schreib uns eine E-Mail|Nous contacter par e-mail|Escríbenos por correo
+>Datenschutzhinweis.</strong> Zahlungen mit PayPal und Karte wickelt PayPal ab. Das Formular speichert Name, E-Mail-Adresse, Land und Fahrzeugdaten, damit Daniel Klavs dich zu Camper Cluster kontaktieren kann. Sie werden an niemanden weitergegeben, und du kannst jederzeit ihre Löschung verlangen. Diese Seite lädt ihre Schriften von Google Fonts.|>Note de confidentialité.</strong> Les paiements PayPal et par carte sont traités par PayPal. Le formulaire enregistre ton nom, ton e-mail, ton pays et les données du véhicule pour que Daniel Klavs puisse te contacter au sujet de Camper Cluster. Elles ne sont transmises à personne d’autre et tu peux demander leur suppression à tout moment. Cette page charge ses polices depuis Google Fonts.|>Nota de privacidad.</strong> Los pagos con PayPal y tarjeta los gestiona PayPal. El formulario guarda tu nombre, correo, país y datos del vehículo para que Daniel Klavs pueda contactarte sobre Camper Cluster. No se ceden a nadie más y puedes pedir que se borren en cualquier momento. Esta página carga sus fuentes desde Google Fonts.
+Camper Cluster ist ein unabhängiges Projekt. Es ist nicht mit Hymer, Fiat, Peugeot, Citroën oder Talbot verbunden und wird von ihnen nicht unterstützt; ihre Namen beschreiben nur, in welche Fahrzeuge das Produkt passt.|Camper Cluster est un projet indépendant. Il n’est ni affilié à Hymer, Fiat, Peugeot, Citroën ou Talbot, ni approuvé par eux ; leurs noms servent uniquement à indiquer à quels véhicules le produit convient.|Camper Cluster es un proyecto independiente. No está afiliado a Hymer, Fiat, Peugeot, Citroën ni Talbot, ni cuenta con su aprobación; sus nombres solo se usan para indicar en qué vehículos encaja el producto.
+#b.textContent
+'Design '+b.textContent|'Thème '+b.textContent|'Tema '+b.textContent
+' + €99 Bedienfeld '+(f.din.value==='hdin'?'kompakt':'Radioschacht')|' + €99 panneau '+(f.din.value==='hdin'?'compact':'emplacement radio')|' + €99 panel '+(f.din.value==='hdin'?'compacto':'hueco de la radio')
+' + €99 Heckeinheit'|' + €99 module arrière'|' + €99 unidad trasera'
+' Versand ('+co.text+')'|' livraison ('+co.text+')'|' envío ('+co.text+')'
+'Die Versandkosten für dein Land schicken wir dir per E-Mail.'|'Nous t’enverrons par e-mail les frais de livraison pour ton pays.'|'Te enviaremos por correo el coste de envío a tu país.'
+Wir prüfen zuerst, ob es passt, und schicken dir dann einen Zahlungslink.|Nous vérifions d’abord la compatibilité, puis nous t’envoyons un lien de paiement.|Primero comprobamos que encaja y después te enviamos un enlace de pago.
+'Wir schicken dir die Bankdaten per E-Mail. Dein Gerät ist reserviert, sobald die Überweisung da ist.'|'Nous t’envoyons les coordonnées bancaires par e-mail. Ton exemplaire est réservé dès réception du virement.'|'Te enviamos los datos bancarios por correo. Tu unidad queda reservada cuando llegue la transferencia.'
+:'Du zahlst auf der PayPal-Seite, mit PayPal oder Karte.'|:'Tu paies sur la page PayPal, avec PayPal ou par carte.'|:'Pagas en la página de PayPal, con PayPal o tarjeta.'
+#?'Keep me posted'
+?'Auf dem Laufenden halten':ask?'Anfrage senden':(bank?'Bestellen und überweisen':'Reservieren und zahlen')|?'Tiens-moi au courant':ask?'Envoyer la demande':(bank?'Commander et payer par virement':'Réserver et payer')|?'Mantenme informado':ask?'Enviar solicitud':(bank?'Pedir y pagar por transferencia':'Reservar y pagar')
+Bitte gib Name, E-Mail-Adresse, Land und dein Wohnmobil an.|Indique ton nom, ton e-mail, ton pays et ton camping-car.|Rellena nombre, correo, país y tu autocaravana.
+m.textContent='Bitte setz das Häkchen zur Einwilligung.'|m.textContent='Coche la case de consentement.'|m.textContent='Marca la casilla de consentimiento.'
+'Wird gesendet …'|'Envoi en cours…'|'Enviando…'
+'Danke, wir haben deine Bestellung'+(j.id?' (Nummer CC-'|'Merci, nous avons bien reçu ta commande'+(j.id?' (numéro CC-'|'Gracias, hemos recibido tu pedido'+(j.id?' (número CC-'
+'. Die Bankdaten für die Überweisung von €'+sum+' schicken wir dir per E-Mail. Dein Gerät ist reserviert, sobald die Überweisung da ist.'|'. Nous t’envoyons par e-mail les coordonnées bancaires pour le virement de €'+sum+'. Ton exemplaire est réservé dès réception du virement.'|'. Te enviamos por correo los datos bancarios para la transferencia de €'+sum+'. Tu unidad queda reservada cuando llegue la transferencia.'
+'Deine Angaben sind gespeichert. Weiter zu PayPal … <a href="'+url+'">PayPal öffnen</a>'|'Tes données sont enregistrées. Direction PayPal… <a href="'+url+'">Ouvrir PayPal</a>'|'Tus datos están guardados. Te llevamos a PayPal… <a href="'+url+'">Abrir PayPal</a>'
+'Danke, wir haben deine Anfrage. Wir prüfen sie und schicken dir einen Zahlungslink. Du musst noch nichts zahlen.'|'Merci, nous avons bien reçu ta demande. Nous la vérifions et t’envoyons un lien de paiement. Rien à payer pour l’instant.'|'Gracias, hemos recibido tu solicitud. La revisamos y te enviamos un enlace de pago. Aún no tienes que pagar nada.'
+'Danke. Wir schreiben dir, sobald es Neuigkeiten gibt.'|'Merci. Nous t’écrirons dès qu’il y aura du nouveau.'|'Gracias. Te escribiremos cuando haya novedades.'
+({'Please check your name, email and country.':'Bitte prüfe Name, E-Mail-Adresse und Land.','Too many sign-ups today. Please try again tomorrow.':'Heute zu viele Anmeldungen. Bitte versuch es morgen wieder.'})[j.error]⎮⎮'Etwas ist schiefgelaufen. Bitte versuch es noch einmal.'|({'Please check your name, email and country.':'Vérifie ton nom, ton e-mail et ton pays.','Too many sign-ups today. Please try again tomorrow.':'Trop d’inscriptions aujourd’hui. Réessaie demain.'})[j.error]⎮⎮'Une erreur s’est produite. Réessaie.'|({'Please check your name, email and country.':'Revisa tu nombre, correo y país.','Too many sign-ups today. Please try again tomorrow.':'Demasiados registros hoy. Inténtalo mañana.'})[j.error]⎮⎮'Algo ha salido mal. Inténtalo de nuevo.'
+'Keine Verbindung. Bitte versuch es noch einmal.'|'Pas de connexion. Réessaie.'|'Sin conexión. Inténtalo de nuevo.'
