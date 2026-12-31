@@ -1,0 +1,298 @@
+{
+ "tema": "globina",
+ "vrsta": "kazalci",
+ "velikost": [
+  1920,
+  720
+ ],
+ "merilo": 1.5484,
+ "lucke": {
+  "smer": [
+   68,
+   614
+  ],
+  "poz": [
+   193,
+   631
+  ],
+  "dolge": [
+   316,
+   624
+  ],
+  "megle": [
+   453,
+   617
+  ],
+  "utrip": [
+   582,
+   629
+  ],
+  "svecke": [
+   701,
+   612
+  ],
+  "voda": [
+   836,
+   628
+  ],
+  "zstek": [
+   1024,
+   628
+  ],
+  "bat": [
+   1116,
+   614
+  ],
+  "olje": [
+   1250,
+   618
+  ],
+  "temp": [
+   1385,
+   624
+  ],
+  "gorivo": [
+   1505,
+   622
+  ],
+  "zavore": [
+   1631,
+   620
+  ],
+  "filter": [
+   1759,
+   620
+  ]
+ },
+ "kazalci": [
+  {
+   "kljuc": "speed",
+   "deli": 180,
+   "slika": "kazalec.png",
+   "os_slike": [
+    12.075000000000001,
+    241.5
+   ],
+   "os": [
+    566.8195000000001,
+    311.916
+   ],
+   "ref": 270,
+   "kot": {
+    "a0": 150,
+    "razpon": 240,
+    "omeji": 1.03
+   },
+   "senca": {
+    "slika": "kazalec_senca.png",
+    "os_slike": [
+     24.675,
+     254.10000000000002
+    ],
+    "dx": 5.25,
+    "dy": 12.600000000000001
+   }
+  },
+  {
+   "kljuc": "rpm",
+   "deli": 5,
+   "slika": "kazalec.png",
+   "os_slike": [
+    12.075000000000001,
+    241.5
+   ],
+   "os": [
+    1354.2305000000001,
+    311.916
+   ],
+   "ref": 270,
+   "kot": {
+    "a0": 150,
+    "razpon": 240,
+    "omeji": 1.03
+   },
+   "senca": {
+    "slika": "kazalec_senca.png",
+    "os_slike": [
+     24.675,
+     254.10000000000002
+    ],
+    "dx": 5.25,
+    "dy": 12.600000000000001
+   }
+  },
+  {
+   "kljuc": "temp",
+   "deli": 1,
+   "slika": "kazalec_m.png",
+   "os_slike": [
+    8.5,
+    97.0
+   ],
+   "os": [
+    153.03,
+    233.64
+   ],
+   "ref": 270,
+   "kot": {
+    "a0": 150,
+    "razpon": 240,
+    "omeji": 1.05
+   },
+   "senca": {
+    "slika": "kazalec_m_senca.png",
+    "os_slike": [
+     20.5,
+     109.0
+    ],
+    "dx": 3.0,
+    "dy": 7.0
+   }
+  },
+  {
+   "kljuc": "fuel",
+   "deli": 1,
+   "slika": "kazalec_m.png",
+   "os_slike": [
+    8.5,
+    97.0
+   ],
+   "os": [
+    1767.97,
+    233.64
+   ],
+   "ref": 270,
+   "kot": {
+    "a0": 150,
+    "razpon": 240,
+    "omeji": 1.0
+   },
+   "senca": {
+    "slika": "kazalec_m_senca.png",
+    "os_slike": [
+     20.5,
+     109.0
+    ],
+    "dx": 3.0,
+    "dy": 7.0
+   }
+  }
+ ],
+ "pokrovi": [
+  {
+   "slika": "pokrov_v.png",
+   "x": 497,
+   "y": 242
+  },
+  {
+   "slika": "pokrov_v.png",
+   "x": 1283,
+   "y": 242
+  },
+  {
+   "slika": "pokrov_m.png",
+   "x": 118,
+   "y": 199
+  },
+  {
+   "slika": "pokrov_m.png",
+   "x": 1733,
+   "y": 199
+  }
+ ],
+ "napisi": [
+  {
+   "kljuc": "trip",
+   "cx": 566.83,
+   "by": 475.8,
+   "px": 23.1,
+   "barva": "#bdbab0",
+   "krepko": false
+  },
+  {
+   "kljuc": "tempC",
+   "cx": 149.84391259105098,
+   "by": 480.68399999999997,
+   "px": 29.700000000000003,
+   "barva": "#9ff0c8",
+   "krepko": true
+  },
+  {
+   "kljuc": "doseg",
+   "cx": 1770.156087408949,
+   "by": 480.68399999999997,
+   "px": 29.700000000000003,
+   "barva": "#9ff0c8",
+   "krepko": true
+  },
+  {
+   "kljuc": "zunaj_v",
+   "cx": 960.0,
+   "by": 225.692,
+   "px": 34.1,
+   "barva": "#9ff0c8",
+   "krepko": true
+  },
+  {
+   "kljuc": "volt_v",
+   "cx": 960.0,
+   "by": 350.77199999999993,
+   "px": 34.1,
+   "barva": "#9ff0c8",
+   "krepko": true
+  },
+  {
+   "kljuc": "max",
+   "cx": 960.0,
+   "by": 475.852,
+   "px": 34.1,
+   "barva": "#9ff0c8",
+   "krepko": true
+  }
+ ],
+ "nad": [],
+ "odo": {
+  "okna": [
+   [
+    473,
+    402,
+    29,
+    39
+   ],
+   [
+    504,
+    402,
+    29,
+    39
+   ],
+   [
+    536,
+    402,
+    29,
+    39
+   ],
+   [
+    567,
+    402,
+    29,
+    39
+   ],
+   [
+    599,
+    402,
+    29,
+    39
+   ],
+   [
+    630,
+    402,
+    29,
+    39
+   ]
+  ],
+  "celica": [
+   29,
+   39
+  ]
+ }
+}

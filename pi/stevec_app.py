@@ -51,7 +51,7 @@ NUMR.update({"egt": (-40, 1100), "alt": (-500, 9000), "incline": (-45, 45), "oil
 OBJR = {"vib": {"hz": (0, 300), "q": (0, 1), "a": (0, 4)}, "gps": {"lat": (-90, 90), "lon": (-180, 180), "spd": (0, 400), "hdg": (0, 360), "t": (0, 1e14)}, "house": {"soc": (0, 1), "v": (0, 20), "a": (-300, 300), "solar": (0, 2000), "ac": (0, 5000)}, "water": {"fresh": (0, 1), "grey": (0, 1)},
         "cool": {"c": (-100, 200), "h": (-100, 250), "lvl": (-1, 1), "f1": (0, 1), "f2": (0, 1), "m1": (0, 2), "m2": (0, 2),
                  "fu1": (-1, 1), "fu2": (-1, 1), "r1": (0, 1e7), "r2": (0, 1e7), "ok": (0, 1)}}
-APPV = "A1.16"
+APPV = "A1.18"
 REZERVOAR = 70.0         # litri, če prostornina ni vpisana v daljincu (Ducato 280/290: 70 l)
 SERV = [("olje", "Olje in filter", 10000), ("zrak", "Zračni filter", 20000), ("gorivo", "Filter goriva", 20000), ("jermen", "Zobati jermen", 60000)]
 MEJE = {"headMax": 115, "egtMax": 650, "oilIdle": .5, "oilHi": 1.2, "voltMin": 13.2, "riseMax": .4}   # kot LIMDEF v index.html
@@ -835,7 +835,7 @@ class Posodobitev:
         self.pripravljena = ver
 
     # ----- paket: ostale datoteke (most, tipala, program ESP32, teme) -----
-    PAKET_PY = {"pi_bridge.py", "ble_senzorji.py", "esp_nalaganje.py", "dodatki.py", "merilnik.py", "glas.py",
+    PAKET_PY = {"pi_bridge.py", "ble_senzorji.py", "esp_nalaganje.py", "dodatki.py", "merilnik.py", "glas.py", "strazar.py",
                 "zemljevid.py", "pi_ble.py", "pi_loader.py"}
     PAKET_DRUGO = {"daljinec.html", "esp32/hymer_esp32_v56e.bin"}
     PAKET_NAJVEC = 40 * 1024 * 1024
@@ -847,7 +847,7 @@ class Posodobitev:
             return False
         if ime in cls.PAKET_PY or ime in cls.PAKET_DRUGO:
             return True
-        return re.fullmatch(r"teme/[a-z0-9_]+/[A-Za-z0-9_.-]+\.(png|json)", ime) is not None
+        return re.fullmatch(r"teme/[a-z0-9_]+/(cel/)?[A-Za-z0-9_.-]+\.(png|json)", ime) is not None
 
     def _paket_imam(self):
         try:
@@ -1079,6 +1079,11 @@ def kamp_slika_vir(ime):
 
 
 # ---------------- lega na zaslonu ----------------
+def cel_zaslon(zw, zh):
+    """Zaslon v razmerju okoli 2,67 : 1 (1920×720). Teme z okroglimi merilniki imajo zanj svoje slike (teme/<ime>/cel)."""
+    return 2.4 <= zw / float(zh or 1) <= 3.05
+
+
 def polje(zw, zh, n):
     """Lega polja števca 1240×400 na zaslonu (x, y, š, v) – enako pravilo kot fit() v index.html."""
     o = n.get("app_okno")
@@ -1091,6 +1096,8 @@ def polje(zw, zh, n):
         w = 290 * k * A
         h = min(R, 85 * R / 103)
         return 0.0, (R - h) / 2, w, h
+    if cel_zaslon(zw, zh):                                   # 12,3" 1920×720: podoba zapolni cel zaslon
+        return 0.0, 0.0, float(zw), float(zh)
     w = float(zw)
     h = min(float(zh), w * STH / STW)
     return 0.0, (zh - h) / 2, w, h
@@ -1183,7 +1190,7 @@ class Risar:
         self.uvod = None
         try:
             u = Image.open(os.path.join(HERE, "splash.png")).convert("RGB")
-            k = min(self.zw / u.size[0], self.zh / u.size[1], 1.0) if n.get("tovis") is None else min(self.w / u.size[0], 1.0)
+            k = min(self.zw / u.size[0], self.zh / u.size[1], 9.0 if cel_zaslon(self.zw, self.zh) else 1.0) if n.get("tovis") is None else min(self.w / u.size[0], 1.0)
             self.uvod = u.resize((max(1, int(u.size[0] * k)), max(1, int(u.size[1] * k))), Image.LANCZOS)
         except OSError:
             pass
@@ -2262,6 +2269,8 @@ class RisarTema(Risar):
         "original": {"zem": (104, 20, 900, 380), "plosca": ("nav_plosca.png", 140),    # plošča z oknom za zemljevid: brez ostankov velikih merilnikov
                      "kosi": [((125, 32, 472, 378), (104, 206), .5, "krog"), ((533, 32, 880, 378), (727, 206), .5, "krog")]},
     }
+    # ista postavitev za cel zaslon 1920×720 (merilnika sta okrogla in drugje kot na nižji podobi)
+    NAV_CEL = {"original": dict(NAV_TEME["original"], kosi=[((93.6, 35.5, 476, 364.5), (106, 210), .5, "krog"), ((528.9, 35.5, 911.4, 364.5), (704, 210), .5, "krog")])}
 
     @property
     def nav_z_merilniki(self):
@@ -2273,7 +2282,7 @@ class RisarTema(Risar):
 
     def nav_merilniki(self, p, st, alarm="", opomba=""):
         """Navigacija v temi: zemljevid v svojem polju, merilniki teme ostanejo vidni (glej NAV_TEME)."""
-        N = self.NAV_TEME[self.T["tema"]]
+        N = (self.NAV_CEL if os.path.basename(self.mapa) == "cel" else self.NAV_TEME)[self.T["tema"]]
         fx, fy = self.w / 1240.0, self.h / 400.0
         R = lambda b: (int(round(b[0] * fx)), int(round(b[1] * fy)), int(round(b[2] * fx)), int(round(b[3] * fy)))
         sv = self.svetlost
@@ -2345,6 +2354,9 @@ class RisarTema(Risar):
     def __init__(self, zw, zh, n=None, svetlost=1.0, mapa=None, jezik="sl"):
         n = n or {}
         self.svetlost = svetlost
+        px, py, pw_, ph = polje(zw, zh, n)
+        if cel_zaslon(pw_, ph) and os.path.isfile(os.path.join(mapa, "cel", "tema.json")):
+            mapa = os.path.join(mapa, "cel")
         self.mapa = mapa
         with open(os.path.join(mapa, "tema.json"), encoding="utf-8") as f:
             T = self.T = json.load(f)
@@ -2382,7 +2394,8 @@ class RisarTema(Risar):
             im = sl[z["slika"]]
             px_, py_ = z["os_slike"][0] * k, z["os_slike"][1] * k
             cx, cy = z["os"][0] * self.kx, z["os"][1] * self.ky
-            r = max(math.hypot(a - px_, b - py_) for a in (0, im.size[0]) for b in (0, im.size[1])) * 1.08 * max(1.0, self.raz_k) + 3
+            raz = self.raz_k * z.get("raz", 1.0)
+            r = max(math.hypot(a - px_, b - py_) for a in (0, im.size[0]) for b in (0, im.size[1])) * 1.08 * max(1.0, raz) + 3
             obm = [max(0, int(cx - r)), max(0, int(cy - r)), min(self.w, int(cx + r) + 1), min(self.h, int(cy + r) + 1)]
             izrez = z.get("izrez")
             if izrez:
@@ -2396,7 +2409,7 @@ class RisarTema(Risar):
             else:
                 O, Pm = (cx, cy), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
             self.kaz.append({"kljuc": z["kljuc"], "deli": z["deli"], "im": im, "p": (px_, py_), "C": (cx, cy), "O": O, "Pm": Pm, "ref": z["ref"],
-                             "kot": z["kot"], "obm": obm, "pokrovi": [], "napisi": [], "vrsta": "kazalec"})
+                             "kot": z["kot"], "obm": obm, "pokrovi": [], "napisi": [], "vrsta": "kazalec", "raz": raz})
             if z.get("senca"):                                 # senca kazalca: zasuka se enako, odmik ostane vedno v isto smer (luč od zgoraj)
                 q = z["senca"]
                 self.kaz[-1]["senca"] = (enako(odpri(q["slika"], "RGBA")), (q["os_slike"][0] * k, q["os_slike"][1] * k), (q["dx"] * self.kx, q["dy"] * self.ky))
@@ -2409,6 +2422,13 @@ class RisarTema(Risar):
                 if x < o[2] and x + im.size[0] > o[0] and y < o[3] and y + im.size[1] > o[1]:
                     kz["pokrovi"].append((x, y, im))
             self.pokrovi.append((x, y, im))
+        if self.ky > self.kx * 1.02 and cel_zaslon(self.w, self.h):          # raztegnjena podlaga: črke ne smejo čez svoj prostor po širini
+            s = self.kx / self.ky
+            for z in T.get("napisi", []) + (T.get("stevilke") or []):
+                z["by"] -= z["px"] * .35 * (1 - s)
+                z["px"] *= s
+                if z.get("enota"):
+                    z["enota"] = dict(z["enota"], px=z["enota"]["px"] * s)
         self.napisi_t = [dict(z, f=pisava(z["px"] * self.ky, True) if z.get("ozka") else pisava_s(z["px"] * self.ky, bool(z.get("krepko")), bool(z.get("lezece")))) for z in T.get("napisi", [])]
         # --- digitalni deli: 7-segmentne celice, stolpci, velike številke ---
         R4 = lambda o: [int(round(o[0] * self.kx)), int(round(o[1] * self.ky)), int(round((o[0] + o[2]) * self.kx)), int(round((o[1] + o[3]) * self.ky))]
@@ -2478,7 +2498,7 @@ class RisarTema(Risar):
         self.uvod = None
         try:
             u = Image.open(os.path.join(HERE, "splash.png")).convert("RGB")
-            kk = min(self.zw / u.size[0], self.zh / u.size[1], 1.0)
+            kk = min(self.zw / u.size[0], self.zh / u.size[1], 9.0 if cel_zaslon(self.zw, self.zh) else 1.0)
             self.uvod = u.resize((max(1, int(u.size[0] * kk)), max(1, int(u.size[1] * kk))), Image.LANCZOS)
         except OSError:
             pass
@@ -2720,7 +2740,7 @@ class RisarTema(Risar):
         if z.get("senca"):
             plasti.insert(0, z["senca"])
         for im, (px_, py_), (dx, dy) in plasti:
-            F = _m3(Tr(ox + dx, oy + dy), _m3(z["Pm"], _m3(Tr(cx - ox, cy - oy), _m3([[c, -s_, 0], [s_ * self.raz_k, c * self.raz_k, 0], [0, 0, 1]], Tr(-px_, -py_)))))
+            F = _m3(Tr(ox + dx, oy + dy), _m3(z["Pm"], _m3(Tr(cx - ox, cy - oy), _m3([[c, -s_, 0], [s_ * z["raz"], c * z["raz"], 0], [0, 0, 1]], Tr(-px_, -py_)))))
             w, h = im.size
             xs, ys = [], []
             for a, b in ((0, 0), (w, 0), (w, h), (0, h)):
@@ -4056,6 +4076,14 @@ def predvajaj_uvod(zaslon, zw, zh, n, stanje=None, svetlost=1.0, hitrost=1.0, po
 
 
 def tek_zaslon():
+    try:                                               # stražar slike (strazar.py): most vidi, ali se kazalci res rišejo
+        import strazar
+        utrip, GRADI = strazar.Utrip(), strazar.GRADI
+    except Exception as e:
+        log("Stražar slike ni na voljo:", e)
+        GRADI = None
+        def utrip(stanje=None):
+            pass
     n = nastavitve()
     nast = AppNast()
     def svetlost():                                    # posebej za dan in noč (vrtljivi gumb); meje kot v Stanje.svetlost
@@ -4151,6 +4179,7 @@ def tek_zaslon():
                         znova = True
                 if znova:                                          # več ukazov hkrati (hitro vrtenje gumba): podobo sestavi enkrat
                     stanje.sv_caka = None
+                    utrip(GRADI)                                       # menjava podobe sme trajati dlje kot ena slika
                     risar = naredi_risarja(zw, zh, n, svetlost(), tema_za(stanje), stanje.nast["lang"])   # nočni način, nova tema ali jezik
                     risar.vse_znova()                              # nova podoba čez staro, brez vmesne črnine
                     t_celo = 0.0
@@ -4167,6 +4196,7 @@ def tek_zaslon():
             while stanje.za_most:                                  # meni: kilometri in umeritve
                 izhod.put(stanje.za_most.pop(0))
             if stanje.svetlost_zrela(zdaj):                        # gumb se je umiril: podoba z novo svetlostjo
+                utrip(GRADI)                                       # menjava podobe sme trajati dlje kot ena slika
                 risar = naredi_risarja(zw, zh, n, svetlost(), tema_za(stanje), stanje.nast["lang"])
                 risar.vse_znova()
                 t_celo = 0.0
@@ -4180,6 +4210,7 @@ def tek_zaslon():
             if obnovi:                                             # zaslonski pomnilnik si delimo s konzolo: vsaki 2 s nariši vse znova
                 risar.vse_znova()
             if tema_za(stanje) != tema_risarja:                   # začetek ali konec navigacije: Original 1991 ↔ izbrana tema
+                utrip(GRADI)                                       # menjava podobe sme trajati dlje kot ena slika
                 risar = naredi_risarja(zw, zh, n, svetlost(), tema_za(stanje), stanje.nast["lang"])
                 risar.vse_znova()
                 obnovi = not prva
@@ -4207,6 +4238,7 @@ def tek_zaslon():
                 log("Števec na zaslonu")
             elif okna:
                 zaslon.pokazi(okna)
+            utrip()                                                # slika je narisana
             t_izris += time.time() - t0
             stevec += 1
             if stanje.stran != zadnja_stran:

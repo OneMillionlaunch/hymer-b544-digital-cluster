@@ -18,7 +18,7 @@
 
 Namestitev:  sudo apt install python3-serial python3-websockets python3-gpiozero
 """
-import asyncio, glob, json, os, random, re, socket, subprocess, threading, time
+import asyncio, glob, json, os, random, re, signal, socket, subprocess, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 SERIAL_GLOB = ["/dev/ttyUSB*", "/dev/ttyACM*"]
@@ -61,15 +61,23 @@ except Exception as e:
     esp_nalaganje = None
     print("Modul esp_nalaganje ni na voljo:", e, flush=True)
 
+try:                     # stražar slike: ustavi aplikacijo, če kazalci obstanejo (strazar.py)
+    import strazar
+except Exception as e:
+    strazar = None
+    print("Modul strazar ni na voljo:", e, flush=True)
+
 clients = set()
 zasedena = set()        # serijska vrata, ki jih trenutno uporablja nalaganje programa na ESP32
 zadnja_voznja = time.time()   # kdaj je avtodom nazadnje vozil (hitrost > 2 km/h)
 kontakt_zdaj = None     # zadnje znano stanje kontakta (True/False/None)
-MOJE_DATOTEKE = ("pi_bridge.py", "ble_senzorji.py", "esp_nalaganje.py", "dodatki.py", "merilnik.py", "glas.py", "pi_ble.py")
+MOJE_DATOTEKE = ("pi_bridge.py", "ble_senzorji.py", "esp_nalaganje.py", "dodatki.py", "merilnik.py", "glas.py", "pi_ble.py", "strazar.py")
 plosca_v56 = False      # ESP32 se je predstavil kot plošča V5.6e (v paketu je polje "v56")
 esp_ign = None          # zadnje stanje kontakta, kot ga vidi ESP32 (True/False), in kdaj
 esp_ign_t = 0.0
 esp_cut = None          # ESP32 napoveduje izklop napajanja čez toliko sekund
+slika = None            # stanje slike na zaslonu: 1 riše, 2 se zaganja, 0 je ni, None ne vemo (strazar.py)
+ugasa = False           # Pi se že ugaša ali znova zaganja
 izklop = None           # dodatki.Izklop, ko je nadzor kontakta vklopljen
 ser_out = None          # odprta serijska povezava za ukaze proti ESP32
 last_from_esp = 0.0
@@ -381,7 +389,46 @@ def kontakt_nacin():
     return "gpio" if k is True else "ne" if k == "ne" else "esp"
 
 
+def utrip_pi():
+    """Javljanje ESP32. "sl" pove, ali se slika riše; brez njega ESP32 slike ne nadzoruje."""
+    return {"cmd": "hb"} if slika is None else {"cmd": "hb", "sl": slika}
+
+
+async def slika_loop():
+    """Dvakrat na sekundo preveri, ali aplikacija še riše kazalce."""
+    global slika, ugasa
+    if strazar is None:
+        return
+    s = strazar.Strazar()
+    while not ugasa:
+        zapis = strazar.preberi()
+        prej = slika
+        slika, dej = s.korak(time.monotonic(), zapis, bool(zapis) and strazar.ziv(zapis[0]))
+        if slika != prej:
+            await poslji_esp(utrip_pi())             # sprememba gre na ploščo takoj
+        if dej == "ubij":
+            print("Slika števca je obstala – aplikacija se zažene znova (poskus %d)" % s.poskusov, flush=True)
+            try:
+                os.kill(zapis[0], signal.SIGKILL)
+            except OSError as e:
+                print("Aplikacije ni mogoče ustaviti:", e, flush=True)
+            await asyncio.sleep(.1)
+            strazar.zatemni()                        # raje črn zaslon kot zamrznjena hitrost
+        elif dej == "znova" and strazar.sme_znova(os.path.join(HERE, "strazar_zagon.txt"), time.time()):
+            ugasa = True
+            print("Slike števca ni mogoče vrniti – ponovni zagon Pi-ja", flush=True)
+            strazar.zatemni()
+            if MER:
+                MER.shrani()
+            await poslji_esp({"cmd": "straza", "on": 0})
+            subprocess.run(["sudo", "systemctl", "reboot"])
+            return
+        await asyncio.sleep(.5)
+
+
 async def ugasni_pi(razlog):
+    global ugasa
+    ugasa = True
     print(razlog, "– varen izklop", flush=True)
     await poslji_esp({"cmd": "off"})          # ESP32 po tem ukazu čez 30 s spusti napajanje plošče
     if MER:
@@ -423,7 +470,7 @@ async def pi_loop():
             os._exit(0)                            # systemd ga takoj zažene znova
         if zdaj - zadnji_hb >= 3:                 # javljanje: dokler Pi dela, ESP32 po odvzemu kontakta drži napajanje
             zadnji_hb = zdaj
-            await poslji_esp({"cmd": "hb"})
+            await poslji_esp(utrip_pi())
         if ign:
             on = bool(ign.value)
         elif nacin == "esp" and plosca_v56 and esp_ign is not None and zdaj - esp_ign_t < 5:
@@ -781,6 +828,16 @@ def http_thread():
         print("Stran daljinca se ni zagnala:", e, flush=True)
 
 
+async def ustavi_most():
+    """Namerna ustavitev storitve (systemctl stop, izklop Pi-ja): ESP32 naj tišine ne razume kot zamrznitev."""
+    try:
+        await asyncio.wait_for(poslji_esp({"cmd": "straza", "on": 0}), 1)
+        if MER:
+            MER.shrani()
+    finally:
+        os._exit(0)
+
+
 async def main():
     import websockets
     threading.Thread(target=http_thread, daemon=True).start()
@@ -788,9 +845,10 @@ async def main():
     async with websockets.serve(ws_handler, "127.0.0.1", WS_PORT, max_size=65536), \
                websockets.serve(remote_handler, "0.0.0.0", REMOTE_WS, max_size=4096):
         print("Most posluša na ws://127.0.0.1:%d" % WS_PORT, flush=True)
+        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, lambda: asyncio.ensure_future(ustavi_most()))
         gumb = gumb_zazeni(asyncio.get_running_loop())      # predmeti morajo ostati živi, dokler most teče
         print("Daljinec: http://%s  (ali http://%s)  PIN %s" % (info["url"], info["host"], info["pin"]), flush=True)
-        await asyncio.gather(serial_loop(), pi_loop(), meril_loop(), glas_loop(), ble_loop(), esp_zanka())
+        await asyncio.gather(serial_loop(), pi_loop(), meril_loop(), glas_loop(), ble_loop(), esp_zanka(), slika_loop())
 
 
 if __name__ == "__main__":

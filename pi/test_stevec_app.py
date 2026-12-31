@@ -658,11 +658,11 @@ if A.mapa_teme("original"):
         x_, y_ = sum(a_[0] for a_ in v_) / 4, sum(a_[1] for a_ in v_) / 4
         return ((x_ * math.cos(f_) - y_ * math.sin(f_)) / risar.kx, (x_ * math.sin(f_) + y_ * math.cos(f_)) * risar.raz_k / risar.ky)
     for _t in ("retroskin", "original", "kamper", "globina"):
-        _a, _b = [_konica(A.RisarTema(*v_, 1.0, A.mapa_teme(_t)), "speed") for v_ in ((1920, 720, {}), (1920, 1080, {"tovis": True}))]
+        _a, _b = [_konica(A.RisarTema(*v_, 1.0, A.mapa_teme(_t)), "speed") for v_ in ((1920, 620, {}), (1920, 1080, {"tovis": True}))]
         preveri("Tema %s: kazalec na raztegnjenem zaslonu kaže na isto črtico" % _t, math.dist(_a, _b) < 3, (_a, _b))
     preveri("Tema: med vožnjo se ne menja", s.ukaz("theme", "retroskin", 2.0) is False and n["tema"] == "original")
     r = A.naredi_risarja(1920, 720, {}, 1.0, "original")
-    preveri("Tema: risar iz paketa, slika čez celo polje 1920 x 619", isinstance(r, A.RisarTema) and (r.w, r.h) == (1920, 619) and r.y0 == 50, (r.w, r.h, r.y0))
+    preveri("Tema: risar iz paketa, slika čez cel zaslon 1920 x 720", isinstance(r, A.RisarTema) and (r.w, r.h) == (1920, 720) and r.y0 == 0, (r.w, r.h, r.y0))
     st = {"speed": 90.0, "rpm": 2.5, "fuel": .5, "temp": .5, "odo": 187432, "trip": 57.3, "lamps": {"olje": True}, "info": "x"}
     im = r.narisi(st, 0.0); z0 = r.zaplate(st, 0.0)
     preveri("Tema: cela slika in nato nič za risati, ko vse miruje", im.size == (r.w, r.h) and z0 == [])
@@ -751,7 +751,12 @@ if A.mapa_teme("original"):
 
 # 5. izris: lega, zaplate, nočni način
 preveri("Lega v načinu TOVIS", [round(v, 1) for v in A.polje(1920, 1080, {"tovis": True})] == [0.0, 32.2, 1476.9, 303.7])
-preveri("Zaslon 12,3\": polna širina", [round(v, 1) for v in A.polje(1920, 720, {})] == [0.0, 50.3, 1920.0, 619.4])
+preveri("Zaslon 12,3\": polna širina", [round(v, 1) for v in A.polje(1920, 720, {})] == [0.0, 0.0, 1920.0, 720.0] and [round(v, 1) for v in A.polje(1920, 1080, {})] == [0.0, 230.3, 1920.0, 619.4])
+for _t, _ in A.TEME:                                         # cel zaslon: brez črnih robov, krog merilnika ostane krog
+    _r = A.naredi_risarja(1920, 720, {}, 1.0, _t)
+    _slika = os.path.isfile(os.path.join(A.mapa_teme(_t), "cel", "tema.json"))
+    _kz = [q for g_ in _r.kaz for q in (g_["clani"] if g_["vrsta"] == "skupina" else [g_]) if q["vrsta"] == "kazalec" and q["kljuc"] in ("speed", "rpm")]
+    preveri("Cel zaslon, tema %s: brez robov%s" % (_t, ", okrogli merilniki" if _slika else ""), (_r.x0, _r.y0, _r.w, _r.h) == (0, 0, 1920, 720) and (not _slika or all(abs(q["raz"] - 1) < .01 for q in _kz)))
 r = A.Risar(1920, 720, {}); st = {"speed": 62, "rpm": 2.4, "fuel": .7, "temp": .5, "odo": 187432, "trip": 12.3, "lamps": {"poz": True}, "info": "x", "vrh": "DALJINEC PIN 1234"}
 cela = r.narisi(st, 0.0); r2 = A.Risar(1920, 720, {}); acc = None
 for sp in (0, 10, 35, 62):

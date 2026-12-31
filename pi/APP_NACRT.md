@@ -154,3 +154,5 @@ Lokalne spremembe z 22. 12. so se izgubile ob zamenjavi delovnega okolja (niso b
 - Preverjeno s testi in slikami, na pravem gumbu (plošča DIN + V6.1) še ne.
 - A1.16: glasnost (0–100, korak 5) v meniju, tudi med vožnjo; pri mpv takoj prek --input-ipc-server, shranjena v app_stanje.json ("glasn"). Govorna opozorila nikoli tišja od 40.
   Ojačevalnika na ploščah ni in Pi 5 nima analognega izhoda: potreben je zunanji (USB zvočna kartica + 12 V ojačevalnik, ali izhod gonilnika zaslona, če ga ima).
+- A1.17 (30. 12.): stražar slike – utrip iz zanke risanja (`strazar.py`), most ob zamrznitvi počrni zaslon in aplikacijo zažene znova. Ni še na Pi-ju.
+- A1.18 (31. 12.): zaslon 12,3" 1920×720 je zapolnjen do robov. Teme z okroglimi merilniki imajo zanj svoje slike (`teme/<ime>/cel`, naredi jih `orodja/tema_cel.py`), ostale se raztegnejo. Ni še na Pi-ju.

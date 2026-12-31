@@ -27,6 +27,7 @@ cp index.html pi_bridge.py pi_loader.py "$CILJ/"
 [ -f pi_ble.py ] && cp pi_ble.py "$CILJ/"
 [ -f merilnik.py ] && cp merilnik.py "$CILJ/"
 [ -f dodatki.py ] && cp dodatki.py "$CILJ/"      # plošča V5.6e, zadnja enota, vrtljivi gumb, izklop
+[ -f strazar.py ] && cp strazar.py "$CILJ/"    # stražar slike: zazna, da so kazalci obstali
 [ -f glas.py ] && cp glas.py "$CILJ/"          # glasovni ukazi (mikrofon na Pi-ju potrebuje še vosk in model – glej glas.py)
 [ -f ble_senzorji.py ] && cp ble_senzorji.py "$CILJ/"    # Bluetooth tipala: Victron Instant Readout, plin Mopeka
 [ -f esp_nalaganje.py ] && cp esp_nalaganje.py "$CILJ/" && mkdir -p "$CILJ/esp32"   # nalaganje programa na ESP32 s Pi-ja
@@ -105,8 +106,10 @@ flock -n 9 || exit 0
 n=0
 while true; do
   if [ -f $CILJ/nacin_app ] && [ -f $CILJ/stevec_app.py ] && [ \$n -lt 3 ]; then
-    if /usr/bin/python3 $CILJ/stevec_app.py >> $CILJ/stevec_app.log 2>&1; then n=0; else n=\$((n+1)); fi
+    zac=\$SECONDS      # varovalka šteje samo zapored neuspele zagone, ne ustavitev po dolgi vožnji
+    if /usr/bin/python3 $CILJ/stevec_app.py >> $CILJ/stevec_app.log 2>&1; then n=0; elif [ \$((SECONDS-zac)) -gt 60 ]; then n=1; else n=\$((n+1)); fi
   else
+    rm -f /dev/shm/hymer-slika      # riše brskalnik: stražar slike miruje
     /usr/bin/python3 $CILJ/pi_loader.py
   fi
   sleep 3

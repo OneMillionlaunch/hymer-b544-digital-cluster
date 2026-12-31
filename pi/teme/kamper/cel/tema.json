@@ -1,0 +1,200 @@
+{
+ "tema": "kamper",
+ "vrsta": "plasti",
+ "plasti": true,
+ "velikost": [
+  1920,
+  720
+ ],
+ "merilo": 1.4436,
+ "kazalci": [
+  {
+   "kljuc": "speed",
+   "deli": 140,
+   "slika": "kazalec.png",
+   "os_slike": [
+    8.9775,
+    219.23999999999998
+   ],
+   "os": [
+    340.78,
+    312.165
+   ],
+   "ref": 270,
+   "kot": {
+    "a0": 148.0,
+    "razpon": 243.5,
+    "omeji": 1.0
+   },
+   "senca": {
+    "slika": "kazalec_senca.png",
+    "os_slike": [
+     22.2075,
+     232.47
+    ],
+    "dx": 4.725,
+    "dy": 11.34
+   }
+  },
+  {
+   "kljuc": "rpm",
+   "deli": 5,
+   "slika": "kazalec.png",
+   "os_slike": [
+    8.9775,
+    219.23999999999998
+   ],
+   "os": [
+    1581.11,
+    312.165
+   ],
+   "ref": 270,
+   "kot": {
+    "a0": 155.3,
+    "razpon": 229.4,
+    "omeji": 1.0
+   },
+   "senca": {
+    "slika": "kazalec_senca.png",
+    "os_slike": [
+     22.2075,
+     232.47
+    ],
+    "dx": 4.725,
+    "dy": 11.34
+   }
+  }
+ ],
+ "pokrovi": [
+  {
+   "slika": "gumb_s.png",
+   "x": 301,
+   "y": 272
+  },
+  {
+   "slika": "gumb_r.png",
+   "x": 1541,
+   "y": 272
+  }
+ ],
+ "napisi": [
+  {
+   "kljuc": "zunaj_c",
+   "cx": 942.8571428571428,
+   "by": 91.70916893732971,
+   "px": 43.699999999999996,
+   "barva": "#f4ecd8",
+   "krepko": true,
+   "por": "d"
+  },
+  {
+   "kljuc": "trip_km",
+   "cx": 1328.1203007518795,
+   "by": 91.70916893732971,
+   "px": 43.699999999999996,
+   "barva": "#f4ecd8",
+   "krepko": true,
+   "por": "d"
+  },
+  {
+   "kljuc": "tempC",
+   "cx": 1132.3308270676691,
+   "by": 557.4760354223433,
+   "px": 58.9,
+   "barva": "#f7a51c",
+   "krepko": true
+  }
+ ],
+ "stolpci": [
+  {
+   "kljuc": "fuel",
+   "deli": 1,
+   "slika": "s_fuel.png",
+   "x": 690,
+   "y": 502,
+   "meje": [
+    0,
+    28,
+    61,
+    95,
+    128,
+    162,
+    198
+   ]
+  }
+ ],
+ "stevilke": [
+  {
+   "kljuc": "speed",
+   "cx": 345.505,
+   "by": 515.3399999999999,
+   "px": 49.14,
+   "barva": "#f4ecd8",
+   "krepko": true,
+   "mest": 3,
+   "enota": {
+    "b": "km/h",
+    "px": 32.129999999999995,
+    "dx": 11.34
+   }
+  }
+ ],
+ "lucke": {
+  "smer": [
+   151,
+   621
+  ],
+  "poz": [
+   248,
+   621
+  ],
+  "dolge": [
+   378,
+   621
+  ],
+  "megle": [
+   512,
+   621
+  ],
+  "utrip": [
+   631,
+   621
+  ],
+  "svecke": [
+   747,
+   621
+  ],
+  "voda": [
+   866,
+   621
+  ],
+  "zstek": [
+   983,
+   621
+  ],
+  "bat": [
+   1085,
+   621
+  ],
+  "olje": [
+   1201,
+   621
+  ],
+  "temp": [
+   1328,
+   621
+  ],
+  "gorivo": [
+   1451,
+   621
+  ],
+  "zavore": [
+   1571,
+   621
+  ],
+  "filter": [
+   1692,
+   621
+  ]
+ }
+}

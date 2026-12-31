@@ -62,9 +62,11 @@ n=0
 while [ -f $CILJ/nacin_app ] && [ \$n -lt 3 ]; do
   /usr/bin/plymouth quit 2>/dev/null &
   echo "[zagon] \$(cut -d' ' -f1 /proc/uptime) s po zagonu jedra" >> $CILJ/stevec_app.log
-  if runuser -u $UPORABNIK -- env HOME=$HOME SDL_VIDEODRIVER=kmsdrm HYMER_ZASLON=fb /usr/bin/python3 $CILJ/stevec_app.py >> $CILJ/stevec_app.log 2>&1; then n=0; else n=\$((n+1)); fi
+  zac=\$SECONDS      # varovalka šteje samo zapored neuspele zagone, ne ustavitev po dolgi vožnji
+  if runuser -u $UPORABNIK -- env HOME=$HOME SDL_VIDEODRIVER=kmsdrm HYMER_ZASLON=fb /usr/bin/python3 $CILJ/stevec_app.py >> $CILJ/stevec_app.log 2>&1; then n=0; elif [ \$((SECONDS-zac)) -gt 60 ]; then n=1; else n=\$((n+1)); fi
   sleep 1
 done
+rm -f /dev/shm/hymer-slika      # od tu naprej riše brskalnik: stražar slike miruje
 echo "[zagon] namizje (števec v brskalniku ali varovalka po \$n neuspelih zagonih)" >> $CILJ/stevec_app.log
 /usr/bin/python3 -c "import fcntl,os;fcntl.ioctl(os.open('/dev/tty0',os.O_RDWR),0x4B3A,0)" 2>/dev/null
 systemctl start lightdm
@@ -116,7 +118,11 @@ sudo sed -i 's/ console=tty[0-9]\b//' "$CMD"
 grep -q 'plymouth.enable=' "$CMD" || sudo sed -i '1 s/$/ plymouth.enable=0/' "$CMD"
 grep -q 'systemd.show_status=' "$CMD" || sudo sed -i '1 s/$/ systemd.show_status=false rd.systemd.show_status=false/' "$CMD"
 # zaslon je vedno priklopljen: Linux naj ne preverja priklopa HDMI in slike ne nastavlja znova (zaslon bi vsakič za hip izgubil signal)
-grep -q 'drm_kms_helper.poll=' "$CMD" || sudo sed -i '1 s/$/ video=HDMI-A-1:1920x1080@60D drm_kms_helper.poll=0/' "$CMD"
+# ločljivost: 12,3" zaslon 1920x720 (njegova ploščica te ločljivosti sama ne javi, zato je vsiljena); stari Tovis ostane na 1080
+SLIKA=1920x720MR@60D
+grep -q '"tovis": *true' "$HOME/cockpit/nastavitve.json" 2>/dev/null && SLIKA=1920x1080@60D
+grep -q 'video=HDMI-A-1:' "$CMD" || sudo sed -i "1 s/$/ video=HDMI-A-1:$SLIKA/" "$CMD"
+grep -q 'drm_kms_helper.poll=' "$CMD" || sudo sed -i '1 s/$/ drm_kms_helper.poll=0/' "$CMD"
 
 echo "== 5/5 Zagonski program: brez čakanja na omrežno namestitev =="
 eeprom NET_INSTALL_AT_POWER_ON=0 NET_INSTALL_ENABLED=0 BOOT_UART=0
