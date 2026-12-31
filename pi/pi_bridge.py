@@ -679,7 +679,7 @@ REMOTE_CMDS = {
     "sentry": lambda a: isinstance(a, bool), "voice": lambda a: isinstance(a, bool),
     "auto": lambda a: isinstance(a, bool), "night": lambda a: isinstance(a, bool), "zemauto": lambda a: isinstance(a, bool),
     "boot": lambda a: a is None, "sentrytest": lambda a: a is None,
-    "lang": lambda a: a in ("sl", "en", "it"), "unit": lambda a: a in ("km", "mi"),
+    "lang": lambda a: a in ("sl", "en", "it", "de", "fr", "es"), "unit": lambda a: a in ("km", "mi"),
     "service": lambda a: isinstance(a, str) and re.fullmatch(r"[a-z]{1,20}", a),
     "side": lambda a: isinstance(a, str) and re.fullmatch(r"[ab]:[a-z]{1,20}", a),
     "radio": lambda a: a in ("play", "stop", "next") or (isinstance(a, int) and not isinstance(a, bool) and 0 <= a < 100),

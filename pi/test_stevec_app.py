@@ -283,16 +283,16 @@ _br += sorted((set(A.Meni.NASLOVI.values()) | set(A.Meni.NAPAKE.values()) | {x[1
 _br += [x for p in _v for v in p.get("vrstice", []) for x in v if x in A.EN and A.EN[x] != x]
 preveri("Meni: vsak napis ima angleški prevod", not _br, _br)
 _ok = A.MeniOkno(); _im = [_ok.slika(p, 1920, 557, 1.0) for p in _v]
-# --- italijanščina
-sm.ukaz("lang", "it", tm); _vi = _vse(mm, tm); _bi = [b for p in _vi for b in [p["naslov"], p["noga"]] + [x for v in p.get("vrstice", []) for x in v]]
-preveri("Italijanščina: vsi podmeniji brez slovenskih besed", len(_vi) == len(_v) and not [b for b in _bi if any(c in b for c in "čšžČŠŽ") and b != "Slovenščina"], _bi[:9])
-[_ok.slika(p, 1920, 557, 1.0) for p in _vi]
-preveri("Italijanščina: ima iste ključe kot angleščina", set(A.IT) == set(A.EN), set(A.IT) ^ set(A.EN))
-preveri("Italijanščina: presledki in vejice na robovih ostanejo", not [k for k in A.IT if (k[:1] == " ", k[-1:] == " ") != (A.IT[k][:1] == " ", A.IT[k][-1:] == " ")])
-preveri("Italijanščina: neznano besedilo pade na izvirnik", A.tr("it", "xyz") == "xyz" and A.tr("it", "Voda") == "Acqua")
-preveri("Italijanščina: decimalna vejica", (A.nastavi_jezik("it"), A.DEC)[1] == ","); A.nastavi_jezik("en")
-for _t in ("center", "arcs", "globina"):
-    preveri("Italijanščina: tema %s ima svoje napise" % _t, os.path.isfile(os.path.join(TU, "teme", _t, "ozadje_it.png")))
+# --- drugi jeziki
+for _j, _P in A.PREVODI.items():
+    sm.ukaz("lang", _j, tm); _vi = _vse(mm, tm); _bi = [b for p in _vi for b in [p["naslov"], p["noga"]] + [x for v in p.get("vrstice", []) for x in v]]
+    preveri("Jezik %s: vsi podmeniji brez slovenskih besed" % _j, len(_vi) == len(_v) and not [b for b in _bi if any(c in b for c in "čšžČŠŽ") and b != "Slovenščina"], _bi[:9])
+    [_ok.slika(p, 1920, 557, 1.0) for p in _vi]
+    preveri("Jezik %s: ima iste ključe kot angleščina, nič ni prazno" % _j, set(_P) == set(A.EN) and all(x.strip() for x in _P.values()), set(_P) ^ set(A.EN))
+    preveri("Jezik %s: presledki na robovih ostanejo" % _j, not [k for k in _P if (k[:1] == " ", k[-1:] == " ") != (_P[k][:1] == " ", _P[k][-1:] == " ")])
+    A.nastavi_jezik(_j); preveri("Jezik %s: neznano besedilo pade na izvirnik, decimalna vejica" % _j, A.tr(_j, "xyz") == "xyz" and A.DEC == ","); A.nastavi_jezik("en")
+    for _t in ("center", "arcs", "globina"):
+        preveri("Jezik %s: tema %s ima svoje napise" % (_j, _t), os.path.isfile(os.path.join(TU, "teme", _t, "ozadje_%s.png" % _j)))
 sm.ukaz("lang", "en", tm)
 mm.pot = [{"k": "koren", "i": 0}]; mm._dotik(tm); _miruj(99)
 preveri("Meni: po 10 s brez dotika je še odprt do roka", mm.odprt); _miruj(3)

@@ -55,7 +55,7 @@ UKAZI = [
     # samodejni prikaz kamer
     ("auto camera off", ("auto", False)), ("auto camera on", ("auto", True)),
     # jezik števca
-    ("english", ("lang", "en")), ("slovenian", ("lang", "sl")), ("italian", ("lang", "it")),
+    ("english", ("lang", "en")), ("slovenian", ("lang", "sl")), ("italian", ("lang", "it")), ("german", ("lang", "de")), ("french", ("lang", "fr")), ("spanish", ("lang", "es")),
 ]
 _UKAZI = sorted(((tuple(k.split()), v) for k, v in UKAZI), key=lambda x: -len(x[0]))
 POLNILA = {"please", "the", "a", "to", "me", "now", "show", "open", "go", "switch", "turn", "put", "set", "display", "page", "screen", "view",
