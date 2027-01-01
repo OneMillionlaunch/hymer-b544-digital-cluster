@@ -137,7 +137,7 @@ Computeranimation: Das Modell wird zerlegt und wieder zusammengesetzt. Gezeigt m
 Was du bekommst|Ce que tu reçois|Qué recibes
 Eine ZIP-Datei mit 3MF-Dateien für 27 Druckplatten, nach Farben sortiert|Un ZIP avec les fichiers 3MF pour 27 plateaux d’impression, triés par couleur|Un ZIP con archivos 3MF para 27 placas de impresión, ordenados por color
 76 verschiedene Teile, insgesamt 122 Stück|76 pièces différentes, 122 pièces au total|76 piezas diferentes, 122 en total
-Bebilderte Schritt-für-Schritt-Anleitung und Teileliste, Texte auf Slowenisch|Instructions illustrées pas à pas et liste des pièces, textes en slovène|Instrucciones ilustradas paso a paso y lista de piezas, con textos en esloveno
+Bebilderte Schritt-für-Schritt-Anleitung und Teileliste auf Deutsch, Englisch, Italienisch, Französisch, Spanisch und Slowenisch|Instructions illustrées pas à pas et liste des pièces en français, anglais, allemand, italien, espagnol et slovène|Instrucciones ilustradas paso a paso y lista de piezas en español, inglés, alemán, italiano, francés y esloveno
 Vorlagen für die Seitenstreifen, zum Malen oder als Aufkleber|Gabarits pour les bandes latérales, à peindre ou à découper en autocollants|Plantillas para las franjas laterales, para pintar o cortar como pegatinas
 #What is inside
 Was drinsteckt|Ce qu’il y a dedans|Qué hay dentro

@@ -125,7 +125,7 @@ Computer animation of the model coming apart and going back together. Shown with
 What you get|Cosa ricevi
 A ZIP with 3MF files for 27 print plates, sorted by colour|Uno ZIP con i file 3MF per 27 piatti di stampa, divisi per colore
 76 different parts, 122 pieces in total|76 parti diverse, 122 pezzi in totale
-Step-by-step picture instructions and a parts list, with text in Slovenian|Istruzioni illustrate passo per passo ed elenco dei pezzi, con testi in sloveno
+Step-by-step picture instructions and a parts list in English, German, Italian, French, Spanish and Slovenian|Istruzioni illustrate passo per passo ed elenco dei pezzi in italiano, inglese, tedesco, francese, spagnolo e sloveno
 Templates for the side stripes, to paint or cut as stickers|Sagome per le strisce laterali, da dipingere o ritagliare come adesivi
 What is inside|Cosa c'è dentro
 Cab with dashboard, pedals and two seats|Cabina con cruscotto, pedali e due sedili
